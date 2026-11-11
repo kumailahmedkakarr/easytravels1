@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Book bus and 2D car seats between Quetta, Karachi, Lahore and Islamabad across Pakistan with fixed fares and live seat maps.">
+  <meta property="og:title" content="Ease Traveling">
+  <meta property="og:description" content="Book bus and 2D car seats between Quetta, Karachi, Lahore and Islamabad across Pakistan with fixed fares and live seat maps.">
+  <meta name="theme-color" content="#0066cc">
+  <title>Ease Traveling</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" type="image/png" href="/assets/images/logo.png">
+</head>
+<body>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- Header -->
+  <header class="site-header no-print">
+    <div class="container header-inner">
+      <a href="#home" class="brand">
+        <div class="brand-logo-box">
+          <img src="/assets/images/logo.png" alt="Ease Traveling Logo" class="brand-logo-img">
+        </div>
+        <div class="brand-title-wrap">
+          <div class="brand-title"><span>Ease</span> Traveling</div>
+          <span class="brand-sub">Your Journey, Our Priority</span>
+        </div>
+      </a>
+
+      <nav class="nav-links" id="main-nav">
+        <a href="#home" class="nav-link active" data-nav="home">Home</a>
+        <a href="#popular" class="nav-link" data-nav="popular">Popular Routes</a>
+        <a href="#rides" class="nav-link" data-nav="rides">Find Rides</a>
+        <a href="#cars" class="nav-link" data-nav="cars">2D Cars</a>
+        <a href="#find-booking" class="nav-link" data-nav="find-booking">Find Booking</a>
+        <a href="#my-bookings" class="nav-link" data-nav="my-bookings">My Bookings</a>
+        <a href="#contact" class="nav-link" data-nav="contact">Contact</a>
+      </nav>
+
+      <div class="header-right-actions">
+        <div class="nav-auth">
+          <div id="auth-guest">
+            <button id="btn-open-login" class="btn btn-outline btn-sm">Sign In / Register</button>
+          </div>
+          <div id="auth-logged-in" style="display: none;" class="user-badge-wrap">
+            <div class="user-badge">
+              <span id="user-display-name">User</span>
+            </div>
+            <button id="btn-logout" class="btn btn-secondary btn-sm">Logout</button>
+          </div>
+        </div>
+
+        <button class="mobile-menu-btn" id="mobile-toggle" aria-label="Toggle navigation" title="Menu">
+          <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Navigation Drawer -->
+    <div class="mobile-nav" id="mobile-nav">
+      <a href="#home" class="mobile-nav-link" data-nav="home">Home</a>
+      <a href="#popular" class="mobile-nav-link" data-nav="popular">Popular Routes</a>
+      <a href="#rides" class="mobile-nav-link" data-nav="rides">Find Rides</a>
+      <a href="#cars" class="mobile-nav-link" data-nav="cars">2D Cars Rental</a>
+      <a href="#find-booking" class="mobile-nav-link" data-nav="find-booking">Find Booking</a>
+      <a href="#my-bookings" class="mobile-nav-link" data-nav="my-bookings">My Bookings</a>
+      <a href="#contact" class="mobile-nav-link" data-nav="contact">Contact Us</a>
+      <div id="mobile-auth-section" class="mobile-auth-box">
+        <button id="mobile-login-btn" class="btn btn-primary btn-sm" style="width: 100%;">Sign In / Register</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Views Container (Single Page App) -->
+  <main class="main-content">
+
+    <!-- 1. HOME SECTION -->
+    <section id="view-home" class="spa-view">
+      <div class="hero-section">
+        <div class="container hero-content">
+          <span class="hero-tagline">Pakistan's Intercity Travel Portal</span>
+          <h1 class="hero-title">Your Journey, <span>Our Priority</span></h1>
+          <p class="hero-desc">Book luxury sleeper and seater buses or hire 2D chauffeured cars connecting Quetta, Karachi, Lahore, Islamabad and beyond.</p>
+        </div>
+      </div>
+
+      <div class="container">
+        <!-- Search Card -->
+        <div class="search-card">
+          <form id="bus-search-form">
+            <div class="search-grid">
+              <div class="form-group">
+                <label for="search-from" class="form-label">From City</label>
+                <select id="search-from" class="form-control" required>
+                  <option value="">Select departure city</option>
+                  <option value="Quetta">Quetta</option>
+                  <option value="Karachi">Karachi</option>
+                  <option value="Lahore">Lahore</option>
+                  <option value="Islamabad">Islamabad</option>
+                  <option value="Faisalabad">Faisalabad</option>
+                  <option value="Multan">Multan</option>
+                  <option value="Peshawar">Peshawar</option>
+                  <option value="Khuzdar">Khuzdar</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="search-to" class="form-label">To City</label>
+                <select id="search-to" class="form-control" required>
+                  <option value="">Select arrival city</option>
+                  <option value="Karachi">Karachi</option>
+                  <option value="Quetta">Quetta</option>
+                  <option value="Lahore">Lahore</option>
+                  <option value="Islamabad">Islamabad</option>
+                  <option value="Faisalabad">Faisalabad</option>
+                  <option value="Multan">Multan</option>
+                  <option value="Peshawar">Peshawar</option>
+                  <option value="Khuzdar">Khuzdar</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="search-date" class="form-label">Travel Date</label>
+                <input type="date" id="search-date" class="form-control" required>
+              </div>
+
+              <div class="form-group">
+                <label for="search-category" class="form-label">Bus Category (Optional)</label>
+                <select id="search-category" class="form-control">
+                  <option value="Any">Any Category</option>
+                  <option value="Sleeper">Sleeper (Berths)</option>
+                  <option value="Seater">Seater (Reclining)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="search-layout" class="form-label">Seat Layout (Optional)</label>
+                <select id="search-layout" class="form-control">
+                  <option value="Any">Any Layout</option>
+                  <option value="2x1">2x1 (Spacious)</option>
+                  <option value="2x2">2x2 (Standard)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="search-actions">
+              <button type="submit" class="btn btn-primary btn-lg">
+                Search Buses
+              </button>
+              
+              <div class="search-quick-links">
+                <a href="#popular" class="btn btn-secondary btn-sm">View Popular Routes</a>
+                <a href="#rides" class="btn btn-secondary btn-sm">Find Rides</a>
+                <a href="#find-booking" class="btn btn-secondary btn-sm">Find Another Booking</a>
+                <button type="button" id="btn-clear-save-data" class="btn btn-outline btn-sm" title="Clear all local data and logout">
+                  Clear Save Data
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- Highlights -->
+        <div class="highlights-grid">
+          <div class="highlight-card">
+            <div class="highlight-icon">🛡️</div>
+            <div>
+              <div class="highlight-title">Safe &amp; Verified</div>
+              <div class="highlight-desc">Licensed intercity operators with verified drivers and insured coaches.</div>
+            </div>
+          </div>
+
+          <div class="highlight-card">
+            <div class="highlight-icon">💺</div>
+            <div>
+              <div class="highlight-title">Interactive Seat Maps</div>
+              <div class="highlight-desc">Select exact lower/upper berths or reclining seats with live 10-min locking.</div>
+            </div>
+          </div>
+
+          <div class="highlight-card">
+            <div class="highlight-icon">🏷️</div>
+            <div>
+              <div class="highlight-title">Fixed &amp; Transparent Fares</div>
+              <div class="highlight-desc">Zero hidden commissions. Direct payment via JazzCash, EasyPaisa, or Cash.</div>
+            </div>
+          </div>
+
+          <div class="highlight-card">
+            <div class="highlight-icon">🚗</div>
+            <div>
+              <div class="highlight-title">2D Car Rentals</div>
+              <div class="highlight-desc">Dedicated sedans and vans available for point-to-point intercity travel.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Popular Routes Section -->
+        <div class="section" style="padding-top: 1rem;">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Popular Intercity Routes</h2>
+              <p class="section-subtitle">Click any route to instantly pre-fill your journey details.</p>
+            </div>
+            <a href="#popular" class="btn btn-secondary btn-sm">View All Routes →</a>
+          </div>
+          <div id="home-popular-routes" class="routes-grid">
+            <div class="spinner"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. POPULAR ROUTES FULL SECTION -->
+    <section id="view-popular" class="spa-view section" style="display: none;">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Popular Intercity Bus Routes</h1>
+            <p class="section-subtitle">Explore the most travelled routes across Pakistan with Al Munir, Shandar Daiwoo, Faisal Movers and Daewoo Express.</p>
+          </div>
+          <a href="#home" class="btn btn-secondary btn-sm">← Back to Search</a>
+        </div>
+        <div id="popular-routes-grid" class="routes-grid">
+          <div class="spinner"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. SEARCH RESULTS SECTION -->
+    <section id="view-search" class="spa-view section" style="display: none;">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Available Bus Departures</h1>
+            <p id="search-results-summary" class="section-subtitle">Searching for available buses...</p>
+          </div>
+          <div style="display: flex; gap: 0.5rem;">
+            <button id="btn-modify-search" class="btn btn-secondary btn-sm">Modify Search</button>
+          </div>
+        </div>
+
+        <div id="search-results-container" class="trip-cards">
+          <div class="spinner"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. FIND RIDES SECTION -->
+    <section id="view-rides" class="spa-view section" style="display: none;">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Find Upcoming Rides &amp; Cars</h1>
+            <p class="section-subtitle">Browse immediate scheduled departures and available 2D rental vehicles.</p>
+          </div>
+        </div>
+
+        <h3 style="margin-bottom: 1rem; color: var(--primary-dark);">🚌 Scheduled Bus Departures</h3>
+        <div id="upcoming-trips-list" class="trip-cards" style="margin-bottom: 3rem;">
+          <div class="spinner"></div>
+        </div>
+
+        <h3 style="margin-bottom: 1rem; color: var(--primary-dark);">🚗 Available 2D Cars for Hire</h3>
+        <div id="upcoming-cars-list" class="cars-grid">
+          <div class="spinner"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. SEAT SELECTION SECTION -->
+    <section id="view-seats" class="spa-view section" style="display: none;">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Select Your Bus Seats</h1>
+            <p id="seat-selection-subtitle" class="section-subtitle">Choose up to 6 seats. Real-time reservation locks seats for 10 minutes.</p>
+          </div>
+          <button id="btn-back-to-search" class="btn btn-secondary btn-sm">← Back to Results</button>
+        </div>
+
+        <!-- 10-Minute Countdown Timer Banner -->
+        <div id="seat-timer-banner" class="timer-banner" style="display: none;">
+          <div>
+            ⏱️ Your selected seats are locked! Complete your booking before time expires.
+          </div>
+          <div class="timer-digits" id="seat-countdown">10:00</div>
+        </div>
+
+        <div class="seat-view-container">
+          <!-- Bus Cabin -->
+          <div class="bus-cabin-frame">
+            <div class="bus-front-header">
+              <div class="steering-indicator">
+                <span>🎛️ Driver's Cabin</span>
+              </div>
+              <div style="font-size: 0.8rem; font-weight: 700; color: var(--primary);">
+                FRONT OF BUS
+              </div>
+            </div>
+
+            <!-- Seat Legend -->
+            <div class="seat-legend">
+              <div class="legend-item">
+                <div class="legend-swatch swatch-available"></div>
+                <span>Available</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-swatch swatch-mine"></div>
+                <span>Mine (Selected)</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-swatch swatch-held"></div>
+                <span>Held (Locking)</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-swatch swatch-booked"></div>
+                <span>Booked</span>
+              </div>
+            </div>
+
+            <!-- Bus Seat Grid Container -->
+            <div id="bus-grid-container" class="bus-grid">
+              <div class="spinner"></div>
+            </div>
+          </div>
+
+          <!-- Seat Summary Card -->
+          <div class="card" style="position: sticky; top: 90px;">
+            <h3 style="font-size: 1.25rem; margin-bottom: 1rem;">Booking Summary</h3>
+            <div style="font-size: 0.9rem; margin-bottom: 1rem;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 0.4rem;">
+                <span class="text-muted">Operator:</span>
+                <strong id="summary-operator">-</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 0.4rem;">
+                <span class="text-muted">Route:</span>
+                <strong id="summary-route">-</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 0.4rem;">
+                <span class="text-muted">Departure:</span>
+                <strong id="summary-time">-</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 0.4rem;">
+                <span class="text-muted">Unit Fare:</span>
+                <strong id="summary-fare">PKR 0</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 0.4rem;">
+                <span class="text-muted">Selected Seats:</span>
+                <strong id="summary-seat-count">0 / 6</strong>
+              </div>
+              <div id="summary-selected-seats-pills" style="display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem;">
+                <span class="text-muted" style="font-size: 0.8rem;">No seats selected yet.</span>
+              </div>
+            </div>
+
+            <div style="border-top: 1px solid var(--border); padding-top: 1rem; margin-bottom: 1.25rem;">
+              <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                <span style="font-size: 0.95rem; font-weight: 600;">Total Amount:</span>
+                <span id="summary-total-price" style="font-size: 1.35rem; font-weight: 800; color: var(--primary);">PKR 0</span>
+              </div>
+            </div>
+
+            <button id="btn-proceed-passengers" class="btn btn-primary" style="width: 100%;" disabled>
+              Continue to Passenger Details →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. PASSENGER & PAYMENT SECTION -->
+    <section id="view-payment" class="spa-view section" style="display: none;">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Passenger &amp; Payment Details</h1>
+            <p class="section-subtitle">Please enter passenger details and select your payment method.</p>
+          </div>
+          <button id="btn-back-to-seats" class="btn btn-secondary btn-sm">← Change Seats</button>
+        </div>
+
+        <div class="checkout-grid">
+          <form id="passenger-payment-form">
+            <h3 style="margin-bottom: 1rem;">Passenger Information</h3>
+            <div id="passengers-inputs-container">
+              <!-- Dynamically populated per selected seat -->
+            </div>
+
+            <div class="card" style="margin-top: 1.5rem;">
+              <h3 style="margin-bottom: 0.75rem;">Select Payment Method</h3>
+              <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+                Choose how you want to pay. Bank details or account numbers will be displayed on your confirmed E-Ticket.
+              </p>
+
+              <div class="payment-methods-grid">
+                <label class="payment-method-card selected">
+                  <input type="radio" name="payment_method" value="EasyPaisa" checked>
+                  <span style="font-size: 1.5rem;">📱</span>
+                  <strong>EasyPaisa</strong>
+                </label>
+
+                <label class="payment-method-card">
+                  <input type="radio" name="payment_method" value="JazzCash">
+                  <span style="font-size: 1.5rem;">💳</span>
+                  <strong>JazzCash</strong>
+                </label>
+
+                <label class="payment-method-card">
+                  <input type="radio" name="payment_method" value="Card">
+                  <span style="font-size: 1.5rem;">🌐</span>
+                  <strong>Credit / Debit</strong>
+                </label>
+
+                <label class="payment-method-card">
+                  <input type="radio" name="payment_method" value="Cash">
+                  <span style="font-size: 1.5rem;">💵</span>
+                  <strong>Cash at Counter</strong>
+                </label>
+              </div>
+
+              <div class="form-group" style="margin-top: 1rem;">
+                <label for="pay-trans-id" class="form-label">Transaction ID (Optional)</label>
+                <input type="text" id="pay-trans-id" class="form-control" placeholder="e.g. EP-984210983 if already paid">
+                <small style="color: var(--text-muted); font-size: 0.78rem;">You can also pay after generating your ticket at the terminal.</small>
+              </div>
+            </div>
+
+            <div style="margin-top: 1.5rem;">
+              <button type="submit" id="btn-submit-booking" class="btn btn-primary btn-lg" style="width: 100%;">
+                Pay Now &amp; Confirm Booking
+              </button>
+            </div>
+          </form>
+
+          <!-- Order Summary Sidebar -->
+          <div class="card" style="position: sticky; top: 90px;">
+            <h3 style="font-size: 1.25rem; margin-bottom: 1rem;">Payment Summary</h3>
+            <div style="font-size: 0.9rem; line-height: 1.8;">
+              <div style="display: flex; justify-content: space-between;">
+                <span class="text-muted">Operator:</span>
+                <strong id="checkout-operator">-</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span class="text-muted">Journey:</span>
+                <strong id="checkout-route">-</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span class="text-muted">Departure:</span>
+                <strong id="checkout-time">-</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span class="text-muted">Seats:</span>
+                <strong id="checkout-seats">-</strong>
+              </div>
+              <div style="border-top: 1px solid var(--border); margin: 0.75rem 0; padding-top: 0.75rem; display: flex; justify-content: space-between;">
+                <span style="font-weight: 700;">Grand Total:</span>
+                <strong id="checkout-total" style="color: var(--primary); font-size: 1.35rem;">PKR 0</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. E-TICKET SECTION -->
+    <section id="view-ticket" class="spa-view section" style="display: none;">
+      <div class="container ticket-wrapper">
+        <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+          <a href="#home" class="btn btn-secondary btn-sm">← Book Another Journey</a>
+          <button id="btn-print-ticket" class="btn btn-primary btn-sm">
+            🖨️ Print / Download PDF
+          </button>
+        </div>
+
+        <div class="ticket-card" id="ticket-print-area">
+          <div class="ticket-header">
+            <div>
+              <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.85;">Official Boarding Pass</div>
+              <h2 style="color: white; font-size: 1.6rem; margin-top: 0.2rem;">EaseTraveling Pakistan</h2>
+            </div>
+            <div style="text-align: right;">
+              <div style="font-size: 0.8rem; opacity: 0.85;">Ticket Number</div>
+              <div id="ticket-number-val" style="font-size: 1.15rem; font-weight: 800; font-family: monospace;">TKT-0000-0000</div>
+            </div>
+          </div>
+
+          <div class="ticket-body">
+            <div class="ticket-meta-grid">
+              <div>
+                <span class="text-muted" style="font-size: 0.8rem;">Booking Reference</span>
+                <h3 id="ticket-ref-val" style="color: var(--primary); font-family: monospace;">ET-000000</h3>
+              </div>
+              <div>
+                <span class="text-muted" style="font-size: 0.8rem;">Booking Status</span>
+                <div><span class="badge badge-active" id="ticket-status-val">Confirmed</span></div>
+              </div>
+              <div>
+                <span class="text-muted" style="font-size: 0.8rem;">Route</span>
+                <h4 id="ticket-route-val">-</h4>
+              </div>
+              <div>
+                <span class="text-muted" style="font-size: 0.8rem;">Departure Time</span>
+                <h4 id="ticket-time-val">-</h4>
+              </div>
+            </div>
+
+            <div class="ticket-passengers">
+              <h4 style="margin-bottom: 0.75rem; font-size: 0.95rem;">Confirmed Passengers</h4>
+              <div id="ticket-passenger-list" style="font-size: 0.9rem;">
+                <!-- Passenger rows -->
+              </div>
+            </div>
+
+            <div class="ticket-qr-section">
+              <div>
+                <div style="font-size: 0.85rem; color: var(--text-muted);">Total Amount Paid</div>
+                <div id="ticket-amount-val" style="font-size: 1.5rem; font-weight: 800; color: var(--primary);">PKR 0</div>
+                <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem;">Method: <strong id="ticket-method-val">EasyPaisa</strong></div>
+              </div>
+
+              <div class="qr-placeholder-box">
+                <div style="font-size: 1.75rem; margin-bottom: 0.2rem;">📱</div>
+                <strong id="qr-code-text">VALID TICKET</strong>
+                <span style="font-size: 0.65rem;">Scan at Boarding</span>
+              </div>
+            </div>
+
+            <div class="policy-note">
+              <strong>Notice:</strong> Cancellation is allowed at least 1 hour before departure with a 10% fee. For cancellations, open <em>My Bookings</em> or call support.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. 2D CARS SECTION -->
+    <section id="view-cars" class="spa-view section" style="display: none;">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">2D Car Rentals &amp; Chauffeur Service</h1>
+            <p class="section-subtitle">Private sedans, SUVs, and luxury vans for comfortable intercity trips with experienced drivers.</p>
+          </div>
+        </div>
+
+        <!-- Car Date Filter Bar -->
+        <div class="card" style="margin-bottom: 2rem;">
+          <form id="car-filter-form" style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
+            <div class="form-group" style="flex: 1; min-width: 180px;">
+              <label for="car-start-date" class="form-label">Rental Start Date</label>
+              <input type="date" id="car-start-date" class="form-control" required>
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 180px;">
+              <label for="car-end-date" class="form-label">Rental End Date</label>
+              <input type="date" id="car-end-date" class="form-control" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="height: 48px;">
+              Check Availability
+            </button>
+            <button type="button" id="btn-reset-car-filter" class="btn btn-secondary" style="height: 48px;">
+              Show All Cars
+            </button>
+          </form>
+        </div>
+
+        <div id="cars-grid-container" class="cars-grid">
+          <div class="spinner"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. FIND ANOTHER BOOKING SECTION -->
+    <section id="view-find-booking" class="spa-view section" style="display: none;">
+      <div class="container" style="max-width: 760px;">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Find Your Booking</h1>
+            <p class="section-subtitle">Track your ticket, view boarding pass, or check trip status.</p>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 2rem;">
+          <form id="find-booking-form">
+            <div class="form-group" style="margin-bottom: 1rem;">
+              <label for="find-ref" class="form-label">Booking Reference or Ticket Number</label>
+              <input type="text" id="find-ref" class="form-control" placeholder="e.g. ET-729401 or TKT-2026-88192" required>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+              <label for="find-email" class="form-label">Passenger Email Address</label>
+              <input type="email" id="find-email" class="form-control" placeholder="e.g. customer@example.com" required>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%;">
+              Search Booking
+            </button>
+          </form>
+        </div>
+
+        <div id="find-booking-results"></div>
+      </div>
+    </section>
+
+    <!-- 10. MY BOOKINGS (LOGGED IN) SECTION -->
+    <section id="view-my-bookings" class="spa-view section" style="display: none;">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">My Bookings</h1>
+            <p class="section-subtitle">View your confirmed journeys, download tickets, or manage cancellations.</p>
+          </div>
+        </div>
+
+        <div id="my-bookings-container">
+          <div class="spinner"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11. CONTACT SECTION -->
+    <section id="view-contact" class="spa-view section" style="display: none;">
+      <div class="container" style="max-width: 800px;">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Contact EaseTraveling</h1>
+            <p class="section-subtitle">Our 24/7 passenger support team is available across Pakistan.</p>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem;">
+          <div class="card">
+            <h3 style="margin-bottom: 0.5rem;">Headquarters</h3>
+            <p style="font-size: 0.9rem;">EaseTraveling Plaza, Zarghoon Road, Quetta, Balochistan, Pakistan</p>
+            <div style="margin-top: 1rem; font-size: 0.9rem;">
+              <strong>Helpline:</strong> +92 300 1234567<br>
+              <strong>WhatsApp:</strong> +92 336 3739610<br>
+              <strong>Support Email:</strong> support@easetraveling.pk
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom: 0.5rem;">Terminal Hubs</h3>
+            <p style="font-size: 0.9rem;">
+              <strong>Karachi:</strong> Sohrab Goth &amp; Cantt Station<br>
+              <strong>Lahore:</strong> Thokar Niaz Baig &amp; Kalma Chowk<br>
+              <strong>Islamabad:</strong> Faizabad Bus Terminal<br>
+              <strong>Khuzdar:</strong> Main RCD Highway Hub
+            </p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom: 1rem;">Send Us a Message</h3>
+          <form id="contact-form">
+            <div class="form-group" style="margin-bottom: 1rem;">
+              <label for="contact-name" class="form-label">Full Name</label>
+              <input type="text" id="contact-name" class="form-control" placeholder="Your name" required>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1rem;">
+              <label for="contact-email" class="form-label">Email Address</label>
+              <input type="email" id="contact-email" class="form-control" placeholder="your.email@example.com" required>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+              <label for="contact-message" class="form-label">Message</label>
+              <textarea id="contact-message" class="form-control" rows="5" placeholder="How can we assist you with your travel?" required></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg">
+              Send Message
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Login / Register Modal -->
+  <div id="auth-modal" class="modal-overlay">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="auth-modal-title">Customer Account</h3>
+        <button type="button" class="modal-close" id="btn-close-auth-modal" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="tabs-nav">
+          <button type="button" class="tab-btn active" id="tab-login">Sign In</button>
+          <button type="button" class="tab-btn" id="tab-register">Register</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form">
+          <div class="form-group" style="margin-bottom: 1rem;">
+            <label for="login-email" class="form-label">Email Address</label>
+            <input type="email" id="login-email" class="form-control" placeholder="name@example.com" required>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 1.5rem;">
+            <label for="login-password" class="form-label">Password</label>
+            <input type="password" id="login-password" class="form-control" placeholder="••••••••" required>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%;">
+            Sign In
+          </button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="register-form" style="display: none;">
+          <div class="form-group" style="margin-bottom: 0.85rem;">
+            <label for="reg-name" class="form-label">Full Name</label>
+            <input type="text" id="reg-name" class="form-control" placeholder="Your full name" required minlength="2">
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0.85rem;">
+            <label for="reg-email" class="form-label">Email Address</label>
+            <input type="email" id="reg-email" class="form-control" placeholder="name@example.com" required>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0.85rem;">
+            <label for="reg-password" class="form-label">Password (Min. 8 characters)</label>
+            <input type="password" id="reg-password" class="form-control" placeholder="••••••••" required minlength="8">
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0.85rem;">
+            <label for="reg-phone" class="form-label">Mobile Phone Number</label>
+            <input type="tel" id="reg-phone" class="form-control" placeholder="0300-1234567" required>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0.85rem;">
+            <label for="reg-cnic" class="form-label">CNIC (13 digits)</label>
+            <input type="text" id="reg-cnic" class="form-control" placeholder="12345-1234567-1" required pattern="^[0-9]{5}-[0-9]{7}-[0-9]$">
+            <small style="color: var(--text-muted); font-size: 0.75rem;">Required format: 12345-1234567-1</small>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 1.25rem;">
+            <label for="reg-address" class="form-label">Current Address</label>
+            <input type="text" id="reg-address" class="form-control" placeholder="City / street address" required>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%;">
+            Create Account
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Car Booking Modal -->
+  <div id="car-modal" class="modal-overlay">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="car-modal-title">Book 2D Car</h3>
+        <button type="button" class="modal-close" id="btn-close-car-modal" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="car-booking-form">
+          <input type="hidden" id="car-modal-id">
+          
+          <div style="margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between;">
+            <div>
+              <h4 id="car-modal-model">-</h4>
+              <p id="car-modal-type" style="font-size: 0.85rem;">-</p>
+            </div>
+            <div style="text-align: right;">
+              <span id="car-modal-rate" style="font-size: 1.25rem; font-weight: 800; color: var(--primary);">PKR 0</span>
+              <span style="font-size: 0.75rem; color: var(--text-muted); display: block;">/ day</span>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 1rem;">
+            <label for="car-book-start" class="form-label">Rental Start Date</label>
+            <input type="date" id="car-book-start" class="form-control" required>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 1rem;">
+            <label for="car-book-end" class="form-label">Rental End Date</label>
+            <input type="date" id="car-book-end" class="form-control" required>
+          </div>
+
+          <div class="card" style="margin-bottom: 1rem; padding: 1rem; background: var(--surface-alt);">
+            <div style="display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 0.35rem;">
+              <span>Rental Duration:</span>
+              <strong id="car-calc-days">1 day</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 1.15rem; font-weight: 800;">
+              <span>Total Amount:</span>
+              <span id="car-calc-total" style="color: var(--primary);">PKR 0</span>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 1rem;">
+            <label for="car-payment-method" class="form-label">Payment Method</label>
+            <select id="car-payment-method" class="form-control">
+              <option value="Cash">Cash to Driver</option>
+              <option value="EasyPaisa">EasyPaisa</option>
+              <option value="JazzCash">JazzCash</option>
+              <option value="Card">Credit / Debit Card</option>
+            </select>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 1.5rem;">
+            <label for="car-trans-id" class="form-label">Transaction ID (Optional)</label>
+            <input type="text" id="car-trans-id" class="form-control" placeholder="If already paid">
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;">
+            Confirm Car Rental
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="site-footer no-print">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <h3><span>Ease</span>Traveling</h3>
+          <p style="color: #94a3b8; font-size: 0.9rem; margin-bottom: 1rem;">
+            Pakistan's premier digital booking portal for intercity bus tickets and 2D chauffeured cars. Verified fleets, real-time berth maps, and zero booking friction.
+          </p>
+          <p style="font-size: 0.8rem; color: #64748b;">
+            Helpline: <strong>+92 300 1234567</strong> | WhatsApp: <strong>0336 3739610</strong>
+          </p>
+        </div>
+
+        <div class="footer-links">
+          <h4>Quick Links</h4>
+          <ul>
+            <li><a href="#home">Home</a></li>
+            <li><a href="#popular">Popular Routes</a></li>
+            <li><a href="#rides">Find Rides</a></li>
+            <li><a href="#cars">2D Car Rentals</a></li>
+            <li><a href="#find-booking">Track Booking</a></li>
+            <li><a href="#my-bookings">My Bookings</a></li>
+            <li><a href="#contact">Contact Support</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-links">
+          <h4>Payment Partners</h4>
+          <ul>
+            <li><a>EasyPaisa</a></li>
+            <li><a>JazzCash</a></li>
+            <li><a>Bank Al Falah</a></li>
+            <li><a>Visa / MasterCard</a></li>
+            <li><a>Cash on Boarding</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <div>&copy; 2026 EaseTraveling Pakistan. All rights reserved.</div>
+        <div style="display: flex; gap: 1rem;">
+          <a href="#contact">Privacy Policy</a>
+          <a href="#contact">Terms of Service</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Main JavaScript Application -->
+  <script src="app.js"></script>
+</body>
+</html>

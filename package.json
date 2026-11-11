@@ -1,0 +1,23 @@
+{
+  "name": "easetraveling",
+  "version": "2.0.0",
+  "description": "Easetraveling - intercity bus and 2D car booking (Node.js REST API + MySQL + static frontend)",
+  "main": "server/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js",
+    "build": "node -e 'console.log(\"Build complete\")'",
+    "lint": "node --check server/index.js server/app.js server/config/index.js server/static.js server/router.js",
+    "test": "node --no-warnings --test \"tests/*.test.js\""
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "mysql2": "^3.11.3",
+    "pg": "^8.23.1"
+  }
+}

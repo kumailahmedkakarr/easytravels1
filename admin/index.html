@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0A2540">
+<title>Admin &amp; Terminal Manager · Ease Traveling</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png">
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  body{font-family:'Inter',sans-serif;background:#F1F5F9;color:#0A2540}
+  .hidden{display:none}
+  .in{width:100%;border:1px solid #E2E8F0;border-radius:.75rem;padding:.6rem .85rem;font-size:.85rem;background:#F8FAFC;outline:none}
+  .in:focus{border-color:#0868C8;box-shadow:0 0 0 3px rgba(8,104,200,.18)}
+  .btn{background:#0868C8;color:#fff;font-weight:800;font-size:.8rem;padding:.6rem 1rem;border-radius:.75rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .15s}
+  .btn:hover{background:#064F9C}
+  .btn-danger{background:#E11D48;color:#fff;font-weight:800;font-size:.8rem;padding:.6rem 1rem;border-radius:.75rem;cursor:pointer}
+  .btn-danger:hover{background:#BE123C}
+  .btn-ghost{background:#fff;border:1px solid #E2E8F0;color:#0A2540;font-weight:700;font-size:.8rem;padding:.55rem .9rem;border-radius:.75rem;cursor:pointer}
+  .btn-ghost:hover{border-color:#0868C8;color:#0868C8}
+  .card{background:#fff;border-radius:1rem;box-shadow:0 6px 20px -12px rgba(10,37,64,.3);border:1px solid #E2E8F0}
+  th{white-space:nowrap}
+  .bar{background:linear-gradient(180deg,#0A84F0,#0868C8);border-radius:.4rem .4rem 0 0}
+  @media print{
+    body *{visibility:hidden}
+    #print-area,#print-area *{visibility:visible}
+    #print-area{position:absolute;left:0;top:0;width:100%}
+    .no-print{display:none!important}
+  }
+</style>
+</head>
+<body>
+
+<!-- Login -->
+<div id="login" class="min-h-screen flex items-center justify-center p-4" style="background:linear-gradient(135deg,#0A2540,#0B4A9E)">
+  <form id="login-form" class="bg-white rounded-3xl shadow-2xl p-7 w-full max-w-sm space-y-4">
+    <div class="text-center">
+      <img src="/assets/images/logo.png" alt="" class="w-16 h-16 mx-auto object-contain">
+      <h1 class="text-xl font-extrabold mt-2">Admin sign in</h1>
+      <p class="text-xs text-slate-500">Super Admin &amp; Company Terminal Managers</p>
+    </div>
+    <div>
+      <label class="block text-xs font-bold text-slate-600 mb-1" for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required class="in" placeholder="admin@easetraveling.pk">
+    </div>
+    <div>
+      <label class="block text-xs font-bold text-slate-600 mb-1" for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required class="in" placeholder="Password">
+    </div>
+    <div class="bg-blue-50 border border-blue-200 rounded-xl p-2.5 text-[11px] text-blue-900 leading-relaxed">
+      <b>Default Credentials:</b><br>
+      • Super Admin: <span class="font-mono">admin@easetraveling.pk</span> / <span class="font-mono">Admin@12345</span><br>
+      • Sub-Admin (Al Munir): <span class="font-mono">almunir.quetta@easetraveling.pk</span> / <span class="font-mono">Terminal@123</span><br>
+      • Sub-Admin (Shandar): <span class="font-mono">shandar.karachi@easetraveling.pk</span> / <span class="font-mono">Terminal@123</span>
+    </div>
+    <p id="login-error" class="hidden text-xs font-semibold text-rose-600"></p>
+    <button class="btn w-full !py-3">Sign in</button>
+  </form>
+</div>
+
+<!-- Panel -->
+<div id="panel" class="hidden">
+  <header class="bg-[#0A2540] text-white no-print shadow-md">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <a href="/" target="_blank" title="Open Customer Portal" class="flex items-center gap-2 font-extrabold hover:opacity-90">
+          <img src="/assets/images/logo.png" alt="" class="w-9 h-9 rounded-lg bg-white object-contain p-0.5">
+          <span class="text-base tracking-tight">Ease Traveling</span>
+        </a>
+        <span class="text-xs font-bold px-2 py-0.5 rounded bg-blue-800 text-blue-200 uppercase tracking-wider">Management</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <div id="user-badge" class="hidden sm:flex flex-col text-right text-xs">
+          <span id="badge-name" class="font-bold text-white"></span>
+          <span id="badge-scope" class="text-[11px] text-blue-200"></span>
+        </div>
+        <button id="logout" class="text-xs font-bold bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg transition">
+          <i class="fa-solid fa-right-from-bracket mr-1"></i>Logout
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="max-w-7xl mx-auto px-4 py-4">
+    <!-- Role info alert banner for sub-admins -->
+    <div id="role-banner" class="hidden mb-4 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex justify-between items-center no-print">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-shield-halved text-blue-600 text-sm"></i>
+        <span id="role-banner-text"></span>
+      </div>
+      <span class="text-[11px] font-bold uppercase tracking-wider bg-blue-200/60 px-2 py-0.5 rounded text-blue-900" id="role-badge-tag"></span>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav id="tabs" class="flex gap-2 mb-4 overflow-x-auto no-print pb-1"></nav>
+
+    <!-- Main Content Area -->
+    <section id="view"></section>
+  </div>
+</div>
+
+<!-- Universal Action Modal Container -->
+<div id="modal-container" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
+  <div id="modal-box" class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200 my-8">
+    <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50">
+      <h3 id="modal-title" class="font-extrabold text-base text-[#0A2540]"></h3>
+      <button id="modal-close" class="text-slate-400 hover:text-slate-700 text-lg w-8 h-8 flex items-center justify-center rounded-lg">&times;</button>
+    </div>
+    <div id="modal-body" class="p-5 max-h-[80vh] overflow-y-auto"></div>
+  </div>
+</div>
+
+<!-- Toast notifications -->
+<div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-[#0A2540] text-white text-xs font-bold px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 border border-blue-400/30"></div>
+
+<script type="module" src="admin.js"></script>
+</body>
+</html>
