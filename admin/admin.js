@@ -9,6 +9,7 @@ const ADMIN_ME = 'et.admin.me';
 
 const TABS = [
   ['Dashboard', 'fa-chart-line'],
+  ['AI Insights', 'fa-wand-magic-sparkles'],
   ['Bookings', 'fa-ticket'],
   ['Manifest', 'fa-clipboard-list'],
   ['Sub-Admins', 'fa-users-gear'],
@@ -1604,6 +1605,102 @@ async function messagesTab() {
     }</div>`;
 }
 
+// ---------- AI Insights (Groq LLM) ----------
+async function aiInsightsTab() {
+  $('view').innerHTML = `<div class="card p-8 text-center"><div class="spinner inline-block w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div><p class="mt-3 text-sm text-slate-500 font-semibold">Generating AI Operational Analysis via Groq...</p></div>`;
+  try {
+    const res = await call('GET', '/ai/insights');
+    const m = res.metrics || {};
+    const topRoutes = m.top_routes || [];
+
+    const formattedText = esc(res.insights || 'No insights available.')
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/### (.*?)\n/g, '<h4 class="font-bold text-slate-800 text-sm mt-3 mb-1">$1</h4>')
+      .replace(/## (.*?)\n/g, '<h3 class="font-extrabold text-slate-900 text-base mt-4 mb-2">$1</h3>')
+      .replace(/\n\n/g, '<br><br>')
+      .replace(/\n- /g, '<br>&bull; ');
+
+    $('view').innerHTML = `
+      <div class="space-y-6">
+        <div class="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white p-6 rounded-2xl shadow-xl flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-xl">✨</span>
+              <h2 class="text-lg font-extrabold tracking-tight">Groq AI Fleet &amp; Route Intelligence</h2>
+            </div>
+            <p class="text-xs text-blue-200">Real-time business recommendations and demand forecasting synthesized with Groq Llama 3.</p>
+          </div>
+          <button id="btn-refresh-insights" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md">
+            <i class="fa-solid fa-arrows-rotate"></i> Refresh Analysis
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div class="card p-4 border border-slate-200">
+            <span class="text-xs font-semibold text-slate-500">Total Bookings</span>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1">${m.total_bookings ?? 0}</div>
+          </div>
+          <div class="card p-4 border border-slate-200">
+            <span class="text-xs font-semibold text-slate-500">Confirmed</span>
+            <div class="text-2xl font-extrabold text-emerald-600 mt-1">${m.confirmed_bookings ?? 0}</div>
+          </div>
+          <div class="card p-4 border border-slate-200">
+            <span class="text-xs font-semibold text-slate-500">Total Revenue</span>
+            <div class="text-2xl font-extrabold text-blue-600 mt-1">${money(m.total_revenue_pkr ?? 0)}</div>
+          </div>
+          <div class="card p-4 border border-slate-200">
+            <span class="text-xs font-semibold text-slate-500">Active Fleet</span>
+            <div class="text-2xl font-extrabold text-purple-600 mt-1">${m.active_buses ?? 0} buses</div>
+          </div>
+        </div>
+
+        <div class="card p-6 border border-slate-200 shadow-sm bg-white">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+            <h3 class="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-brain text-blue-600"></i> Executive AI Summary
+            </h3>
+            <span class="text-[11px] font-mono font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded border border-blue-200">Model: ${esc(res.model || 'Groq Llama 3')}</span>
+          </div>
+          <div class="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal bg-slate-50/70 p-5 rounded-xl border border-slate-100">
+            ${formattedText}
+          </div>
+        </div>
+
+        <div class="card p-5 border border-slate-200">
+          <h3 class="font-extrabold text-sm text-slate-900 mb-3">Top Route Demands</h3>
+          ${topRoutes.length ? `
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-200">
+                    <th class="p-2.5">Route</th>
+                    <th class="p-2.5">Bookings</th>
+                    <th class="p-2.5">Revenue</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${topRoutes.map(r => `
+                    <tr>
+                      <td class="p-2.5 font-bold text-slate-800">${esc(r.from_city)} &rarr; ${esc(r.to_city)}</td>
+                      <td class="p-2.5 font-semibold text-blue-700">${r.bookings_count} tickets</td>
+                      <td class="p-2.5 font-semibold text-slate-900">${money(r.revenue)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : '<p class="text-xs text-slate-500 py-3">No route demand data available yet.</p>'}
+        </div>
+      </div>
+    `;
+
+    const btn = $('btn-refresh-insights');
+    if (btn) btn.addEventListener('click', aiInsightsTab);
+  } catch (err) {
+    $('view').innerHTML = `<div class="card p-6 text-rose-600 font-bold text-sm">Error generating AI insights: ${esc(err.message)}</div>`;
+  }
+}
+
 // Router
 async function load() {
   paintTabs();
@@ -1611,6 +1708,7 @@ async function load() {
   try {
     const handlers = {
       Dashboard: dashboard,
+      'AI Insights': aiInsightsTab,
       Bookings: bookingsTab,
       Manifest: manifestTab,
       'Sub-Admins': subAdminsTab,

@@ -37,6 +37,9 @@
         <a href="#find-booking" class="nav-link" data-nav="find-booking">Find Booking</a>
         <a href="#my-bookings" class="nav-link" data-nav="my-bookings">My Bookings</a>
         <a href="#contact" class="nav-link" data-nav="contact">Contact</a>
+        <button id="btn-open-ai-nav" class="btn btn-outline btn-sm" style="border-color: rgba(255,255,255,0.4); color: white; display: inline-flex; align-items: center; gap: 0.35rem;" type="button">
+          <span>✨ AI Assistant</span>
+        </button>
       </nav>
 
       <div class="header-right-actions">
@@ -71,6 +74,9 @@
       <a href="#find-booking" class="mobile-nav-link" data-nav="find-booking">Find Booking</a>
       <a href="#my-bookings" class="mobile-nav-link" data-nav="my-bookings">My Bookings</a>
       <a href="#contact" class="mobile-nav-link" data-nav="contact">Contact Us</a>
+      <button id="btn-open-ai-mobile" class="btn btn-outline btn-sm" style="width: 100%; margin: 0.5rem 0;" type="button">
+        ✨ Ask AI Travel Assistant
+      </button>
       <div id="mobile-auth-section" class="mobile-auth-box">
         <button id="mobile-login-btn" class="btn btn-primary btn-sm" style="width: 100%;">Sign In / Register</button>
       </div>
@@ -93,10 +99,29 @@
       <div class="container">
         <!-- Search Card -->
         <div class="search-card">
+          <!-- Groq Natural Language Search Bar -->
+          <div class="nl-search-bar" id="nl-search-container">
+            <div class="nl-search-header">
+              <span>✨ AI Natural Language Travel Search</span>
+              <span style="font-weight: 500; font-size: 0.75rem; color: #64748b;">Powered by Groq Llama 3</span>
+            </div>
+            <div class="nl-search-row">
+              <input type="text" id="nl-query-input" class="nl-search-input" placeholder="e.g. Find sleeper bus from Quetta to Karachi tomorrow evening" autocomplete="off">
+              <button type="button" id="btn-nl-search" class="nl-search-btn">
+                <span>✨ Search with AI</span>
+              </button>
+            </div>
+          </div>
+
           <form id="bus-search-form">
             <div class="search-grid">
-              <div class="form-group">
-                <label for="search-from" class="form-label">From City</label>
+              <div class="form-group" style="position: relative;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <label for="search-from" class="form-label">From City</label>
+                  <button type="button" id="btn-city-swap" class="city-swap-btn" title="Swap departure and arrival cities" aria-label="Swap cities" style="width: 26px; height: 26px; font-size: 0.85rem; padding: 0;">
+                    ⇄
+                  </button>
+                </div>
                 <select id="search-from" class="form-control" required>
                   <option value="">Select departure city</option>
                   <option value="Quetta">Quetta</option>
@@ -277,6 +302,29 @@
     <!-- 5. SEAT SELECTION SECTION -->
     <section id="view-seats" class="spa-view section" style="display: none;">
       <div class="container">
+        <!-- HCI Checkout Stepper (Step 2) -->
+        <div class="hci-stepper">
+          <div class="stepper-item completed">
+            <div class="stepper-num">✓</div>
+            <span class="stepper-label">1. Search</span>
+          </div>
+          <div class="stepper-line completed"></div>
+          <div class="stepper-item active">
+            <div class="stepper-num">2</div>
+            <span class="stepper-label">2. Select Seats</span>
+          </div>
+          <div class="stepper-line"></div>
+          <div class="stepper-item">
+            <div class="stepper-num">3</div>
+            <span class="stepper-label">3. Passenger &amp; Pay</span>
+          </div>
+          <div class="stepper-line"></div>
+          <div class="stepper-item">
+            <div class="stepper-num">4</div>
+            <span class="stepper-label">4. E-Ticket</span>
+          </div>
+        </div>
+
         <div class="section-header">
           <div>
             <h1 class="section-title">Select Your Bus Seats</h1>
@@ -378,6 +426,29 @@
     <!-- 6. PASSENGER & PAYMENT SECTION -->
     <section id="view-payment" class="spa-view section" style="display: none;">
       <div class="container">
+        <!-- HCI Checkout Stepper (Step 3) -->
+        <div class="hci-stepper">
+          <div class="stepper-item completed">
+            <div class="stepper-num">✓</div>
+            <span class="stepper-label">1. Search</span>
+          </div>
+          <div class="stepper-line completed"></div>
+          <div class="stepper-item completed">
+            <div class="stepper-num">✓</div>
+            <span class="stepper-label">2. Select Seats</span>
+          </div>
+          <div class="stepper-line completed"></div>
+          <div class="stepper-item active">
+            <div class="stepper-num">3</div>
+            <span class="stepper-label">3. Passenger &amp; Pay</span>
+          </div>
+          <div class="stepper-line"></div>
+          <div class="stepper-item">
+            <div class="stepper-num">4</div>
+            <span class="stepper-label">4. E-Ticket</span>
+          </div>
+        </div>
+
         <div class="section-header">
           <div>
             <h1 class="section-title">Passenger &amp; Payment Details</h1>
@@ -472,6 +543,29 @@
     <!-- 7. E-TICKET SECTION -->
     <section id="view-ticket" class="spa-view section" style="display: none;">
       <div class="container ticket-wrapper">
+        <!-- HCI Checkout Stepper (Step 4 - Completed) -->
+        <div class="hci-stepper no-print" style="margin-bottom: 1.5rem;">
+          <div class="stepper-item completed">
+            <div class="stepper-num">✓</div>
+            <span class="stepper-label">1. Search</span>
+          </div>
+          <div class="stepper-line completed"></div>
+          <div class="stepper-item completed">
+            <div class="stepper-num">✓</div>
+            <span class="stepper-label">2. Select Seats</span>
+          </div>
+          <div class="stepper-line completed"></div>
+          <div class="stepper-item completed">
+            <div class="stepper-num">✓</div>
+            <span class="stepper-label">3. Passenger &amp; Pay</span>
+          </div>
+          <div class="stepper-line completed"></div>
+          <div class="stepper-item completed active">
+            <div class="stepper-num">✓</div>
+            <span class="stepper-label">4. E-Ticket Ready</span>
+          </div>
+        </div>
+
         <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
           <a href="#home" class="btn btn-secondary btn-sm">← Book Another Journey</a>
           <button id="btn-print-ticket" class="btn btn-primary btn-sm">
@@ -870,6 +964,52 @@
       </div>
     </div>
   </footer>
+
+  <!-- Floating Action Button for Groq AI Assistant -->
+  <button id="btn-ai-fab" class="ai-fab no-print" title="Chat with Ease Travels AI Assistant" aria-label="Open AI Assistant">
+    <span class="ai-fab-dot"></span>
+    <span>✨ Ask AI Assistant</span>
+  </button>
+
+  <!-- Groq AI Assistant Modal Dialog -->
+  <div id="ai-modal" class="modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title">
+    <div class="modal-backdrop" id="ai-modal-backdrop"></div>
+    <div class="ai-modal-box">
+      <div class="ai-modal-header">
+        <div class="ai-modal-title">
+          <div style="font-size: 1.35rem;">✨</div>
+          <div>
+            <h3 id="ai-modal-title" style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #ffffff;">Ease Travels AI Assistant</h3>
+            <span style="font-size: 0.72rem; color: #86efac; display: flex; align-items: center; gap: 0.35rem;">
+              <span style="width: 7px; height: 7px; background: #22c55e; border-radius: 50%; display: inline-block;"></span>
+              Powered by Groq Llama 3 &middot; Active
+            </span>
+          </div>
+        </div>
+        <button type="button" id="btn-close-ai" class="modal-close" style="color: #ffffff; opacity: 0.85;" aria-label="Close AI Assistant">&times;</button>
+      </div>
+
+      <div class="ai-suggestions">
+        <button type="button" class="ai-chip" data-prompt="Which bus routes are best from Quetta to Karachi?">🚌 Quetta to Karachi buses</button>
+        <button type="button" class="ai-chip" data-prompt="What is the ticket cancellation policy?">📄 Cancellation policy</button>
+        <button type="button" class="ai-chip" data-prompt="How much luggage is allowed on Al Munir or Shandar Daiwoo?">🧳 Luggage rules</button>
+        <button type="button" class="ai-chip" data-prompt="How do I book a private 2D car rental for intercity travel?">🚗 2D Car hire</button>
+      </div>
+
+      <div id="ai-chat-messages" class="ai-messages">
+        <div class="ai-msg ai-msg-assistant">
+          Salam &amp; Welcome! I am your <strong>Ease Travels AI Assistant</strong>. Ask me anything about bus schedules, ticket booking, luxury sleeper berths vs seaters, cancellation policies, or intercity car rentals.
+        </div>
+      </div>
+
+      <form id="ai-chat-form" class="ai-input-wrap">
+        <input type="text" id="ai-chat-input" class="ai-input" placeholder="Ask about routes, sleeper seats, fares..." autocomplete="off" required>
+        <button type="submit" id="btn-ai-send" class="ai-send-btn" title="Send message" aria-label="Send message">
+          ➤
+        </button>
+      </form>
+    </div>
+  </div>
 
   <!-- Main JavaScript Application -->
   <script src="app.js"></script>

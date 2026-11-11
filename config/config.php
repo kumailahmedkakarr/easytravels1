@@ -72,4 +72,9 @@ return [
         'email' => env('ADMIN_EMAIL', 'admin@easetraveling.pk'),
         'password' => env('ADMIN_PASSWORD', 'Admin@12345'),
     ],
+    'groq' => [
+        'api_key' => env('GROQ_API_KEY', ''),
+        'model' => env('GROQ_MODEL', 'llama-3.3-70b-versatile'),
+        'api_url' => env('GROQ_API_URL', 'https://api.groq.com/openai/v1/chat/completions'),
+    ],
 ];

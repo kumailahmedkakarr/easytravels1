@@ -237,6 +237,22 @@ All responses return standard HTTP status codes and JSON:
 - `GET|POST /api/admin/subadmins` & `PUT|DELETE /api/admin/subadmins/{id}` — Terminal manager staff accounts.
 - `GET|DELETE /api/admin/users/{id}` — Customer management.
 
+### Groq AI Intelligence (`/api/ai/*`)
+- `POST /api/ai/chat` — Contextual travel assistant answering route inquiries, sleeper vs seater layout differences, and baggage rules using Groq Llama 3 (`llama-3.3-70b-versatile`). Includes deterministic fallback for high-reliability offline environments.
+- `POST /api/ai/search` — Natural Language travel search query parser converting plain Pakistani sentences (e.g., *"Find sleeper bus from Quetta to Karachi tomorrow evening"*) into structured filter parameters.
+- `GET /api/ai/insights` — Admin AI intelligence generating executive fleet summaries, route demand analysis, and schedule recommendations.
+
+---
+
+## 7. HCI (Human-Computer Interaction) & UI/UX Upgrades
+
+1. **Eliminated Repetitive Notification Glitch**: Replaced naive global `fetch` interceptor toasts with a deduplicated `Notify` manager. Suppresses duplicate messages within 3 seconds, limits simultaneous toasts to 3, and strips raw Apache/PHP HTML stack dumps.
+2. **Silent Background Pre-fetching**: Background catalog fetches (`/api/routes/popular`, `/api/trips/upcoming`, `/api/cars`) now execute with `silent = true` to prevent false error notifications if the server is starting or network pauses.
+3. **Multi-Step Checkout Stepper**: Visual progress indicator (`1. Search` &rarr; `2. Select Seats` &rarr; `3. Passenger & Pay` &rarr; `4. E-Ticket Ready`) across all reservation screens.
+4. **City Swap Control**: One-click bidirectional city swap button (`⇄`) with smooth 180° rotation feedback between departure and arrival selectors.
+5. **Pakistani CNIC Auto-Masking**: Live formatting mask (`XXXXX-XXXXXXX-X`) for Pakistani national identity cards in customer registration and passenger manifests.
+6. **Floating AI Assistant & Quick Prompt Chips**: Accessible FAB button and responsive chat modal with prompt suggestions for bus routes, luggage limits, and cancellation policies.
+
 ---
 
 ## 7. Security Features

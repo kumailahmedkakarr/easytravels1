@@ -12,6 +12,7 @@ use App\Controllers\BookingController;
 use App\Controllers\PaymentController;
 use App\Controllers\NotificationController;
 use App\Controllers\AdminController;
+use App\Controllers\AIController;
 use App\Helpers\ResponseHelper;
 use App\Config\Database;
 
@@ -25,12 +26,17 @@ class Router {
         $rawUri = $_SERVER['REQUEST_URI'] ?? '/';
         $path = parse_url($rawUri, PHP_URL_PATH);
         
-        // Normalize path: strip script name or base directory if in subfolder (e.g. /easytravel/public/index.php)
-        $scriptName = dirname($_SERVER['SCRIPT_NAME'] ?? '');
-        if ($scriptName !== '/' && $scriptName !== '\\' && str_starts_with($path, $scriptName)) {
-            $path = substr($path, strlen($scriptName));
+        // Robust normalization for XAMPP subfolders (e.g. /easytravel/api/... -> /api/...)
+        $apiPos = strpos($path, '/api/');
+        if ($apiPos !== false) {
+            $this->uri = substr($path, $apiPos);
+        } else {
+            $scriptName = dirname($_SERVER['SCRIPT_NAME'] ?? '');
+            if ($scriptName !== '/' && $scriptName !== '\\' && str_starts_with($path, $scriptName)) {
+                $path = substr($path, strlen($scriptName));
+            }
+            $this->uri = '/' . trim($path, '/');
         }
-        $this->uri = '/' . trim($path, '/');
     }
 
     public function dispatch(): void {
@@ -142,6 +148,17 @@ class Router {
         // ------------------ Contact & Support ------------------
         if ($m === 'POST' && $u === '/api/contact') {
             (new NotificationController())->contact();
+        }
+
+        // ------------------ Groq AI Services ------------------
+        if ($m === 'POST' && $u === '/api/ai/chat') {
+            (new AIController())->chat();
+        }
+        if ($m === 'POST' && $u === '/api/ai/search') {
+            (new AIController())->search();
+        }
+        if ($m === 'GET' && $u === '/api/ai/insights') {
+            (new AIController())->insights();
         }
 
         // ------------------ Admin Management ------------------

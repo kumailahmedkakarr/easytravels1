@@ -3,7 +3,12 @@
  * Bus Ticket Booking & 2D Car Rental Portal
  */
 
-const API = '';
+const API = (function() {
+  const p = window.location.pathname;
+  if (p.includes('/easytravel/public/')) return '/easytravel/public';
+  if (p.includes('/easytravel/')) return '/easytravel';
+  return '';
+})();
 
 // ============================================================================
 // State Management
@@ -31,7 +36,7 @@ try {
 }
 
 // ============================================================================
-// Utility Helpers
+// Utility Helpers & Human-Computer Interaction (HCI) Managers
 // ============================================================================
 function escapeHtml(str) {
   if (str == null) return '';
@@ -71,42 +76,139 @@ function formatDateTime(isoOrDateStr) {
   return date.toLocaleDateString('en-GB', options);
 }
 
-function showToast(message, type = 'error') {
-  const container = document.getElementById('toast-container');
-  if (!container) return;
+/**
+ * Robust, deduplicated toast notification manager.
+ * Eliminates repetitive spam and sanitizes raw server error payloads.
+ */
+const Notify = {
+  recentMessages: new Map(),
+  maxVisible: 3,
 
-  const toast = document.createElement('div');
-  toast.className = `toast ${type === 'error' ? 'toast-error' : 'toast-success'}`;
-  
-  const icon = type === 'error' ? '⚠️' : '✅';
-  toast.innerHTML = `
-    <div style="display: flex; align-items: center; gap: 0.5rem;">
-      <span>${icon}</span>
-      <span>${escapeHtml(message)}</span>
-    </div>
-    <button style="background:none; border:none; cursor:pointer; font-size:1.1rem; color:inherit; opacity:0.7;">&times;</button>
-  `;
-
-  const closeBtn = toast.querySelector('button');
-  closeBtn.addEventListener('click', () => {
-    toast.remove();
-  });
-
-  container.appendChild(toast);
-  setTimeout(() => {
-    if (toast.parentNode) {
-      toast.style.opacity = '0';
-      toast.style.transform = 'translateX(100%)';
-      toast.style.transition = 'all 0.3s ease';
-      setTimeout(() => toast.remove(), 300);
+  sanitize(msg) {
+    if (!msg) return 'An unexpected error occurred. Please try again.';
+    if (typeof msg !== 'string') {
+      if (msg.message && typeof msg.message === 'string') msg = msg.message;
+      else if (msg.error && typeof msg.error === 'string') msg = msg.error;
+      else msg = String(msg);
     }
-  }, 4500);
+    // Clean raw Apache HTML 404/500 pages or PHP stack dumps
+    if (msg.includes('<!DOCTYPE') || msg.includes('<html') || msg.includes('<?php') || msg.includes('Fatal error') || msg.includes('404 Not Found')) {
+      return 'The travel service is momentarily synchronizing with the terminal. Please try again.';
+    }
+    return msg.trim().slice(0, 180);
+  },
+
+  show(rawMsg, type = 'error', duration = 4200) {
+    const message = this.sanitize(rawMsg);
+    const now = Date.now();
+    const lastTime = this.recentMessages.get(message);
+    // Deduplication: suppress identical alerts within 3 seconds
+    if (lastTime && now - lastTime < 3000) {
+      return;
+    }
+    this.recentMessages.set(message, now);
+
+    // Garbage-collect old message records
+    for (const [k, t] of this.recentMessages.entries()) {
+      if (now - t > 10000) this.recentMessages.delete(k);
+    }
+
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+
+    // Limit active visible toasts to avoid viewport clutter
+    const existing = container.querySelectorAll('.toast');
+    if (existing.length >= this.maxVisible) {
+      existing[0].remove();
+    }
+
+    const toast = document.createElement('div');
+    toast.className = `toast ${type === 'error' ? 'toast-error' : 'toast-success'}`;
+    toast.setAttribute('role', 'alert');
+    toast.setAttribute('aria-live', 'assertive');
+
+    const icon = type === 'error' ? '⚠️' : '✅';
+    toast.innerHTML = `
+      <div style="display: flex; align-items: flex-start; gap: 0.6rem; flex: 1;">
+        <span style="font-size: 1.1rem; line-height: 1.2;">${icon}</span>
+        <span style="font-size: 0.875rem; font-weight: 600; line-height: 1.4;">${escapeHtml(message)}</span>
+      </div>
+      <button type="button" aria-label="Dismiss notification" style="background: none; border: none; cursor: pointer; font-size: 1.25rem; line-height: 1; color: inherit; opacity: 0.65; padding: 0 0 0 0.5rem;">&times;</button>
+    `;
+
+    const closeBtn = toast.querySelector('button');
+    if (closeBtn) {
+      closeBtn.onclick = () => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(100%)';
+        setTimeout(() => toast.remove(), 250);
+      };
+    }
+
+    container.appendChild(toast);
+
+    setTimeout(() => {
+      if (toast.parentNode) {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(100%)';
+        toast.style.transition = 'all 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+      }
+    }, duration);
+  }
+};
+
+function showToast(message, type = 'error') {
+  Notify.show(message, type);
+}
+
+/**
+ * Auto-format Pakistani CNIC (13 digits -> XXXXX-XXXXXXX-X)
+ */
+function attachCNICMask(inputElement) {
+  if (!inputElement || inputElement.dataset.hasCnicMask) return;
+  inputElement.dataset.hasCnicMask = 'true';
+  inputElement.setAttribute('maxlength', '15');
+
+  inputElement.addEventListener('input', (e) => {
+    let val = e.target.value.replace(/\D/g, '');
+    if (val.length > 13) val = val.substring(0, 13);
+    let formatted = '';
+    if (val.length > 5) {
+      formatted += val.substring(0, 5) + '-';
+      if (val.length > 12) {
+        formatted += val.substring(5, 12) + '-' + val.substring(12);
+      } else {
+        formatted += val.substring(5);
+      }
+    } else {
+      formatted = val;
+    }
+    e.target.value = formatted;
+  });
+}
+
+/**
+ * Button loading state helper for HCI feedback
+ */
+function setButtonLoading(btn, isLoading, loadingText = 'Processing...') {
+  if (!btn) return;
+  if (isLoading) {
+    btn.dataset.originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span style="display:inline-flex; align-items:center; gap:0.4rem;"><span class="spinner" style="width:14px; height:14px; border-width:2px; margin:0;"></span> ${escapeHtml(loadingText)}</span>`;
+  } else {
+    btn.disabled = false;
+    if (btn.dataset.originalHtml) {
+      btn.innerHTML = btn.dataset.originalHtml;
+    }
+  }
 }
 
 // ============================================================================
 // API Client
 // ============================================================================
-async function apiCall(endpoint, method = 'GET', body = null, requireAuth = false) {
+async function apiCall(endpoint, method = 'GET', body = null, requireAuth = false, silent = false) {
   if (requireAuth && !state.token) {
     openAuthModal('login');
     throw new Error('Please sign in to proceed');
@@ -129,28 +231,35 @@ async function apiCall(endpoint, method = 'GET', body = null, requireAuth = fals
     options.body = JSON.stringify(body);
   }
 
+  const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const fullUrl = `${API}${cleanEndpoint}`;
+
   try {
-    const res = await fetch(`${API}${endpoint}`, options);
+    const res = await fetch(fullUrl, options);
     const contentType = res.headers.get('content-type') || '';
     let data;
     if (contentType.includes('application/json')) {
-      data = await res.json();
+      data = await res.json().catch(() => ({}));
     } else {
-      data = await res.text();
+      data = await res.text().catch(() => '');
     }
 
     if (!res.ok) {
-      const errorMsg = (data && data.error) ? data.error : (typeof data === 'string' && data ? data : `Request failed with status ${res.status}`);
-      showToast(errorMsg, 'error');
+      const errorMsg = (data && data.error) ? data.error : (typeof data === 'string' && data && !data.includes('<html') ? data : `Request error (${res.status})`);
+      if (!silent) {
+        showToast(errorMsg, 'error');
+      }
       const err = new Error(errorMsg);
       err.status = res.status;
       err.data = data;
+      err.alreadyNotified = !silent;
       throw err;
     }
 
     return data;
   } catch (err) {
-    if (err.message !== 'Please sign in to proceed' && !err.status) {
+    if (err.message === 'Please sign in to proceed') throw err;
+    if (!silent && !err.alreadyNotified) {
       showToast('Network error or server unreachable. Please check connection.', 'error');
     }
     throw err;
@@ -390,8 +499,13 @@ async function loadPopularRoutesPreview() {
   if (!container) return;
 
   try {
-    const routes = await apiCall('/api/routes/popular');
-    const previewList = routes.slice(0, 4);
+    const routes = await apiCall('/api/routes/popular', 'GET', null, false, true);
+    const previewList = (routes || []).slice(0, 4);
+
+    if (previewList.length === 0) {
+      container.innerHTML = '<div class="empty-state" style="grid-column: 1 / -1;"><div class="empty-icon">🚌</div><h3>Discover Intercity Travel</h3><p>Select departure and destination above to find scheduled buses.</p></div>';
+      return;
+    }
 
     container.innerHTML = previewList.map((r) => `
       <div class="route-card" onclick="selectPopularRoute('${escapeHtml(r.from)}', '${escapeHtml(r.to)}', '${escapeHtml(r.category || 'Any')}', '${escapeHtml(r.layout || 'Any')}')">
@@ -418,7 +532,7 @@ async function loadPopularRoutesPreview() {
       </div>
     `).join('');
   } catch (err) {
-    container.innerHTML = '<div class="empty-state">Unable to load popular routes. Please refresh.</div>';
+    container.innerHTML = '<div class="empty-state" style="grid-column: 1 / -1;"><div class="empty-icon">🚌</div><h3>Discover Intercity Travel</h3><p>Select departure and destination above to find scheduled buses.</p></div>';
   }
 }
 
@@ -429,7 +543,11 @@ async function loadPopularRoutesFull() {
   container.innerHTML = '<div class="spinner"></div>';
 
   try {
-    const routes = await apiCall('/api/routes/popular');
+    const routes = await apiCall('/api/routes/popular', 'GET', null, false, true);
+    if (!routes || routes.length === 0) {
+      container.innerHTML = '<div class="empty-state" style="grid-column: 1 / -1;"><h3>No popular routes found</h3></div>';
+      return;
+    }
     container.innerHTML = routes.map((r) => `
       <div class="route-card" onclick="selectPopularRoute('${escapeHtml(r.from)}', '${escapeHtml(r.to)}', '${escapeHtml(r.category || 'Any')}', '${escapeHtml(r.layout || 'Any')}')">
         <img class="route-card-img" src="${r.image || '/assets/images/al-munir.jpg'}" alt="${escapeHtml(r.from)} to ${escapeHtml(r.to)}" onerror="this.src='/assets/images/shandar-daiwoo.jpg'">
@@ -578,49 +696,59 @@ async function loadUpcomingRidesAndCars() {
   if (tripsContainer) {
     tripsContainer.innerHTML = '<div class="spinner"></div>';
     try {
-      const trips = await apiCall('/api/trips/upcoming');
-      tripsContainer.innerHTML = trips.slice(0, 4).map((trip) => `
-        <div class="trip-card">
-          <div>
-            <div class="trip-operator">
-              <span class="trip-operator-name">${escapeHtml(trip.operator)}</span>
-              <span class="badge ${trip.category === 'Sleeper' ? 'badge-sleeper' : 'badge-seater'}">${escapeHtml(trip.category)}</span>
-              <span class="badge badge-layout">${escapeHtml(trip.seat_layout)}</span>
+      const trips = await apiCall('/api/trips/upcoming', 'GET', null, false, true);
+      const list = trips || [];
+      if (list.length === 0) {
+        tripsContainer.innerHTML = '<div class="empty-state"><h3>No immediate departures scheduled</h3><p>Please search by date or check back later.</p></div>';
+      } else {
+        tripsContainer.innerHTML = list.slice(0, 4).map((trip) => `
+          <div class="trip-card">
+            <div>
+              <div class="trip-operator">
+                <span class="trip-operator-name">${escapeHtml(trip.operator)}</span>
+                <span class="badge ${trip.category === 'Sleeper' ? 'badge-sleeper' : 'badge-seater'}">${escapeHtml(trip.category)}</span>
+                <span class="badge badge-layout">${escapeHtml(trip.seat_layout)}</span>
+              </div>
+              <div class="trip-timeline">
+                <div class="time-box">
+                  <h4>${escapeHtml(trip.departure_time)}</h4>
+                  <div class="terminal-name">${escapeHtml(trip.from_city)}</div>
+                </div>
+                <div class="trip-duration-indicator">
+                  <div class="trip-line"></div>
+                </div>
+                <div class="time-box">
+                  <h4>${escapeHtml(trip.arrival_time)}</h4>
+                  <div class="terminal-name">${escapeHtml(trip.to_city)}</div>
+                </div>
+              </div>
             </div>
-            <div class="trip-timeline">
-              <div class="time-box">
-                <h4>${escapeHtml(trip.departure_time)}</h4>
-                <div class="terminal-name">${escapeHtml(trip.from_city)}</div>
-              </div>
-              <div class="trip-duration-indicator">
-                <div class="trip-line"></div>
-              </div>
-              <div class="time-box">
-                <h4>${escapeHtml(trip.arrival_time)}</h4>
-                <div class="terminal-name">${escapeHtml(trip.to_city)}</div>
-              </div>
+            <div class="trip-card-right">
+              <div style="font-size: 1.3rem; font-weight: 800; color: var(--primary);">${formatPrice(trip.ticket_price)}</div>
+              <button class="btn btn-primary btn-sm" onclick="initiateSeatSelection('${escapeHtml(trip.schedule_id)}')">
+                Select Seats
+              </button>
             </div>
           </div>
-          <div class="trip-card-right">
-            <div style="font-size: 1.3rem; font-weight: 800; color: var(--primary);">${formatPrice(trip.ticket_price)}</div>
-            <button class="btn btn-primary btn-sm" onclick="initiateSeatSelection('${escapeHtml(trip.schedule_id)}')">
-              Select Seats
-            </button>
-          </div>
-        </div>
-      `).join('');
+        `).join('');
+      }
     } catch (e) {
-      tripsContainer.innerHTML = '<div class="empty-state">Failed to load rides.</div>';
+      tripsContainer.innerHTML = '<div class="empty-state"><h3>No scheduled departures found</h3><p>Select your route above to view buses.</p></div>';
     }
   }
 
   if (carsContainer) {
     carsContainer.innerHTML = '<div class="spinner"></div>';
     try {
-      const cars = await apiCall('/api/cars');
-      carsContainer.innerHTML = cars.slice(0, 3).map((car) => renderCarCardHtml(car)).join('');
+      const cars = await apiCall('/api/cars', 'GET', null, false, true);
+      const list = cars || [];
+      if (list.length === 0) {
+        carsContainer.innerHTML = '<div class="empty-state"><h3>No cars currently available</h3></div>';
+      } else {
+        carsContainer.innerHTML = list.slice(0, 3).map((car) => renderCarCardHtml(car)).join('');
+      }
     } catch (e) {
-      carsContainer.innerHTML = '<div class="empty-state">Failed to load cars.</div>';
+      carsContainer.innerHTML = '<div class="empty-state"><h3>No rental cars available</h3><p>Please check back shortly.</p></div>';
     }
   }
 }
@@ -951,8 +1079,13 @@ function renderPassengerForm() {
           <small style="font-size: 0.72rem; color: var(--text-muted);">Format: 12345-1234567-1</small>
         </div>
       </div>
-    </div>
   `).join('');
+
+  // Attach CNIC auto-masking to passenger inputs
+  seats.forEach((_, idx) => {
+    const cnicInput = document.getElementById(`pass-cnic-${idx}`);
+    if (cnicInput) attachCNICMask(cnicInput);
+  });
 }
 
 async function handlePassengerPaymentSubmit(e) {
@@ -1095,7 +1228,7 @@ async function loadCars(startDate = null, endDate = null) {
     if (startDate) params.set('start', startDate);
     if (endDate) params.set('end', endDate);
 
-    const cars = await apiCall(`/api/cars?${params.toString()}`);
+    const cars = await apiCall(`/api/cars?${params.toString()}`, 'GET', null, false, true);
 
     if (!cars || cars.length === 0) {
       container.innerHTML = `
@@ -1155,7 +1288,7 @@ function renderCarCardHtml(car) {
 
 window.openCarModal = async function(carId) {
   try {
-    const cars = await apiCall('/api/cars');
+    const cars = await apiCall('/api/cars', 'GET', null, false, true);
     const car = cars.find((c) => c.car_id === carId);
     if (!car) return;
 
@@ -1482,10 +1615,191 @@ async function handleContactSubmit(e) {
 }
 
 // ============================================================================
+// 13. Groq AI Travel Assistant & Natural Language Search
+// ============================================================================
+function setupCitySwap() {
+  const swapBtn = document.getElementById('btn-city-swap');
+  const fromSelect = document.getElementById('search-from');
+  const toSelect = document.getElementById('search-to');
+  if (swapBtn && fromSelect && toSelect) {
+    swapBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const temp = fromSelect.value;
+      fromSelect.value = toSelect.value;
+      toSelect.value = temp;
+      swapBtn.style.transform = 'rotate(180deg)';
+      setTimeout(() => { swapBtn.style.transform = ''; }, 250);
+    });
+  }
+}
+
+const AIChat = {
+  isOpen: false,
+  history: [],
+
+  init() {
+    const fab = document.getElementById('btn-ai-fab');
+    const navBtn = document.getElementById('btn-open-ai-nav');
+    const mobileBtn = document.getElementById('btn-open-ai-mobile');
+    const closeBtn = document.getElementById('btn-close-ai');
+    const backdrop = document.getElementById('ai-modal-backdrop');
+    const form = document.getElementById('ai-chat-form');
+    const nlBtn = document.getElementById('btn-nl-search');
+    const nlInput = document.getElementById('nl-query-input');
+
+    if (fab) fab.addEventListener('click', () => this.open());
+    if (navBtn) navBtn.addEventListener('click', () => this.open());
+    if (mobileBtn) mobileBtn.addEventListener('click', () => this.open());
+    if (closeBtn) closeBtn.addEventListener('click', () => this.close());
+    if (backdrop) backdrop.addEventListener('click', () => this.close());
+
+    // Prompt chips
+    document.querySelectorAll('.ai-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const prompt = chip.getAttribute('data-prompt');
+        if (prompt) {
+          const input = document.getElementById('ai-chat-input');
+          if (input) input.value = prompt;
+          this.submitMessage(prompt);
+        }
+      });
+    });
+
+    if (form) {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('ai-chat-input');
+        const q = input ? input.value.trim() : '';
+        if (q) {
+          this.submitMessage(q);
+          if (input) input.value = '';
+        }
+      });
+    }
+
+    // Natural Language Search bar
+    if (nlBtn && nlInput) {
+      const executeNL = async () => {
+        const query = nlInput.value.trim();
+        if (!query) {
+          showToast('Please type your travel request (e.g. Quetta to Karachi tomorrow sleeper)', 'error');
+          return;
+        }
+
+        setButtonLoading(nlBtn, true, 'Analyzing...');
+        try {
+          const res = await apiCall('/api/ai/search', 'POST', { query }, false, true);
+          if (res && res.success && res.search_params) {
+            const p = res.search_params;
+            const fromEl = document.getElementById('search-from');
+            const toEl = document.getElementById('search-to');
+            const dateEl = document.getElementById('search-date');
+            const catEl = document.getElementById('search-category');
+
+            if (p.from_city && fromEl) fromEl.value = p.from_city;
+            if (p.to_city && toEl) toEl.value = p.to_city;
+            if (p.travel_date && dateEl) dateEl.value = p.travel_date;
+            if (p.category && catEl) catEl.value = p.category;
+
+            showToast(`AI Trip Match: ${p.from_city || 'Departure'} to ${p.to_city || 'Arrival'}`, 'success');
+
+            const searchForm = document.getElementById('bus-search-form');
+            if (searchForm) {
+              searchForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+            }
+          } else {
+            showToast('Could not extract search criteria. Please select cities manually.', 'error');
+          }
+        } catch (err) {
+          showToast('Natural language search is momentarily unavailable.', 'error');
+        } finally {
+          setButtonLoading(nlBtn, false);
+        }
+      };
+
+      nlBtn.addEventListener('click', executeNL);
+      nlInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          executeNL();
+        }
+      });
+    }
+  },
+
+  open() {
+    const modal = document.getElementById('ai-modal');
+    if (modal) {
+      modal.style.display = 'flex';
+      this.isOpen = true;
+      const input = document.getElementById('ai-chat-input');
+      if (input) setTimeout(() => input.focus(), 150);
+    }
+  },
+
+  close() {
+    const modal = document.getElementById('ai-modal');
+    if (modal) {
+      modal.style.display = 'none';
+      this.isOpen = false;
+    }
+  },
+
+  async submitMessage(text) {
+    const container = document.getElementById('ai-chat-messages');
+    if (!container) return;
+
+    // Append user message
+    const userBubble = document.createElement('div');
+    userBubble.className = 'ai-msg ai-msg-user';
+    userBubble.textContent = text;
+    container.appendChild(userBubble);
+    this.history.push({ role: 'user', content: text });
+
+    // Append assistant typing placeholder
+    const botBubble = document.createElement('div');
+    botBubble.className = 'ai-msg ai-msg-assistant';
+    botBubble.innerHTML = '<span style="opacity: 0.7;">Ease Travels AI is checking schedules and policies...</span>';
+    container.appendChild(botBubble);
+    container.scrollTop = container.scrollHeight;
+
+    const sendBtn = document.getElementById('btn-ai-send');
+    if (sendBtn) sendBtn.disabled = true;
+
+    try {
+      const res = await apiCall('/api/ai/chat', 'POST', {
+        message: text,
+        history: this.history.slice(-8),
+      }, false, true);
+
+      const reply = res && res.response ? res.response : 'I am here to assist with your journey across Pakistan.';
+      botBubble.innerHTML = escapeHtml(reply)
+        .replace(/\n\n/g, '<br><br>')
+        .replace(/\n/g, '<br>')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      this.history.push({ role: 'assistant', content: reply });
+    } catch (err) {
+      botBubble.innerHTML = '<span style="color:#e11d48;">Could not reach AI assistant. Please check your connection.</span>';
+    } finally {
+      if (sendBtn) sendBtn.disabled = false;
+      container.scrollTop = container.scrollHeight;
+    }
+  }
+};
+
+// ============================================================================
 // Event Listeners Initialization
 // ============================================================================
 document.addEventListener('DOMContentLoaded', () => {
   updateAuthUI();
+
+  // Initialize AI assistant and search helpers
+  AIChat.init();
+  setupCitySwap();
+
+  // Attach CNIC mask to register form
+  const regCnic = document.getElementById('reg-cnic');
+  if (regCnic) attachCNICMask(regCnic);
 
   // Search form
   const busSearchForm = document.getElementById('bus-search-form');
