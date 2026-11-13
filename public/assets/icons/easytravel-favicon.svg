@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="EasyTravel Icon">
+  <defs>
+    <linearGradient id="fg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F2D06B"/>
+      <stop offset="55%" stop-color="#D6A638"/>
+      <stop offset="100%" stop-color="#B08422"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="#071B3A" stroke="url(#fg)" stroke-width="4"/>
+  <!-- Simplified Gold Road & Pin Mark (sharp at 16x16, 32x32, 48x48) -->
+  <path d="M 14 42 C 22 50, 40 50, 52 38" fill="none" stroke="url(#fg)" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M 20 42 C 27 46, 37 46, 46 39" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-dasharray="4 4"/>
+  <!-- Pin -->
+  <path d="M 32 10 C 23.5 10, 17 16.5, 17 24.5 C 17 34.5, 32 45, 32 45 C 32 45, 47 34.5, 47 24.5 C 47 16.5, 40.5 10, 32 10 Z" fill="url(#fg)"/>
+  <circle cx="32" cy="24" r="6.5" fill="#071B3A"/>
+</svg>

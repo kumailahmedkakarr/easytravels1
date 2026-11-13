@@ -145,14 +145,44 @@ function createMemoryStore({ file = null } = {}) {
     /** Returns the cancelled booking, or null if it does not exist / was already cancelled. */
     async cancelBooking(id, whenIso) {
       const b = data.bookings.find((x) => x.id === id);
-      if (!b || b.status !== 'Confirmed') return null;
+      if (!b || b.status === 'Cancelled') return null;
       b.status = 'Cancelled';
+      b.booking_status = 'Cancelled';
       b.cancelledAt = whenIso;
       const slot = data.slots[b.slotKey] || {};
       Object.keys(slot).forEach((seat) => { if (slot[seat] === id) delete slot[seat]; });
       save();
       const { slotKey: _omit, ...out } = clone(b);
       return out;
+    },
+
+    async updateBookingStatus(id, newStatus, whenIso) {
+      const b = data.bookings.find((x) => x.id === id);
+      if (!b) return null;
+      b.status = newStatus;
+      b.booking_status = newStatus;
+      b.ticket_status = newStatus;
+      if (newStatus === 'Cancelled' || newStatus === 'Rejected') {
+        b.cancelledAt = whenIso || new Date().toISOString();
+        const slot = data.slots[b.slotKey] || {};
+        Object.keys(slot).forEach((seat) => { if (slot[seat] === id) delete slot[seat]; });
+      }
+      save();
+      const { slotKey: _omit, ...out } = clone(b);
+      return out;
+    },
+
+    async deleteBooking(id) {
+      const idx = data.bookings.findIndex((x) => x.id === id);
+      if (idx === -1) return false;
+      const b = data.bookings[idx];
+      if (b.slotKey && data.slots[b.slotKey]) {
+        const slot = data.slots[b.slotKey];
+        Object.keys(slot).forEach((seat) => { if (slot[seat] === id) delete slot[seat]; });
+      }
+      data.bookings.splice(idx, 1);
+      save();
+      return true;
     },
 
     async listBookings(limit = 200) {

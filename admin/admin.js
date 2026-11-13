@@ -1,15 +1,14 @@
 // Admin & Terminal Manager Panel
-// Ease Traveling - Full Authority & RBAC System
+// EasyTravel - Full Authority & RBAC System
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const money = (n) => `Rs. ${Number(n || 0).toLocaleString()}`;
+const money = (n) => `PKR ${Number(n || 0).toLocaleString()}`;
 const TOKEN = 'et.admin.token';
 const ADMIN_ME = 'et.admin.me';
 
 const TABS = [
   ['Dashboard', 'fa-chart-line'],
-  ['AI Insights', 'fa-wand-magic-sparkles'],
   ['Bookings', 'fa-ticket'],
   ['Manifest', 'fa-clipboard-list'],
   ['Sub-Admins', 'fa-users-gear'],
@@ -83,6 +82,25 @@ function closeModal() {
   $('modal-body').innerHTML = '';
 }
 
+function confirmAction(title, message, confirmLabel = 'Confirm', danger = true) {
+  return new Promise((resolve) => {
+    openModal(
+      title,
+      `<p class="text-sm text-slate-700 leading-relaxed mb-5">${esc(message)}</p>
+       <div class="flex justify-end gap-2">
+         <button type="button" id="cf-cancel" class="btn-ghost">Cancel</button>
+         <button type="button" id="cf-ok" class="${danger ? 'btn-danger' : 'btn'}">${esc(confirmLabel)}</button>
+       </div>`
+    );
+    const done = (val) => {
+      closeModal();
+      resolve(val);
+    };
+    $('cf-cancel').addEventListener('click', () => done(false));
+    $('cf-ok').addEventListener('click', () => done(true));
+  });
+}
+
 $('modal-close').addEventListener('click', closeModal);
 $('modal-container').addEventListener('click', (e) => {
   if (e.target === $('modal-container')) closeModal();
@@ -115,7 +133,7 @@ function paintTabs() {
   $('tabs').innerHTML = TABS.map(([t, icon]) => {
     const active = t === tab;
     return `<button data-tab="${t}" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-      active ? 'bg-[#0868C8] text-white shadow-md' : 'bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200'
+      active ? 'bg-[#071B3A] text-[#D6A638] border border-[#D6A638] shadow-md' : 'bg-white text-slate-600 hover:bg-slate-100 hover:text-[#071B3A] border border-slate-200'
     }"><i class="fa-solid ${icon}"></i><span>${t}</span></button>`;
   }).join('');
 }
@@ -129,14 +147,22 @@ $('tabs').addEventListener('click', (e) => {
 });
 
 // Common UI Elements
-const pill = (s) => `<span class="font-bold px-2 py-0.5 rounded text-[11px] ${
-  s === 'Confirmed' || s === 'Active' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-600 border border-rose-200'
-}">${esc(s)}</span>`;
+const pill = (s) => {
+  let cls = 'bg-slate-100 text-slate-700 border-slate-200';
+  if (s === 'Confirmed' || s === 'Completed' || s === 'Active') {
+    cls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+  } else if (s === 'Pending' || s === 'Payment Pending' || s === 'Pending Verification') {
+    cls = 'bg-amber-50 text-amber-800 border-amber-200';
+  } else if (s === 'Rejected' || s === 'Cancelled' || s === 'Unavailable' || s === 'Suspended') {
+    cls = 'bg-rose-50 text-rose-700 border-rose-200';
+  }
+  return `<span class="font-bold px-2 py-0.5 rounded border text-[11px] whitespace-nowrap ${cls}">${esc(s)}</span>`;
+};
 
 const roleBadge = (r) => {
   const isSuper = r === 'super_admin';
   return `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider ${
-    isSuper ? 'bg-purple-100 text-purple-800 border border-purple-200' : 'bg-blue-100 text-blue-800 border border-blue-200'
+    isSuper ? 'bg-[#071B3A] text-[#D6A638] border border-[#D6A638]/40' : 'bg-blue-50 text-[#123B70] border border-blue-200'
   }">${isSuper ? 'Super Admin' : 'Terminal Manager'}</span>`;
 };
 
@@ -201,13 +227,14 @@ function chart(daily) {
 async function dashboard() {
   const [{ stats }, list] = await Promise.all([call('GET', '/admin/stats'), call('GET', '/admin/bookings')]);
   bookings = list.bookings;
+  const pendingCount = bookings.filter((b) => b.status === 'Pending Verification' || b.status === 'Payment Pending' || b.status === 'Pending').length;
   const cards = [
-    ['Total Revenue', money(stats.totalRevenue), 'fa-coins', 'text-amber-500', 'bg-amber-50'],
-    ['Total Bookings', stats.totalBookings, 'fa-ticket', 'text-blue-600', 'bg-blue-50'],
+    ['Verified Revenue', money(stats.totalRevenue), 'fa-coins', 'text-[#D6A638]', 'bg-amber-50'],
+    ['Total Bookings', stats.totalBookings, 'fa-ticket', 'text-[#123B70]', 'bg-blue-50'],
+    ['Pending Verification', pendingCount, 'fa-clock', 'text-amber-600', 'bg-amber-50'],
     ['Booked Today', stats.bookingsToday, 'fa-calendar-day', 'text-emerald-600', 'bg-emerald-50'],
-    ['Completed Trips', stats.completedTrips, 'fa-circle-check', 'text-teal-600', 'bg-teal-50'],
     ['Cancellations', stats.cancelledBookings, 'fa-ban', 'text-rose-500', 'bg-rose-50'],
-    ['Active Fleet', stats.fleetSize, 'fa-bus', 'text-indigo-600', 'bg-indigo-50'],
+    ['Active Fleet', stats.fleetSize, 'fa-bus', 'text-[#071B3A]', 'bg-slate-100'],
   ];
   const week = (stats.daily || []).reduce((s, d) => s + d.revenue, 0);
 
@@ -219,21 +246,21 @@ async function dashboard() {
             <span class="text-[11px] font-bold text-slate-500">${t}</span>
             <div class="w-7 h-7 rounded-lg ${bg} flex items-center justify-center"><i class="fa-solid ${i} ${c} text-xs"></i></div>
           </div>
-          <div class="text-xl font-black text-slate-800 mt-2">${v}</div>
+          <div class="text-xl font-black text-[#071B3A] mt-2">${v}</div>
         </div>`).join('')}
     </div>
     <div class="grid lg:grid-cols-[1fr_1.6fr] gap-4">
       <div class="card p-5">
         <div class="flex justify-between items-start mb-3">
-          <div><h2 class="font-extrabold text-sm text-slate-800">Weekly Booking Activity</h2><p class="text-xs text-slate-500">Bookings made per day</p></div>
-          <div class="text-right"><span class="text-[11px] text-slate-500 block">7-day Total</span><b class="text-slate-800">${money(week)}</b></div>
+          <div><h2 class="font-extrabold text-sm text-[#071B3A]">Weekly Booking Activity</h2><p class="text-xs text-slate-500">Bookings made per day</p></div>
+          <div class="text-right"><span class="text-[11px] text-slate-500 block">7-day Total</span><b class="text-[#071B3A]">${money(week)}</b></div>
         </div>
         ${chart(stats.daily || [])}
       </div>
       <div class="card p-5">
         <div class="flex justify-between items-center mb-3">
-          <h2 class="font-extrabold text-sm text-slate-800">Recent Passenger Bookings</h2>
-          <button data-tab="Bookings" class="text-xs font-bold text-blue-600 hover:underline">View all</button>
+          <h2 class="font-extrabold text-sm text-[#071B3A]">Recent Passenger Bookings</h2>
+          <button data-tab="Bookings" class="text-xs font-bold text-[#123B70] hover:underline">View all</button>
         </div>
         ${table(BOOKING_HEADS, bookings.slice(0, 6).map((b) => bookingRow(b, false)), 'No bookings yet.')}
       </div>
@@ -243,26 +270,37 @@ async function dashboard() {
 // ---------- Bookings ----------
 function bookingRow(b, actions) {
   const lead = b.passengers && b.passengers[0] ? b.passengers[0] : { name: '-', cnic: '-', phone: '-' };
+  const canApprove = b.status === 'Pending Verification' || b.status === 'Payment Pending' || b.status === 'Pending' || b.status === 'Rejected';
+  const canReject = b.status === 'Pending Verification' || b.status === 'Payment Pending' || b.status === 'Pending';
+  const canCancel = b.status === 'Confirmed';
+
   return `<tr class="align-top hover:bg-slate-50/60 transition">
-    <td class="p-3 font-extrabold text-[#0868C8] whitespace-nowrap">${esc(b.id)}<br><span class="text-[10px] font-semibold text-slate-400 uppercase">${b.type === 'bus' ? 'Bus' : '2D Car'}</span></td>
+    <td class="p-3 font-extrabold text-[#123B70] whitespace-nowrap">${esc(b.id)}<br><span class="text-[10px] font-semibold text-slate-400 uppercase">${b.type === 'bus' ? 'Bus' : '2D Car'}</span></td>
     <td class="p-3"><b>${esc(lead.name)}</b><br><span class="text-slate-500">CNIC ${esc(lead.cnic)}</span><br><span class="text-slate-500">${esc(lead.phone)}</span></td>
     <td class="p-3 whitespace-nowrap font-semibold">${esc(b.from)} → ${esc(b.to)}<br><span class="text-xs font-normal text-slate-500">${esc(b.operatorName)}</span></td>
     <td class="p-3 whitespace-nowrap">${esc(b.date)}${b.time ? `<br><span class="text-slate-500">${esc(b.time)}</span>` : ''}</td>
     <td class="p-3 font-mono font-bold">${esc((b.seats || []).join(', '))}</td>
     <td class="p-3">${esc(b.currentCity || '-')}<br>${mapLink(b.pickup)}</td>
-    <td class="p-3 whitespace-nowrap font-bold text-slate-800">${money(b.amount ? b.amount.total : 0)}<br><span class="font-normal text-xs text-slate-400 capitalize">${esc(b.paymentMethod || '')}</span></td>
+    <td class="p-3 whitespace-nowrap font-bold text-[#071B3A]">${money(b.amount ? b.amount.total : 0)}<br><span class="font-normal text-[11px] text-slate-500 capitalize">${esc(b.paymentMethod || '')}</span>${b.transactionId ? `<br><span class="font-mono text-[10px] text-[#123B70] bg-blue-50 px-1.5 py-0.5 rounded inline-block mt-0.5">Ref: ${esc(b.transactionId)}</span>` : ''}</td>
     <td class="p-3">${pill(b.status)}</td>
-    ${actions ? `<td class="p-3 whitespace-nowrap text-right">${b.status === 'Confirmed' ? `<button data-cancel="${esc(b.id)}" class="btn-danger !text-[11px] !py-1 !px-2.5">Cancel Ticket</button>` : '<span class="text-slate-400 text-xs">-</span>'}</td>` : ''}
+    ${actions ? `<td class="p-3 whitespace-nowrap text-right">
+      <div class="inline-flex flex-wrap gap-1 justify-end">
+        ${canApprove ? `<button type="button" data-approve="${esc(b.id)}" class="btn-approve" title="Verify payment & Approve booking"><i class="fa-solid fa-check mr-1"></i>Approve</button>` : ''}
+        ${canReject ? `<button type="button" data-reject="${esc(b.id)}" class="btn-reject" title="Reject booking"><i class="fa-solid fa-xmark mr-1"></i>Reject</button>` : ''}
+        ${canCancel ? `<button type="button" data-cancel="${esc(b.id)}" class="btn-danger !text-[11px] !py-1 !px-2.5">Cancel</button>` : ''}
+        <button type="button" data-delete="${esc(b.id)}" class="btn-ghost !text-[11px] !py-1 !px-2 text-rose-600 border-rose-200 hover:bg-rose-50" title="Delete booking"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    </td>` : ''}
   </tr>`;
 }
 
-const BOOKING_HEADS = ['ID', 'Passenger', 'Route / Operator', 'Travel Date', 'Seats', 'Location / Pickup', 'Total', 'Status'];
+const BOOKING_HEADS = ['ID', 'Passenger', 'Route / Operator', 'Travel Date', 'Seats', 'Location / Pickup', 'Payment & Total', 'Status'];
 
 function filtered() {
   const q = filters.q.trim().toLowerCase();
   return bookings.filter((b) => {
     const passengers = b.passengers || [];
-    const text = [b.id, b.currentCity, b.operatorName, ...passengers.flatMap((p) => [p.name, p.phone, p.cnic])].join(' ').toLowerCase();
+    const text = [b.id, b.currentCity, b.operatorName, b.transactionId, ...passengers.flatMap((p) => [p.name, p.phone, p.cnic])].join(' ').toLowerCase();
     return (!q || text.includes(q))
       && (!filters.status || b.status === filters.status)
       && (!filters.type || b.type === filters.type)
@@ -282,17 +320,22 @@ async function bookingsTab() {
   $('view').innerHTML = `<div class="card p-5">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
       <div>
-        <h2 class="font-extrabold text-base text-slate-800">Booking Management</h2>
-        <p class="text-xs text-slate-500">Search, filter, export and cancel bookings across all routes</p>
+        <h2 class="font-extrabold text-base text-[#071B3A]">Booking &amp; Payment Verification</h2>
+        <p class="text-xs text-slate-500">Verify EasyPaisa &amp; Bank Alfalah references, approve or reject bookings, and manage seats</p>
       </div>
-      <button id="export" class="btn-ghost text-xs font-bold"><i class="fa-solid fa-file-csv mr-1.5 text-emerald-600"></i>Export CSV</button>
+      <button id="export" type="button" class="btn-ghost text-xs font-bold"><i class="fa-solid fa-file-csv mr-1.5 text-emerald-600"></i>Export CSV</button>
     </div>
     <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5 mb-4 no-print">
-      <input id="f-q" class="in lg:col-span-2" placeholder="Search passenger, CNIC, phone, ID, city..." value="${esc(filters.q)}">
+      <input id="f-q" class="in lg:col-span-2" placeholder="Search passenger, CNIC, phone, ID, reference..." value="${esc(filters.q)}">
       <select id="f-status" class="in">
         <option value="">All statuses</option>
-        <option ${filters.status === 'Confirmed' ? 'selected' : ''}>Confirmed</option>
-        <option ${filters.status === 'Cancelled' ? 'selected' : ''}>Cancelled</option>
+        <option value="Pending Verification" ${filters.status === 'Pending Verification' ? 'selected' : ''}>Pending Verification</option>
+        <option value="Confirmed" ${filters.status === 'Confirmed' ? 'selected' : ''}>Confirmed</option>
+        <option value="Rejected" ${filters.status === 'Rejected' ? 'selected' : ''}>Rejected</option>
+        <option value="Cancelled" ${filters.status === 'Cancelled' ? 'selected' : ''}>Cancelled</option>
+        <option value="Pending" ${filters.status === 'Pending' ? 'selected' : ''}>Pending</option>
+        <option value="Payment Pending" ${filters.status === 'Payment Pending' ? 'selected' : ''}>Payment Pending</option>
+        <option value="Completed" ${filters.status === 'Completed' ? 'selected' : ''}>Completed</option>
       </select>
       <select id="f-type" class="in">
         <option value="">All Services (Bus + Car)</option>
@@ -316,30 +359,77 @@ async function bookingsTab() {
 
 function exportCsv() {
   const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const head = ['Booking ID', 'Type', 'Status', 'Passenger Name', 'CNIC', 'Phone', 'City', 'From', 'To', 'Travel Date', 'Time', 'Operator', 'Seats', 'Payment', 'Total (PKR)', 'Booked At'];
+  const head = ['Booking ID', 'Type', 'Status', 'Passenger Name', 'CNIC', 'Phone', 'City', 'From', 'To', 'Travel Date', 'Time', 'Operator', 'Seats', 'Payment', 'Transaction Ref', 'Total (PKR)', 'Booked At'];
   const rows = filtered().map((b) => {
     const p = (b.passengers && b.passengers[0]) || {};
-    return [b.id, b.type, b.status, p.name, p.cnic, p.phone, b.currentCity, b.from, b.to, b.date, b.time || '', b.operatorName, (b.seats || []).join(' '), b.paymentMethod || '', b.amount ? b.amount.total : 0, b.createdAt];
+    return [b.id, b.type, b.status, p.name, p.cnic, p.phone, b.currentCity, b.from, b.to, b.date, b.time || '', b.operatorName, (b.seats || []).join(' '), b.paymentMethod || '', b.transactionId || '', b.amount ? b.amount.total : 0, b.createdAt];
   });
   const csv = `\ufeff${[head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n')}`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = `EaseTraveling-Bookings-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `EasyTravel-Bookings-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
 }
 
-// Global cancellation click handler
+// Global booking management action handler (Approve, Reject, Cancel, Delete)
 $('view').addEventListener('click', async (e) => {
-  const id = e.target.dataset.cancel;
-  if (!id) return;
-  if (!confirm(`Are you sure you want to cancel booking ${id}? The seats will be released back into inventory.`)) return;
-  try {
-    await call('PATCH', `/admin/bookings/${encodeURIComponent(id)}/cancel`);
-    showToast(`Booking ${id} was cancelled successfully`);
-    await load();
-  } catch (ex) {
-    alert(ex.message);
+  const approveBtn = e.target.closest('[data-approve]');
+  const rejectBtn = e.target.closest('[data-reject]');
+  const cancelBtn = e.target.closest('[data-cancel]');
+  const deleteBtn = e.target.closest('[data-delete]');
+
+  if (approveBtn) {
+    const id = approveBtn.dataset.approve;
+    try {
+      await call('PATCH', `/admin/bookings/${encodeURIComponent(id)}/status`, { status: 'Confirmed' });
+      showToast(`Booking ${id} verified and confirmed`);
+      await load();
+    } catch (ex) {
+      showToast(ex.message, true);
+    }
+    return;
+  }
+
+  if (rejectBtn) {
+    const id = rejectBtn.dataset.reject;
+    const ok = await confirmAction('Reject Booking', `Reject booking ${id}? Reserved seats will be released.`, 'Reject Booking', true);
+    if (!ok) return;
+    try {
+      await call('PATCH', `/admin/bookings/${encodeURIComponent(id)}/status`, { status: 'Rejected' });
+      showToast(`Booking ${id} marked Rejected`);
+      await load();
+    } catch (ex) {
+      showToast(ex.message, true);
+    }
+    return;
+  }
+
+  if (cancelBtn) {
+    const id = cancelBtn.dataset.cancel;
+    const ok = await confirmAction('Cancel Booking', `Cancel booking ${id}? Seats will be released back to inventory.`, 'Cancel Booking', true);
+    if (!ok) return;
+    try {
+      await call('PATCH', `/admin/bookings/${encodeURIComponent(id)}/cancel`);
+      showToast(`Booking ${id} was cancelled successfully`);
+      await load();
+    } catch (ex) {
+      showToast(ex.message, true);
+    }
+    return;
+  }
+
+  if (deleteBtn) {
+    const id = deleteBtn.dataset.delete;
+    const ok = await confirmAction('Delete Booking', `Permanently delete booking ${id}? This action cannot be undone.`, 'Delete Permanently', true);
+    if (!ok) return;
+    try {
+      await call('DELETE', `/admin/bookings/${encodeURIComponent(id)}`);
+      showToast(`Booking ${id} deleted`);
+      await load();
+    } catch (ex) {
+      showToast(ex.message, true);
+    }
   }
 });
 
@@ -390,7 +480,7 @@ async function manifestTab() {
     </div>
     <div id="print-area">
       <div class="hidden print:block mb-4 pb-2 border-b">
-        <h2 class="font-extrabold text-lg text-slate-800">Ease Traveling · Passenger Manifest</h2>
+        <h2 class="font-extrabold text-lg text-[#071B3A]">EasyTravel · Passenger Manifest</h2>
         <p class="text-xs text-slate-500">Date: ${esc(manifestDate)}</p>
       </div>
       <div id="m-body">${manifestHtml()}</div>
@@ -509,7 +599,7 @@ async function subAdminsTab() {
         showToast('Sub-admin account created successfully!');
         subAdminsTab();
       } catch (err) {
-        alert(err.message);
+        showToast(err.message, true);
       }
     });
   });
@@ -520,13 +610,13 @@ async function subAdminsTab() {
     const delId = e.target.closest('[data-del-admin]')?.dataset.delAdmin;
 
     if (delId) {
-      if (!confirm('Are you sure you want to delete this sub-admin account? They will lose access immediately.')) return;
+      if (!(await confirmAction('Delete Sub-Admin', 'Are you sure you want to delete this sub-admin account? They will lose access immediately.', 'Delete Account'))) return;
       try {
         await call('DELETE', `/admin/subadmins/${encodeURIComponent(delId)}`);
         showToast('Sub-admin deleted');
         subAdminsTab();
       } catch (err) {
-        alert(err.message);
+        showToast(err.message, true);
       }
       return;
     }
@@ -600,7 +690,7 @@ async function subAdminsTab() {
           showToast('Sub-admin account updated');
           subAdminsTab();
         } catch (err) {
-          alert(err.message);
+          showToast(err.message, true);
         }
       });
     }
@@ -700,7 +790,7 @@ async function companiesTab() {
         showToast('Company registered successfully');
         companiesTab();
       } catch (err) {
-        alert(err.message);
+        showToast(err.message, true);
       }
     });
   });
@@ -710,13 +800,13 @@ async function companiesTab() {
     const delId = e.target.closest('[data-del-company]')?.dataset.delCompany;
 
     if (delId) {
-      if (!confirm('Are you sure you want to remove this company?')) return;
+      if (!(await confirmAction('Delete Company', 'Are you sure you want to remove this company?', 'Delete Company'))) return;
       try {
         await call('DELETE', `/admin/companies/${encodeURIComponent(delId)}`);
         showToast('Company deleted');
         companiesTab();
       } catch (err) {
-        alert(err.message);
+        showToast(err.message, true);
       }
       return;
     }
@@ -785,7 +875,7 @@ async function companiesTab() {
           showToast('Company updated');
           companiesTab();
         } catch (err) {
-          alert(err.message);
+          showToast(err.message, true);
         }
       });
     }
@@ -877,7 +967,7 @@ async function terminalsTab() {
         showToast('Terminal created');
         terminalsTab();
       } catch (err) {
-        alert(err.message);
+        showToast(err.message, true);
       }
     });
   });
@@ -887,13 +977,13 @@ async function terminalsTab() {
     const delId = e.target.closest('[data-del-terminal]')?.dataset.delTerminal;
 
     if (delId) {
-      if (!confirm('Are you sure you want to remove this terminal?')) return;
+      if (!(await confirmAction('Delete Terminal', 'Are you sure you want to remove this terminal?', 'Delete Terminal'))) return;
       try {
         await call('DELETE', `/admin/terminals/${encodeURIComponent(delId)}`);
         showToast('Terminal deleted');
         terminalsTab();
       } catch (err) {
-        alert(err.message);
+        showToast(err.message, true);
       }
       return;
     }
@@ -950,7 +1040,7 @@ async function terminalsTab() {
           showToast('Terminal updated');
           terminalsTab();
         } catch (err) {
-          alert(err.message);
+          showToast(err.message, true);
         }
       });
     }
@@ -1055,7 +1145,7 @@ async function busesTab() {
         showToast('Bus added to fleet');
         busesTab();
       } catch (err) {
-        alert(err.message);
+        showToast(err.message, true);
       }
     });
   });
@@ -1065,13 +1155,13 @@ async function busesTab() {
     const delId = e.target.closest('[data-del-bus]')?.dataset.delBus;
 
     if (delId) {
-      if (!confirm(`Are you sure you want to delete bus ${delId}?`)) return;
+      if (!(await confirmAction('Delete Bus', `Are you sure you want to delete bus ${delId}?`, 'Delete Bus'))) return;
       try {
         await call('DELETE', `/admin/buses/${encodeURIComponent(delId)}`);
         showToast('Bus removed from fleet');
         busesTab();
       } catch (err) {
-        alert(err.message);
+        showToast(err.message, true);
       }
       return;
     }
@@ -1136,7 +1226,7 @@ async function busesTab() {
           showToast('Bus updated');
           busesTab();
         } catch (err) {
-          alert(err.message);
+          showToast(err.message, true);
         }
       });
     }
@@ -1280,7 +1370,7 @@ async function schedulesTab() {
         showToast('Trip schedule created');
         schedulesTab();
       } catch (err) {
-        alert(err.message);
+        showToast(err.message, true);
       }
     });
   });
@@ -1290,13 +1380,13 @@ async function schedulesTab() {
     const delId = e.target.closest('[data-del-schedule]')?.dataset.delSchedule;
 
     if (delId) {
-      if (!confirm(`Are you sure you want to delete schedule ${delId}?`)) return;
+      if (!(await confirmAction('Delete Schedule', `Are you sure you want to delete schedule ${delId}?`, 'Delete Schedule'))) return;
       try {
         await call('DELETE', `/admin/schedules/${encodeURIComponent(delId)}`);
         showToast('Schedule deleted');
         schedulesTab();
       } catch (err) {
-        alert(err.message);
+        showToast(err.message, true);
       }
       return;
     }
@@ -1404,7 +1494,7 @@ async function schedulesTab() {
           showToast('Schedule updated');
           schedulesTab();
         } catch (err) {
-          alert(err.message);
+          showToast(err.message, true);
         }
       });
     }
@@ -1479,7 +1569,7 @@ async function carsTab() {
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-600 mb-1">Image URL</label>
-          <input id="cr-img" class="in" placeholder="https://images.unsplash.com/photo-...">
+          <input id="cr-img" class="in" placeholder="/assets/images/corolla-gli.jpg">
         </div>
         <div class="pt-2 flex justify-end gap-2">
           <button type="button" class="btn-ghost" onclick="document.getElementById('modal-close').click()">Cancel</button>
@@ -1503,7 +1593,7 @@ async function carsTab() {
         showToast('Car added to rental fleet');
         carsTab();
       } catch (err) {
-        alert(err.message);
+        showToast(err.message, true);
       }
     });
   });
@@ -1513,13 +1603,13 @@ async function carsTab() {
     const delId = e.target.closest('[data-del-car]')?.dataset.delCar;
 
     if (delId) {
-      if (!confirm(`Are you sure you want to remove car ${delId}?`)) return;
+      if (!(await confirmAction('Delete Car', `Are you sure you want to remove car ${delId}?`, 'Delete Car'))) return;
       try {
         await call('DELETE', `/admin/cars/${encodeURIComponent(delId)}`);
         showToast('Car removed');
         carsTab();
       } catch (err) {
-        alert(err.message);
+        showToast(err.message, true);
       }
       return;
     }
@@ -1579,7 +1669,7 @@ async function carsTab() {
           showToast('Car updated');
           carsTab();
         } catch (err) {
-          alert(err.message);
+          showToast(err.message, true);
         }
       });
     }
@@ -1605,102 +1695,6 @@ async function messagesTab() {
     }</div>`;
 }
 
-// ---------- AI Insights (Groq LLM) ----------
-async function aiInsightsTab() {
-  $('view').innerHTML = `<div class="card p-8 text-center"><div class="spinner inline-block w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div><p class="mt-3 text-sm text-slate-500 font-semibold">Generating AI Operational Analysis via Groq...</p></div>`;
-  try {
-    const res = await call('GET', '/ai/insights');
-    const m = res.metrics || {};
-    const topRoutes = m.top_routes || [];
-
-    const formattedText = esc(res.insights || 'No insights available.')
-      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-      .replace(/### (.*?)\n/g, '<h4 class="font-bold text-slate-800 text-sm mt-3 mb-1">$1</h4>')
-      .replace(/## (.*?)\n/g, '<h3 class="font-extrabold text-slate-900 text-base mt-4 mb-2">$1</h3>')
-      .replace(/\n\n/g, '<br><br>')
-      .replace(/\n- /g, '<br>&bull; ');
-
-    $('view').innerHTML = `
-      <div class="space-y-6">
-        <div class="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white p-6 rounded-2xl shadow-xl flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div class="flex items-center gap-2 mb-1">
-              <span class="text-xl">✨</span>
-              <h2 class="text-lg font-extrabold tracking-tight">Groq AI Fleet &amp; Route Intelligence</h2>
-            </div>
-            <p class="text-xs text-blue-200">Real-time business recommendations and demand forecasting synthesized with Groq Llama 3.</p>
-          </div>
-          <button id="btn-refresh-insights" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md">
-            <i class="fa-solid fa-arrows-rotate"></i> Refresh Analysis
-          </button>
-        </div>
-
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div class="card p-4 border border-slate-200">
-            <span class="text-xs font-semibold text-slate-500">Total Bookings</span>
-            <div class="text-2xl font-extrabold text-slate-900 mt-1">${m.total_bookings ?? 0}</div>
-          </div>
-          <div class="card p-4 border border-slate-200">
-            <span class="text-xs font-semibold text-slate-500">Confirmed</span>
-            <div class="text-2xl font-extrabold text-emerald-600 mt-1">${m.confirmed_bookings ?? 0}</div>
-          </div>
-          <div class="card p-4 border border-slate-200">
-            <span class="text-xs font-semibold text-slate-500">Total Revenue</span>
-            <div class="text-2xl font-extrabold text-blue-600 mt-1">${money(m.total_revenue_pkr ?? 0)}</div>
-          </div>
-          <div class="card p-4 border border-slate-200">
-            <span class="text-xs font-semibold text-slate-500">Active Fleet</span>
-            <div class="text-2xl font-extrabold text-purple-600 mt-1">${m.active_buses ?? 0} buses</div>
-          </div>
-        </div>
-
-        <div class="card p-6 border border-slate-200 shadow-sm bg-white">
-          <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-            <h3 class="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-              <i class="fa-solid fa-brain text-blue-600"></i> Executive AI Summary
-            </h3>
-            <span class="text-[11px] font-mono font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded border border-blue-200">Model: ${esc(res.model || 'Groq Llama 3')}</span>
-          </div>
-          <div class="text-xs sm:text-sm text-slate-700 leading-relaxed font-normal bg-slate-50/70 p-5 rounded-xl border border-slate-100">
-            ${formattedText}
-          </div>
-        </div>
-
-        <div class="card p-5 border border-slate-200">
-          <h3 class="font-extrabold text-sm text-slate-900 mb-3">Top Route Demands</h3>
-          ${topRoutes.length ? `
-            <div class="overflow-x-auto">
-              <table class="w-full text-xs text-left">
-                <thead>
-                  <tr class="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-200">
-                    <th class="p-2.5">Route</th>
-                    <th class="p-2.5">Bookings</th>
-                    <th class="p-2.5">Revenue</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                  ${topRoutes.map(r => `
-                    <tr>
-                      <td class="p-2.5 font-bold text-slate-800">${esc(r.from_city)} &rarr; ${esc(r.to_city)}</td>
-                      <td class="p-2.5 font-semibold text-blue-700">${r.bookings_count} tickets</td>
-                      <td class="p-2.5 font-semibold text-slate-900">${money(r.revenue)}</td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          ` : '<p class="text-xs text-slate-500 py-3">No route demand data available yet.</p>'}
-        </div>
-      </div>
-    `;
-
-    const btn = $('btn-refresh-insights');
-    if (btn) btn.addEventListener('click', aiInsightsTab);
-  } catch (err) {
-    $('view').innerHTML = `<div class="card p-6 text-rose-600 font-bold text-sm">Error generating AI insights: ${esc(err.message)}</div>`;
-  }
-}
-
 // Router
 async function load() {
   paintTabs();
@@ -1708,7 +1702,6 @@ async function load() {
   try {
     const handlers = {
       Dashboard: dashboard,
-      'AI Insights': aiInsightsTab,
       Bookings: bookingsTab,
       Manifest: manifestTab,
       'Sub-Admins': subAdminsTab,

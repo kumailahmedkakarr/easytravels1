@@ -1,61 +1,73 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Book bus and 2D car seats between Quetta, Karachi, Lahore and Islamabad across Pakistan with fixed fares and live seat maps.">
-  <meta property="og:title" content="Ease Traveling">
-  <meta property="og:description" content="Book bus and 2D car seats between Quetta, Karachi, Lahore and Islamabad across Pakistan with fixed fares and live seat maps.">
-  <meta name="theme-color" content="#0066cc">
-  <title>Ease Traveling</title>
-  <link rel="stylesheet" href="style.css">
-  <link rel="icon" type="image/png" href="/assets/images/logo.png">
+  <meta name="description" content="EasyTravel Pakistan — Book Business Class & Sleeper buses (Quetta → Khuzdar → Karachi) and 2D cars (Corolla GLi, Grande, Fielder) with EasyPaisa & Bank Alfalah payments.">
+  <meta property="og:title" content="EasyTravel · Travel Easy. Reach Anywhere.">
+  <meta property="og:description" content="Intercity bus and 2D car booking across Quetta, Khuzdar, Karachi, and Sukkur with live seat selection and EasyPaisa / Bank Alfalah payments.">
+  <meta name="theme-color" content="#071B3A">
+  <title>EasyTravel · Travel Easy. Reach Anywhere.</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/easytravel-favicon.svg">
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/icons/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/icons/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Noto+Sans+Arabic:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 
   <!-- Toast Notification Container -->
   <div id="toast-container" aria-live="polite"></div>
 
-  <!-- Header -->
+  <!-- Compact Luxury White Header -->
   <header class="site-header no-print">
     <div class="container header-inner">
       <a href="#home" class="brand">
-        <div class="brand-logo-box">
-          <img src="/assets/images/logo.png" alt="Ease Traveling Logo" class="brand-logo-img">
+        <div class="brand-logo-circle">
+          <img src="/assets/icons/logo-circle.png" alt="EasyTravel Logo" class="brand-logo-img">
         </div>
         <div class="brand-title-wrap">
-          <div class="brand-title"><span>Ease</span> Traveling</div>
-          <span class="brand-sub">Your Journey, Our Priority</span>
+          <div class="brand-title"><span>Easy</span>Travel</div>
+          <span class="brand-sub" data-i18n="brand.tagline">Travel Easy. Reach Anywhere.</span>
         </div>
       </a>
 
-      <nav class="nav-links" id="main-nav">
-        <a href="#home" class="nav-link active" data-nav="home">Home</a>
-        <a href="#popular" class="nav-link" data-nav="popular">Popular Routes</a>
-        <a href="#rides" class="nav-link" data-nav="rides">Find Rides</a>
-        <a href="#cars" class="nav-link" data-nav="cars">2D Cars</a>
-        <a href="#find-booking" class="nav-link" data-nav="find-booking">Find Booking</a>
-        <a href="#my-bookings" class="nav-link" data-nav="my-bookings">My Bookings</a>
-        <a href="#contact" class="nav-link" data-nav="contact">Contact</a>
-        <button id="btn-open-ai-nav" class="btn btn-outline btn-sm" style="border-color: rgba(255,255,255,0.4); color: white; display: inline-flex; align-items: center; gap: 0.35rem;" type="button">
-          <span>✨ AI Assistant</span>
-        </button>
+      <nav class="nav-links" id="main-nav" aria-label="Main navigation">
+        <a href="#home" class="nav-link active" data-nav="home" data-i18n="nav.home">Home</a>
+        <a href="#rides" class="nav-link" data-nav="rides" data-i18n="nav.bus">Bus Booking</a>
+        <a href="#cars" class="nav-link" data-nav="cars" data-i18n="nav.car">Car Booking</a>
+        <a href="#my-bookings" class="nav-link" data-nav="my-bookings" data-i18n="nav.myBookings">My Bookings</a>
+        <a href="#about" class="nav-link" data-nav="about" data-i18n="nav.about">About</a>
+        <a href="#contact" class="nav-link" data-nav="contact" data-i18n="nav.contact">Contact</a>
       </nav>
 
       <div class="header-right-actions">
+        <button type="button" id="lang-toggle-btn" class="lang-toggle-btn" aria-label="Switch language between English and Urdu">
+          <span id="lang-label-en" class="lang-badge-active">EN</span>
+          <span>|</span>
+          <span id="lang-label-ur">اردو</span>
+        </button>
+
         <div class="nav-auth">
           <div id="auth-guest">
-            <button id="btn-open-login" class="btn btn-outline btn-sm">Sign In / Register</button>
+            <button type="button" id="btn-open-login" class="btn btn-secondary btn-sm" data-i18n="nav.login">Login / Account</button>
           </div>
           <div id="auth-logged-in" style="display: none;" class="user-badge-wrap">
             <div class="user-badge">
               <span id="user-display-name">User</span>
             </div>
-            <button id="btn-logout" class="btn btn-secondary btn-sm">Logout</button>
+            <button type="button" id="btn-logout" class="btn btn-secondary btn-sm" data-i18n="nav.logout">Logout</button>
           </div>
         </div>
 
-        <button class="mobile-menu-btn" id="mobile-toggle" aria-label="Toggle navigation" title="Menu">
+        <a href="#rides" class="btn btn-gold btn-sm header-book-now-desktop" data-i18n="nav.bookNow">Book Now</a>
+
+        <button type="button" class="mobile-menu-btn" id="mobile-toggle" aria-label="Toggle navigation" title="Menu">
           <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
             <line x1="3" y1="6" x2="21" y2="6"></line>
             <line x1="3" y1="12" x2="21" y2="12"></line>
@@ -67,178 +79,274 @@
 
     <!-- Mobile Navigation Drawer -->
     <div class="mobile-nav" id="mobile-nav">
-      <a href="#home" class="mobile-nav-link" data-nav="home">Home</a>
-      <a href="#popular" class="mobile-nav-link" data-nav="popular">Popular Routes</a>
-      <a href="#rides" class="mobile-nav-link" data-nav="rides">Find Rides</a>
-      <a href="#cars" class="mobile-nav-link" data-nav="cars">2D Cars Rental</a>
-      <a href="#find-booking" class="mobile-nav-link" data-nav="find-booking">Find Booking</a>
-      <a href="#my-bookings" class="mobile-nav-link" data-nav="my-bookings">My Bookings</a>
-      <a href="#contact" class="mobile-nav-link" data-nav="contact">Contact Us</a>
-      <button id="btn-open-ai-mobile" class="btn btn-outline btn-sm" style="width: 100%; margin: 0.5rem 0;" type="button">
-        ✨ Ask AI Travel Assistant
-      </button>
+      <a href="#home" class="mobile-nav-link" data-nav="home" data-i18n="nav.home">Home</a>
+      <a href="#rides" class="mobile-nav-link" data-nav="rides" data-i18n="nav.bus">Bus Booking</a>
+      <a href="#cars" class="mobile-nav-link" data-nav="cars" data-i18n="nav.car">Car Booking</a>
+      <a href="#find-booking" class="mobile-nav-link" data-nav="find-booking" data-i18n="nav.findBooking">Find Booking</a>
+      <a href="#my-bookings" class="mobile-nav-link" data-nav="my-bookings" data-i18n="nav.myBookings">My Bookings</a>
+      <a href="#about" class="mobile-nav-link" data-nav="about" data-i18n="nav.about">About</a>
+      <a href="#contact" class="mobile-nav-link" data-nav="contact" data-i18n="nav.contact">Contact</a>
       <div id="mobile-auth-section" class="mobile-auth-box">
-        <button id="mobile-login-btn" class="btn btn-primary btn-sm" style="width: 100%;">Sign In / Register</button>
+        <button type="button" id="mobile-lang-btn" class="btn btn-secondary btn-sm" style="width: 100%;" data-i18n="nav.switchLang">اردو میں دیکھیں / English</button>
+        <button type="button" id="mobile-login-btn" class="btn btn-primary btn-sm" style="width: 100%;" data-i18n="nav.login">Login / Account</button>
       </div>
     </div>
   </header>
 
-  <!-- Main Views Container (Single Page App) -->
+  <!-- Main SPA Views -->
   <main class="main-content">
 
     <!-- 1. HOME SECTION -->
     <section id="view-home" class="spa-view">
       <div class="hero-section">
-        <div class="container hero-content">
-          <span class="hero-tagline">Pakistan's Intercity Travel Portal</span>
-          <h1 class="hero-title">Your Journey, <span>Our Priority</span></h1>
-          <p class="hero-desc">Book luxury sleeper and seater buses or hire 2D chauffeured cars connecting Quetta, Karachi, Lahore, Islamabad and beyond.</p>
+        <div class="container hero-grid">
+          <div class="hero-content">
+            <span class="hero-tagline" data-i18n="hero.badge">Quetta · Khuzdar · Karachi · Sukkur</span>
+            <h1 class="hero-title" data-i18n="hero.title">Travel Easy. <span>Reach Anywhere.</span></h1>
+            <p class="hero-desc" data-i18n="hero.subtitle">
+              Book Business Class &amp; Sleeper buses on the Quetta → Khuzdar → Karachi route (7:30 AM &amp; 4:30 PM) or reserve seats in our verified 2D Toyota fleet.
+            </p>
+            <div class="hero-cta-row">
+              <a href="#rides" class="btn btn-gold btn-lg" data-i18n="hero.ctaBus">Book Bus Seat</a>
+              <a href="#cars" class="btn btn-secondary btn-lg" data-i18n="hero.ctaCar">Book 2D Car</a>
+              <a href="#find-booking" class="btn btn-outline btn-lg" style="color: #FFFFFF; border-color: rgba(255,255,255,0.45);" data-i18n="hero.ctaTrack">Track Booking</a>
+            </div>
+          </div>
+
+          <div class="hero-artwork-card">
+            <img src="/assets/aistudio/EasyTravel_Luxury_Travel_Branding_733267d7.png" alt="EasyTravel Bus and Car Booking Branding" class="hero-artwork-img">
+          </div>
         </div>
       </div>
 
       <div class="container">
-        <!-- Search Card -->
+        <!-- Bus Search Card -->
         <div class="search-card">
-          <!-- Groq Natural Language Search Bar -->
-          <div class="nl-search-bar" id="nl-search-container">
-            <div class="nl-search-header">
-              <span>✨ AI Natural Language Travel Search</span>
-              <span style="font-weight: 500; font-size: 0.75rem; color: #64748b;">Powered by Groq Llama 3</span>
-            </div>
-            <div class="nl-search-row">
-              <input type="text" id="nl-query-input" class="nl-search-input" placeholder="e.g. Find sleeper bus from Quetta to Karachi tomorrow evening" autocomplete="off">
-              <button type="button" id="btn-nl-search" class="nl-search-btn">
-                <span>✨ Search with AI</span>
-              </button>
-            </div>
-          </div>
-
           <form id="bus-search-form">
             <div class="search-grid">
-              <div class="form-group" style="position: relative;">
+              <div class="form-group">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
-                  <label for="search-from" class="form-label">From City</label>
-                  <button type="button" id="btn-city-swap" class="city-swap-btn" title="Swap departure and arrival cities" aria-label="Swap cities" style="width: 26px; height: 26px; font-size: 0.85rem; padding: 0;">
-                    ⇄
-                  </button>
+                  <label for="search-from" class="form-label" data-i18n="search.from">From City</label>
+                  <button type="button" id="btn-city-swap" class="city-swap-btn" title="Swap cities" aria-label="Swap cities">⇄</button>
                 </div>
                 <select id="search-from" class="form-control" required>
-                  <option value="">Select departure city</option>
-                  <option value="Quetta">Quetta</option>
-                  <option value="Karachi">Karachi</option>
-                  <option value="Lahore">Lahore</option>
-                  <option value="Islamabad">Islamabad</option>
-                  <option value="Faisalabad">Faisalabad</option>
-                  <option value="Multan">Multan</option>
-                  <option value="Peshawar">Peshawar</option>
+                  <option value="Quetta" selected>Quetta</option>
                   <option value="Khuzdar">Khuzdar</option>
+                  <option value="Karachi">Karachi</option>
                 </select>
               </div>
 
               <div class="form-group">
-                <label for="search-to" class="form-label">To City</label>
+                <label for="search-to" class="form-label" data-i18n="search.to">To City</label>
                 <select id="search-to" class="form-control" required>
-                  <option value="">Select arrival city</option>
-                  <option value="Karachi">Karachi</option>
-                  <option value="Quetta">Quetta</option>
-                  <option value="Lahore">Lahore</option>
-                  <option value="Islamabad">Islamabad</option>
-                  <option value="Faisalabad">Faisalabad</option>
-                  <option value="Multan">Multan</option>
-                  <option value="Peshawar">Peshawar</option>
+                  <option value="Karachi" selected>Karachi</option>
                   <option value="Khuzdar">Khuzdar</option>
+                  <option value="Quetta">Quetta</option>
                 </select>
               </div>
 
               <div class="form-group">
-                <label for="search-date" class="form-label">Travel Date</label>
+                <label for="search-date" class="form-label" data-i18n="search.date">Travel Date</label>
                 <input type="date" id="search-date" class="form-control" required>
               </div>
 
               <div class="form-group">
-                <label for="search-category" class="form-label">Bus Category (Optional)</label>
+                <label for="search-category" class="form-label" data-i18n="search.busType">Bus Type</label>
                 <select id="search-category" class="form-control">
-                  <option value="Any">Any Category</option>
-                  <option value="Sleeper">Sleeper (Berths)</option>
-                  <option value="Seater">Seater (Reclining)</option>
+                  <option value="Any" data-i18n="search.anyType">All Bus Types</option>
+                  <option value="Business Class" data-i18n="bus.typeBusiness">Business Class</option>
+                  <option value="Sleeper" data-i18n="bus.typeSleeper">Sleeper Bus</option>
                 </select>
               </div>
 
               <div class="form-group">
-                <label for="search-layout" class="form-label">Seat Layout (Optional)</label>
-                <select id="search-layout" class="form-control">
-                  <option value="Any">Any Layout</option>
-                  <option value="2x1">2x1 (Spacious)</option>
-                  <option value="2x2">2x2 (Standard)</option>
+                <label for="search-time" class="form-label" data-i18n="search.departure">Departure Time</label>
+                <select id="search-time" class="form-control">
+                  <option value="Any" data-i18n="search.anyTime">All Departures</option>
+                  <option value="07:30 AM" data-i18n="bus.timeMorning">Morning · 7:30 AM</option>
+                  <option value="04:30 PM" data-i18n="bus.timeEvening">Evening · 4:30 PM</option>
                 </select>
               </div>
             </div>
 
             <div class="search-actions">
-              <button type="submit" class="btn btn-primary btn-lg">
-                Search Buses
-              </button>
-              
+              <button type="submit" class="btn btn-primary btn-lg" data-i18n="search.submit">Search Buses</button>
               <div class="search-quick-links">
-                <a href="#popular" class="btn btn-secondary btn-sm">View Popular Routes</a>
-                <a href="#rides" class="btn btn-secondary btn-sm">Find Rides</a>
-                <a href="#find-booking" class="btn btn-secondary btn-sm">Find Another Booking</a>
-                <button type="button" id="btn-clear-save-data" class="btn btn-outline btn-sm" title="Clear all local data and logout">
-                  Clear Save Data
-                </button>
+                <a href="#rides" class="btn btn-secondary btn-sm" data-i18n="nav.bus">Bus Booking</a>
+                <a href="#cars" class="btn btn-secondary btn-sm" data-i18n="nav.car">Car Booking</a>
+                <a href="#find-booking" class="btn btn-secondary btn-sm" data-i18n="nav.findBooking">Find Booking</a>
+                <button type="button" id="btn-clear-save-data" class="btn btn-outline btn-sm" data-i18n="search.clearData">Reset Session</button>
               </div>
             </div>
           </form>
         </div>
 
-        <!-- Highlights -->
-        <div class="highlights-grid">
-          <div class="highlight-card">
-            <div class="highlight-icon">🛡️</div>
-            <div>
-              <div class="highlight-title">Safe &amp; Verified</div>
-              <div class="highlight-desc">Licensed intercity operators with verified drivers and insured coaches.</div>
-            </div>
-          </div>
-
-          <div class="highlight-card">
-            <div class="highlight-icon">💺</div>
-            <div>
-              <div class="highlight-title">Interactive Seat Maps</div>
-              <div class="highlight-desc">Select exact lower/upper berths or reclining seats with live 10-min locking.</div>
-            </div>
-          </div>
-
-          <div class="highlight-card">
-            <div class="highlight-icon">🏷️</div>
-            <div>
-              <div class="highlight-title">Fixed &amp; Transparent Fares</div>
-              <div class="highlight-desc">Zero hidden commissions. Direct payment via JazzCash, EasyPaisa, or Cash.</div>
-            </div>
-          </div>
-
-          <div class="highlight-card">
-            <div class="highlight-icon">🚗</div>
-            <div>
-              <div class="highlight-title">2D Car Rentals</div>
-              <div class="highlight-desc">Dedicated sedans and vans available for point-to-point intercity travel.</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Popular Routes Section -->
-        <div class="section" style="padding-top: 1rem;">
+        <!-- Bus Service & Facilities Showcase -->
+        <section class="section" style="padding-bottom: 1.5rem;">
           <div class="section-header">
             <div>
-              <h2 class="section-title">Popular Intercity Routes</h2>
-              <p class="section-subtitle">Click any route to instantly pre-fill your journey details.</p>
+              <h2 class="section-title" data-i18n="bus.sectionTitle">Bus Booking · Quetta → Khuzdar → Karachi</h2>
+              <p class="section-subtitle" data-i18n="bus.sectionSub">Business Class &amp; Sleeper Coaches departing daily at Morning (7:30 AM) and Evening (4:30 PM).</p>
             </div>
-            <a href="#popular" class="btn btn-secondary btn-sm">View All Routes →</a>
+            <a href="#rides" class="btn btn-primary btn-sm" data-i18n="bus.viewDepartures">Select Bus &amp; Seats →</a>
+          </div>
+
+          <!-- 5 Required Bus Facilities -->
+          <div class="facilities-grid">
+            <div class="facility-card">
+              <div class="facility-icon-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
+              </div>
+              <div>
+                <div class="facility-title" data-i18n="fac.tvTitle">LED TV</div>
+                <div class="facility-desc" data-i18n="fac.tvDesc">HD onboard entertainment screen for relaxing highway travel.</div>
+              </div>
+            </div>
+
+            <div class="facility-card">
+              <div class="facility-icon-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/><line x1="19.07" y1="4.93" x2="4.93" y2="19.07"/></svg>
+              </div>
+              <div>
+                <div class="facility-title" data-i18n="fac.acTitle">Air Conditioning (AC)</div>
+                <div class="facility-desc" data-i18n="fac.acDesc">Chilled dual-zone climate control throughout the cabin.</div>
+              </div>
+            </div>
+
+            <div class="facility-card">
+              <div class="facility-icon-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              </div>
+              <div>
+                <div class="facility-title" data-i18n="fac.chargeTitle">Mobile Charging Ports</div>
+                <div class="facility-desc" data-i18n="fac.chargeDesc">Dedicated USB &amp; power charging sockets beside every seat.</div>
+              </div>
+            </div>
+
+            <div class="facility-card">
+              <div class="facility-icon-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+              </div>
+              <div>
+                <div class="facility-title" data-i18n="fac.mealTitle">Meal Service</div>
+                <div class="facility-desc" data-i18n="fac.mealDesc">Complimentary refreshment box and clean highway meal stop.</div>
+              </div>
+            </div>
+
+            <div class="facility-card">
+              <div class="facility-icon-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="14" rx="2"/><path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+              </div>
+              <div>
+                <div class="facility-title" data-i18n="fac.luggageTitle">Luggage Facility</div>
+                <div class="facility-desc" data-i18n="fac.luggageDesc">Tagged secure lower-deck luggage storage up to 20 kg free.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Popular Bus Routes -->
+        <section class="section" style="padding-top: 1.5rem;">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title" data-i18n="home.popularTitle">Scheduled Coaches &amp; Popular Departures</h2>
+              <p class="section-subtitle" data-i18n="home.popularSub">Choose Morning (7:30 AM) or Evening (4:30 PM) across Business Class and Sleeper Bus coaches.</p>
+            </div>
+            <a href="#rides" class="btn btn-secondary btn-sm" data-i18n="home.viewAll">View All Schedules →</a>
           </div>
           <div id="home-popular-routes" class="routes-grid">
             <div class="spinner"></div>
           </div>
-        </div>
+        </section>
+
+        <!-- 2D Car Quick Overview & Fares on Home -->
+        <section class="section" style="padding-top: 1rem;">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title" data-i18n="car.homeTitle">2D Car Booking · Corolla GLi, Grande &amp; Fielder</h2>
+              <p class="section-subtitle" data-i18n="car.homeSub">4 passengers per vehicle · 1 luggage item per passenger · Departure scheduled when vehicle is fully booked.</p>
+            </div>
+            <a href="#cars" class="btn btn-gold btn-sm" data-i18n="car.bookSeatBtn">Book Car Seat →</a>
+          </div>
+
+          <div class="fare-tables-grid">
+            <div class="fare-table-card">
+              <div class="fare-table-header">
+                <span data-i18n="car.routeKhuzdar">Quetta ⇄ Khuzdar Route</span>
+                <span>PKR</span>
+              </div>
+              <table class="fare-table">
+                <tbody>
+                  <tr><td data-i18n="car.frontSeat">Front Seat</td><td class="fare-amount-cell">PKR 8,500</td></tr>
+                  <tr><td data-i18n="car.backSeat">Back Seat</td><td class="fare-amount-cell">PKR 7,500</td></tr>
+                  <tr><td><strong data-i18n="car.completeCar">Complete Car (4 Seats)</strong></td><td class="fare-amount-cell"><strong>PKR 30,000</strong></td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="fare-table-card">
+              <div class="fare-table-header">
+                <span data-i18n="car.routeSukkur">Quetta ⇄ Sukkur Route</span>
+                <span>PKR</span>
+              </div>
+              <table class="fare-table">
+                <tbody>
+                  <tr><td data-i18n="car.frontSeat">Front Seat</td><td class="fare-amount-cell">PKR 11,000</td></tr>
+                  <tr><td data-i18n="car.backSeat">Back Seat</td><td class="fare-amount-cell">PKR 10,000</td></tr>
+                  <tr><td><strong data-i18n="car.completeCar">Complete Car (4 Seats)</strong></td><td class="fare-amount-cell"><strong>PKR 40,000</strong></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Dedicated Pakistan Payment Section -->
+        <section id="payment-info" class="section" style="padding-top: 1rem;">
+          <div class="payment-section-box">
+            <div class="section-header" style="margin-bottom: 1.25rem;">
+              <div>
+                <h2 class="section-title" data-i18n="pay.sectionTitle">Payment Methods – Pakistan (PKR)</h2>
+                <p class="section-subtitle" data-i18n="pay.sectionSub">Pay securely via EasyPaisa or Bank Alfalah and submit your transaction reference for admin verification.</p>
+              </div>
+            </div>
+
+            <div class="payment-accounts-grid">
+              <div class="pay-account-card">
+                <span class="pay-account-label" data-i18n="pay.easypaisaTitle">EasyPaisa Account</span>
+                <div class="pay-account-number">03363739610</div>
+                <div style="font-size: 0.85rem; color: var(--silver);" data-i18n="pay.accountHolder">Account Title: EasyTravel Pakistan</div>
+                <button type="button" class="copy-acct-btn" data-copy-account="03363739610">
+                  <span data-i18n="pay.copyBtn">Copy Account Number</span>
+                </button>
+              </div>
+
+              <div class="pay-account-card">
+                <span class="pay-account-label" data-i18n="pay.alfalahTitle">Bank Alfalah Account</span>
+                <div class="pay-account-number">00601004849348</div>
+                <div style="font-size: 0.85rem; color: var(--silver);" data-i18n="pay.accountHolder">Account Title: EasyTravel Pakistan</div>
+                <button type="button" class="copy-acct-btn" data-copy-account="00601004849348">
+                  <span data-i18n="pay.copyBtn">Copy Account Number</span>
+                </button>
+              </div>
+            </div>
+
+            <h3 style="font-size: 1rem; margin-bottom: 0.85rem;" data-i18n="pay.instructionsHeading">How Payment &amp; Verification Works</h3>
+            <div class="payment-steps-grid">
+              <div class="payment-step-item"><span class="step-circle-num">1</span><span data-i18n="pay.step1">Customer selects a bus or 2D car.</span></div>
+              <div class="payment-step-item"><span class="step-circle-num">2</span><span data-i18n="pay.step2">Customer completes the booking information.</span></div>
+              <div class="payment-step-item"><span class="step-circle-num">3</span><span data-i18n="pay.step3">Website displays the total fare in PKR.</span></div>
+              <div class="payment-step-item"><span class="step-circle-num">4</span><span data-i18n="pay.step4">Customer selects EasyPaisa or Bank Alfalah.</span></div>
+              <div class="payment-step-item"><span class="step-circle-num">5</span><span data-i18n="pay.step5">Customer makes the payment to our account.</span></div>
+              <div class="payment-step-item"><span class="step-circle-num">6</span><span data-i18n="pay.step6">Customer submits transaction reference or receipt.</span></div>
+              <div class="payment-step-item"><span class="step-circle-num">7</span><span data-i18n="pay.step7">Booking status becomes Pending Verification.</span></div>
+              <div class="payment-step-item"><span class="step-circle-num">8</span><span data-i18n="pay.step8">Admin verifies payment and approves or rejects booking.</span></div>
+            </div>
+
+            <div class="verification-alert" data-i18n="pay.adminNotice">
+              Notice: Submitting a transaction reference sets your booking to "Pending Verification". Tickets are finalized only after EasyTravel admin verifies the payment.
+            </div>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -247,10 +355,10 @@
       <div class="container">
         <div class="section-header">
           <div>
-            <h1 class="section-title">Popular Intercity Bus Routes</h1>
-            <p class="section-subtitle">Explore the most travelled routes across Pakistan with Al Munir, Shandar Daiwoo, Faisal Movers and Daewoo Express.</p>
+            <h1 class="section-title" data-i18n="popular.title">Quetta ⇄ Khuzdar ⇄ Karachi Bus Schedules</h1>
+            <p class="section-subtitle" data-i18n="popular.sub">Business Class &amp; Sleeper Bus coaches with LED TV, AC, charging ports, meal service, and luggage facility.</p>
           </div>
-          <a href="#home" class="btn btn-secondary btn-sm">← Back to Search</a>
+          <a href="#home" class="btn btn-secondary btn-sm" data-i18n="common.backHome">← Back to Home</a>
         </div>
         <div id="popular-routes-grid" class="routes-grid">
           <div class="spinner"></div>
@@ -263,12 +371,10 @@
       <div class="container">
         <div class="section-header">
           <div>
-            <h1 class="section-title">Available Bus Departures</h1>
-            <p id="search-results-summary" class="section-subtitle">Searching for available buses...</p>
+            <h1 class="section-title" data-i18n="searchResults.title">Available Bus Departures</h1>
+            <p id="search-results-summary" class="section-subtitle">Loading departures...</p>
           </div>
-          <div style="display: flex; gap: 0.5rem;">
-            <button id="btn-modify-search" class="btn btn-secondary btn-sm">Modify Search</button>
-          </div>
+          <button type="button" id="btn-modify-search" class="btn btn-secondary btn-sm" data-i18n="searchResults.modify">Modify Search</button>
         </div>
 
         <div id="search-results-container" class="trip-cards">
@@ -277,24 +383,70 @@
       </div>
     </section>
 
-    <!-- 4. FIND RIDES SECTION -->
+    <!-- 4. BUS BOOKING / FIND RIDES SECTION -->
     <section id="view-rides" class="spa-view section" style="display: none;">
       <div class="container">
         <div class="section-header">
           <div>
-            <h1 class="section-title">Find Upcoming Rides &amp; Cars</h1>
-            <p class="section-subtitle">Browse immediate scheduled departures and available 2D rental vehicles.</p>
+            <h1 class="section-title" data-i18n="bus.pageTitle">Bus Booking · Quetta → Khuzdar → Karachi</h1>
+            <p class="section-subtitle" data-i18n="bus.pageSub">Select Business Class or Sleeper Bus at Morning (7:30 AM) or Evening (4:30 PM), then choose your seats.</p>
           </div>
         </div>
 
-        <h3 style="margin-bottom: 1rem; color: var(--primary-dark);">🚌 Scheduled Bus Departures</h3>
-        <div id="upcoming-trips-list" class="trip-cards" style="margin-bottom: 3rem;">
+        <!-- Quick Bus Filters -->
+        <div class="card" style="margin-bottom: 1.5rem;">
+          <div style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
+            <div class="form-group" style="flex: 1; min-width: 170px;">
+              <label for="rides-date" class="form-label" data-i18n="search.date">Travel Date</label>
+              <input type="date" id="rides-date" class="form-control">
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 170px;">
+              <label for="rides-type" class="form-label" data-i18n="search.busType">Bus Type</label>
+              <select id="rides-type" class="form-control">
+                <option value="Any" data-i18n="search.anyType">All Bus Types</option>
+                <option value="Business Class" data-i18n="bus.typeBusiness">Business Class</option>
+                <option value="Sleeper" data-i18n="bus.typeSleeper">Sleeper Bus</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 170px;">
+              <label for="rides-time" class="form-label" data-i18n="search.departure">Departure Time</label>
+              <select id="rides-time" class="form-control">
+                <option value="Any" data-i18n="search.anyTime">All Departures</option>
+                <option value="07:30 AM" data-i18n="bus.timeMorning">Morning · 7:30 AM</option>
+                <option value="04:30 PM" data-i18n="bus.timeEvening">Evening · 4:30 PM</option>
+              </select>
+            </div>
+            <button type="button" id="btn-filter-rides" class="btn btn-primary" data-i18n="bus.filterBtn">Filter Coaches</button>
+          </div>
+        </div>
+
+        <h3 style="margin-bottom: 1rem;" data-i18n="bus.scheduledHeading">Scheduled Bus Departures</h3>
+        <div id="upcoming-trips-list" class="trip-cards" style="margin-bottom: 2.5rem;">
           <div class="spinner"></div>
         </div>
 
-        <h3 style="margin-bottom: 1rem; color: var(--primary-dark);">🚗 Available 2D Cars for Hire</h3>
-        <div id="upcoming-cars-list" class="cars-grid">
-          <div class="spinner"></div>
+        <h3 style="margin-bottom: 1rem;" data-i18n="bus.facilitiesHeading">Onboard Bus Facilities</h3>
+        <div class="facilities-grid">
+          <div class="facility-card">
+            <div class="facility-icon-box" aria-hidden="true">📺</div>
+            <div><div class="facility-title" data-i18n="fac.tvTitle">LED TV</div><div class="facility-desc" data-i18n="fac.tvDesc">HD onboard entertainment screen for relaxing highway travel.</div></div>
+          </div>
+          <div class="facility-card">
+            <div class="facility-icon-box" aria-hidden="true">❄️</div>
+            <div><div class="facility-title" data-i18n="fac.acTitle">Air Conditioning (AC)</div><div class="facility-desc" data-i18n="fac.acDesc">Chilled dual-zone climate control throughout the cabin.</div></div>
+          </div>
+          <div class="facility-card">
+            <div class="facility-icon-box" aria-hidden="true">🔌</div>
+            <div><div class="facility-title" data-i18n="fac.chargeTitle">Mobile Charging Ports</div><div class="facility-desc" data-i18n="fac.chargeDesc">Dedicated USB &amp; power charging sockets beside every seat.</div></div>
+          </div>
+          <div class="facility-card">
+            <div class="facility-icon-box" aria-hidden="true">🍽️</div>
+            <div><div class="facility-title" data-i18n="fac.mealTitle">Meal Service</div><div class="facility-desc" data-i18n="fac.mealDesc">Complimentary refreshment box and clean highway meal stop.</div></div>
+          </div>
+          <div class="facility-card">
+            <div class="facility-icon-box" aria-hidden="true">🧳</div>
+            <div><div class="facility-title" data-i18n="fac.luggageTitle">Luggage Facility</div><div class="facility-desc" data-i18n="fac.luggageDesc">Tagged secure lower-deck luggage storage up to 20 kg free.</div></div>
+          </div>
         </div>
       </div>
     </section>
@@ -302,120 +454,66 @@
     <!-- 5. SEAT SELECTION SECTION -->
     <section id="view-seats" class="spa-view section" style="display: none;">
       <div class="container">
-        <!-- HCI Checkout Stepper (Step 2) -->
         <div class="hci-stepper">
-          <div class="stepper-item completed">
-            <div class="stepper-num">✓</div>
-            <span class="stepper-label">1. Search</span>
-          </div>
+          <div class="stepper-item completed"><div class="stepper-num">✓</div><span class="stepper-label" data-i18n="step.1">1. Search</span></div>
           <div class="stepper-line completed"></div>
-          <div class="stepper-item active">
-            <div class="stepper-num">2</div>
-            <span class="stepper-label">2. Select Seats</span>
-          </div>
+          <div class="stepper-item active"><div class="stepper-num">2</div><span class="stepper-label" data-i18n="step.2">2. Select Seats</span></div>
           <div class="stepper-line"></div>
-          <div class="stepper-item">
-            <div class="stepper-num">3</div>
-            <span class="stepper-label">3. Passenger &amp; Pay</span>
-          </div>
+          <div class="stepper-item"><div class="stepper-num">3</div><span class="stepper-label" data-i18n="step.3">3. Passenger &amp; Pay</span></div>
           <div class="stepper-line"></div>
-          <div class="stepper-item">
-            <div class="stepper-num">4</div>
-            <span class="stepper-label">4. E-Ticket</span>
-          </div>
+          <div class="stepper-item"><div class="stepper-num">4</div><span class="stepper-label" data-i18n="step.4">4. Confirmation</span></div>
         </div>
 
         <div class="section-header">
           <div>
-            <h1 class="section-title">Select Your Bus Seats</h1>
-            <p id="seat-selection-subtitle" class="section-subtitle">Choose up to 6 seats. Real-time reservation locks seats for 10 minutes.</p>
+            <h1 class="section-title" data-i18n="seats.title">Select Your Bus Seats</h1>
+            <p id="seat-selection-subtitle" class="section-subtitle" data-i18n="seats.subtitle">Select up to 6 seats. Live seat map blocks already reserved seats.</p>
           </div>
-          <button id="btn-back-to-search" class="btn btn-secondary btn-sm">← Back to Results</button>
+          <button type="button" id="btn-back-to-search" class="btn btn-secondary btn-sm" data-i18n="seats.back">← Back</button>
         </div>
 
-        <!-- 10-Minute Countdown Timer Banner -->
         <div id="seat-timer-banner" class="timer-banner" style="display: none;">
-          <div>
-            ⏱️ Your selected seats are locked! Complete your booking before time expires.
-          </div>
+          <div data-i18n="seats.timerText">Your selected seats are reserved for this checkout session. Complete within 10 minutes.</div>
           <div class="timer-digits" id="seat-countdown">10:00</div>
         </div>
 
         <div class="seat-view-container">
-          <!-- Bus Cabin -->
           <div class="bus-cabin-frame">
             <div class="bus-front-header">
-              <div class="steering-indicator">
-                <span>🎛️ Driver's Cabin</span>
-              </div>
-              <div style="font-size: 0.8rem; font-weight: 700; color: var(--primary);">
-                FRONT OF BUS
-              </div>
+              <div class="steering-indicator" data-i18n="seats.driverCabin">Driver's Cabin</div>
+              <div style="font-size: 0.78rem; font-weight: 800; color: var(--royal);" data-i18n="seats.frontOfBus">FRONT OF BUS</div>
             </div>
 
-            <!-- Seat Legend -->
             <div class="seat-legend">
-              <div class="legend-item">
-                <div class="legend-swatch swatch-available"></div>
-                <span>Available</span>
-              </div>
-              <div class="legend-item">
-                <div class="legend-swatch swatch-mine"></div>
-                <span>Mine (Selected)</span>
-              </div>
-              <div class="legend-item">
-                <div class="legend-swatch swatch-held"></div>
-                <span>Held (Locking)</span>
-              </div>
-              <div class="legend-item">
-                <div class="legend-swatch swatch-booked"></div>
-                <span>Booked</span>
-              </div>
+              <div class="legend-item"><div class="legend-swatch swatch-available"></div><span data-i18n="seats.avail">Available</span></div>
+              <div class="legend-item"><div class="legend-swatch swatch-mine"></div><span data-i18n="seats.selected">Selected</span></div>
+              <div class="legend-item"><div class="legend-swatch swatch-held"></div><span data-i18n="seats.held">Held</span></div>
+              <div class="legend-item"><div class="legend-swatch swatch-booked"></div><span data-i18n="seats.booked">Booked</span></div>
             </div>
 
-            <!-- Bus Seat Grid Container -->
-            <div id="bus-grid-container" class="bus-grid">
-              <div class="spinner"></div>
-            </div>
+            <div id="bus-grid-container" class="bus-grid"><div class="spinner"></div></div>
           </div>
 
-          <!-- Seat Summary Card -->
-          <div class="card" style="position: sticky; top: 90px;">
-            <h3 style="font-size: 1.25rem; margin-bottom: 1rem;">Booking Summary</h3>
-            <div style="font-size: 0.9rem; margin-bottom: 1rem;">
-              <div style="display: flex; justify-content: space-between; margin-bottom: 0.4rem;">
-                <span class="text-muted">Operator:</span>
-                <strong id="summary-operator">-</strong>
-              </div>
-              <div style="display: flex; justify-content: space-between; margin-bottom: 0.4rem;">
-                <span class="text-muted">Route:</span>
-                <strong id="summary-route">-</strong>
-              </div>
-              <div style="display: flex; justify-content: space-between; margin-bottom: 0.4rem;">
-                <span class="text-muted">Departure:</span>
-                <strong id="summary-time">-</strong>
-              </div>
-              <div style="display: flex; justify-content: space-between; margin-bottom: 0.4rem;">
-                <span class="text-muted">Unit Fare:</span>
-                <strong id="summary-fare">PKR 0</strong>
-              </div>
-              <div style="display: flex; justify-content: space-between; margin-bottom: 0.4rem;">
-                <span class="text-muted">Selected Seats:</span>
-                <strong id="summary-seat-count">0 / 6</strong>
-              </div>
-              <div id="summary-selected-seats-pills" style="display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem;">
-                <span class="text-muted" style="font-size: 0.8rem;">No seats selected yet.</span>
+          <div class="card" style="position: sticky; top: 82px;">
+            <h3 style="font-size: 1.2rem; margin-bottom: 1rem;" data-i18n="seats.summaryTitle">Booking Summary</h3>
+            <div style="font-size: 0.9rem; margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.45rem;">
+              <div style="display: flex; justify-content: space-between;"><span class="text-muted" data-i18n="summary.operator">Coach:</span><strong id="summary-operator">-</strong></div>
+              <div style="display: flex; justify-content: space-between;"><span class="text-muted" data-i18n="summary.route">Route:</span><strong id="summary-route">-</strong></div>
+              <div style="display: flex; justify-content: space-between;"><span class="text-muted" data-i18n="summary.time">Departure:</span><strong id="summary-time">-</strong></div>
+              <div style="display: flex; justify-content: space-between;"><span class="text-muted" data-i18n="summary.date">Travel Date:</span><strong id="summary-date">-</strong></div>
+              <div style="display: flex; justify-content: space-between;"><span class="text-muted" data-i18n="summary.fare">Unit Fare:</span><strong id="summary-fare">PKR 0</strong></div>
+              <div style="display: flex; justify-content: space-between;"><span class="text-muted" data-i18n="summary.seatCount">Selected Seats:</span><strong id="summary-seat-count">0 / 6</strong></div>
+              <div id="summary-selected-seats-pills" style="display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem;">
+                <span class="text-muted" style="font-size: 0.8rem;" data-i18n="seats.noneSelected">No seats selected yet.</span>
               </div>
             </div>
 
-            <div style="border-top: 1px solid var(--border); padding-top: 1rem; margin-bottom: 1.25rem;">
-              <div style="display: flex; justify-content: space-between; align-items: baseline;">
-                <span style="font-size: 0.95rem; font-weight: 600;">Total Amount:</span>
-                <span id="summary-total-price" style="font-size: 1.35rem; font-weight: 800; color: var(--primary);">PKR 0</span>
-              </div>
+            <div style="border-top: 1px solid var(--border); padding-top: 1rem; margin-bottom: 1.15rem; display: flex; justify-content: space-between; align-items: baseline;">
+              <span style="font-weight: 700;" data-i18n="summary.total">Total Amount:</span>
+              <span id="summary-total-price" style="font-size: 1.35rem; font-weight: 800; color: var(--royal);">PKR 0</span>
             </div>
 
-            <button id="btn-proceed-passengers" class="btn btn-primary" style="width: 100%;" disabled>
+            <button type="button" id="btn-proceed-passengers" class="btn btn-primary" style="width: 100%;" disabled data-i18n="seats.proceed">
               Continue to Passenger Details →
             </button>
           </div>
@@ -426,113 +524,75 @@
     <!-- 6. PASSENGER & PAYMENT SECTION -->
     <section id="view-payment" class="spa-view section" style="display: none;">
       <div class="container">
-        <!-- HCI Checkout Stepper (Step 3) -->
         <div class="hci-stepper">
-          <div class="stepper-item completed">
-            <div class="stepper-num">✓</div>
-            <span class="stepper-label">1. Search</span>
-          </div>
+          <div class="stepper-item completed"><div class="stepper-num">✓</div><span class="stepper-label" data-i18n="step.1">1. Search</span></div>
           <div class="stepper-line completed"></div>
-          <div class="stepper-item completed">
-            <div class="stepper-num">✓</div>
-            <span class="stepper-label">2. Select Seats</span>
-          </div>
+          <div class="stepper-item completed"><div class="stepper-num">✓</div><span class="stepper-label" data-i18n="step.2">2. Select Seats</span></div>
           <div class="stepper-line completed"></div>
-          <div class="stepper-item active">
-            <div class="stepper-num">3</div>
-            <span class="stepper-label">3. Passenger &amp; Pay</span>
-          </div>
+          <div class="stepper-item active"><div class="stepper-num">3</div><span class="stepper-label" data-i18n="step.3">3. Passenger &amp; Pay</span></div>
           <div class="stepper-line"></div>
-          <div class="stepper-item">
-            <div class="stepper-num">4</div>
-            <span class="stepper-label">4. E-Ticket</span>
-          </div>
+          <div class="stepper-item"><div class="stepper-num">4</div><span class="stepper-label" data-i18n="step.4">4. Confirmation</span></div>
         </div>
 
         <div class="section-header">
           <div>
-            <h1 class="section-title">Passenger &amp; Payment Details</h1>
-            <p class="section-subtitle">Please enter passenger details and select your payment method.</p>
+            <h1 class="section-title" data-i18n="checkout.title">Passenger &amp; Payment Details</h1>
+            <p class="section-subtitle" data-i18n="checkout.subtitle">Enter passenger information and submit your EasyPaisa or Bank Alfalah payment reference.</p>
           </div>
-          <button id="btn-back-to-seats" class="btn btn-secondary btn-sm">← Change Seats</button>
+          <button type="button" id="btn-back-to-seats" class="btn btn-secondary btn-sm" data-i18n="checkout.changeSeats">← Change Seats</button>
         </div>
 
         <div class="checkout-grid">
           <form id="passenger-payment-form">
-            <h3 style="margin-bottom: 1rem;">Passenger Information</h3>
-            <div id="passengers-inputs-container">
-              <!-- Dynamically populated per selected seat -->
-            </div>
+            <h3 style="margin-bottom: 0.9rem;" data-i18n="checkout.passengerInfo">Passenger Information</h3>
+            <div id="passengers-inputs-container"></div>
 
-            <div class="card" style="margin-top: 1.5rem;">
-              <h3 style="margin-bottom: 0.75rem;">Select Payment Method</h3>
-              <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
-                Choose how you want to pay. Bank details or account numbers will be displayed on your confirmed E-Ticket.
+            <div class="card" style="margin-top: 1.25rem;">
+              <h3 style="margin-bottom: 0.65rem;" data-i18n="checkout.selectPayment">Select Payment Method (PKR)</h3>
+              <p style="font-size: 0.85rem; margin-bottom: 0.85rem;" data-i18n="checkout.paymentHelp">
+                Transfer the total fare to either account below, then submit your transaction reference. Status will be Pending Verification until verified by admin.
               </p>
 
               <div class="payment-methods-grid">
                 <label class="payment-method-card selected">
                   <input type="radio" name="payment_method" value="EasyPaisa" checked>
-                  <span style="font-size: 1.5rem;">📱</span>
-                  <strong>EasyPaisa</strong>
+                  <strong style="font-size: 1rem;" data-i18n="pay.easypaisaTitle">EasyPaisa</strong>
+                  <span style="font-family: monospace; font-size: 0.88rem; font-weight: 700;">03363739610</span>
+                  <button type="button" class="btn btn-secondary btn-sm" data-copy-account="03363739610" data-i18n="pay.copyShort">Copy No.</button>
                 </label>
 
                 <label class="payment-method-card">
-                  <input type="radio" name="payment_method" value="JazzCash">
-                  <span style="font-size: 1.5rem;">💳</span>
-                  <strong>JazzCash</strong>
-                </label>
-
-                <label class="payment-method-card">
-                  <input type="radio" name="payment_method" value="Card">
-                  <span style="font-size: 1.5rem;">🌐</span>
-                  <strong>Credit / Debit</strong>
-                </label>
-
-                <label class="payment-method-card">
-                  <input type="radio" name="payment_method" value="Cash">
-                  <span style="font-size: 1.5rem;">💵</span>
-                  <strong>Cash at Counter</strong>
+                  <input type="radio" name="payment_method" value="Bank Alfalah">
+                  <strong style="font-size: 1rem;" data-i18n="pay.alfalahTitle">Bank Alfalah</strong>
+                  <span style="font-family: monospace; font-size: 0.88rem; font-weight: 700;">00601004849348</span>
+                  <button type="button" class="btn btn-secondary btn-sm" data-copy-account="00601004849348" data-i18n="pay.copyShort">Copy No.</button>
                 </label>
               </div>
 
               <div class="form-group" style="margin-top: 1rem;">
-                <label for="pay-trans-id" class="form-label">Transaction ID (Optional)</label>
-                <input type="text" id="pay-trans-id" class="form-control" placeholder="e.g. EP-984210983 if already paid">
-                <small style="color: var(--text-muted); font-size: 0.78rem;">You can also pay after generating your ticket at the terminal.</small>
+                <label for="pay-trans-id" class="form-label" data-i18n="checkout.transRefLabel">Transaction Reference / Receipt ID</label>
+                <input type="text" id="pay-trans-id" class="form-control" placeholder="e.g. EP-984210983 / IBFT-445120" required>
+                <small style="color: var(--text-muted); font-size: 0.78rem;" data-i18n="checkout.transRefHint">Your booking status will be set to Pending Verification for admin approval.</small>
               </div>
             </div>
 
-            <div style="margin-top: 1.5rem;">
-              <button type="submit" id="btn-submit-booking" class="btn btn-primary btn-lg" style="width: 100%;">
-                Pay Now &amp; Confirm Booking
+            <div style="margin-top: 1.25rem;">
+              <button type="submit" id="btn-submit-booking" class="btn btn-primary btn-lg" style="width: 100%;" data-i18n="checkout.submitBooking">
+                Submit Booking for Verification
               </button>
             </div>
           </form>
 
-          <!-- Order Summary Sidebar -->
-          <div class="card" style="position: sticky; top: 90px;">
-            <h3 style="font-size: 1.25rem; margin-bottom: 1rem;">Payment Summary</h3>
-            <div style="font-size: 0.9rem; line-height: 1.8;">
-              <div style="display: flex; justify-content: space-between;">
-                <span class="text-muted">Operator:</span>
-                <strong id="checkout-operator">-</strong>
-              </div>
-              <div style="display: flex; justify-content: space-between;">
-                <span class="text-muted">Journey:</span>
-                <strong id="checkout-route">-</strong>
-              </div>
-              <div style="display: flex; justify-content: space-between;">
-                <span class="text-muted">Departure:</span>
-                <strong id="checkout-time">-</strong>
-              </div>
-              <div style="display: flex; justify-content: space-between;">
-                <span class="text-muted">Seats:</span>
-                <strong id="checkout-seats">-</strong>
-              </div>
+          <div class="card" style="position: sticky; top: 82px;">
+            <h3 style="font-size: 1.15rem; margin-bottom: 1rem;" data-i18n="checkout.orderSummary">Payment Summary</h3>
+            <div style="font-size: 0.9rem; line-height: 1.85;">
+              <div style="display: flex; justify-content: space-between;"><span class="text-muted" data-i18n="summary.operator">Coach:</span><strong id="checkout-operator">-</strong></div>
+              <div style="display: flex; justify-content: space-between;"><span class="text-muted" data-i18n="summary.route">Route:</span><strong id="checkout-route">-</strong></div>
+              <div style="display: flex; justify-content: space-between;"><span class="text-muted" data-i18n="summary.time">Departure:</span><strong id="checkout-time">-</strong></div>
+              <div style="display: flex; justify-content: space-between;"><span class="text-muted" data-i18n="summary.seats">Seats:</span><strong id="checkout-seats">-</strong></div>
               <div style="border-top: 1px solid var(--border); margin: 0.75rem 0; padding-top: 0.75rem; display: flex; justify-content: space-between;">
-                <span style="font-weight: 700;">Grand Total:</span>
-                <strong id="checkout-total" style="color: var(--primary); font-size: 1.35rem;">PKR 0</strong>
+                <span style="font-weight: 700;" data-i18n="summary.grandTotal">Grand Total:</span>
+                <strong id="checkout-total" style="color: var(--royal); font-size: 1.35rem;">PKR 0</strong>
               </div>
             </div>
           </div>
@@ -540,127 +600,158 @@
       </div>
     </section>
 
-    <!-- 7. E-TICKET SECTION -->
+    <!-- 7. BOOKING CONFIRMATION / E-TICKET SECTION -->
     <section id="view-ticket" class="spa-view section" style="display: none;">
       <div class="container ticket-wrapper">
-        <!-- HCI Checkout Stepper (Step 4 - Completed) -->
-        <div class="hci-stepper no-print" style="margin-bottom: 1.5rem;">
-          <div class="stepper-item completed">
-            <div class="stepper-num">✓</div>
-            <span class="stepper-label">1. Search</span>
-          </div>
+        <div class="hci-stepper no-print" style="margin-bottom: 1.25rem;">
+          <div class="stepper-item completed"><div class="stepper-num">✓</div><span class="stepper-label" data-i18n="step.1">1. Search</span></div>
           <div class="stepper-line completed"></div>
-          <div class="stepper-item completed">
-            <div class="stepper-num">✓</div>
-            <span class="stepper-label">2. Select Seats</span>
-          </div>
+          <div class="stepper-item completed"><div class="stepper-num">✓</div><span class="stepper-label" data-i18n="step.2">2. Select Seats</span></div>
           <div class="stepper-line completed"></div>
-          <div class="stepper-item completed">
-            <div class="stepper-num">✓</div>
-            <span class="stepper-label">3. Passenger &amp; Pay</span>
-          </div>
+          <div class="stepper-item completed"><div class="stepper-num">✓</div><span class="stepper-label" data-i18n="step.3">3. Passenger &amp; Pay</span></div>
           <div class="stepper-line completed"></div>
-          <div class="stepper-item completed active">
-            <div class="stepper-num">✓</div>
-            <span class="stepper-label">4. E-Ticket Ready</span>
-          </div>
+          <div class="stepper-item completed active"><div class="stepper-num">✓</div><span class="stepper-label" data-i18n="step.4">4. Confirmation</span></div>
         </div>
 
-        <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
-          <a href="#home" class="btn btn-secondary btn-sm">← Book Another Journey</a>
-          <button id="btn-print-ticket" class="btn btn-primary btn-sm">
-            🖨️ Print / Download PDF
-          </button>
+        <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+          <a href="#home" class="btn btn-secondary btn-sm" data-i18n="ticket.bookAnother">← Book Another Journey</a>
+          <button type="button" id="btn-print-ticket" class="btn btn-primary btn-sm" data-i18n="ticket.printBtn">Print / Download Receipt</button>
         </div>
 
         <div class="ticket-card" id="ticket-print-area">
           <div class="ticket-header">
             <div>
-              <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.85;">Official Boarding Pass</div>
-              <h2 style="color: white; font-size: 1.6rem; margin-top: 0.2rem;">EaseTraveling Pakistan</h2>
+              <div style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gold); font-weight: 700;" data-i18n="ticket.headerSub">Official Booking Confirmation</div>
+              <h2 style="color: white; font-size: 1.5rem; margin-top: 0.2rem;">EasyTravel Pakistan</h2>
             </div>
             <div style="text-align: right;">
-              <div style="font-size: 0.8rem; opacity: 0.85;">Ticket Number</div>
-              <div id="ticket-number-val" style="font-size: 1.15rem; font-weight: 800; font-family: monospace;">TKT-0000-0000</div>
+              <div style="font-size: 0.78rem; color: var(--silver);" data-i18n="ticket.ticketNumber">Ticket Number</div>
+              <div id="ticket-number-val" style="font-size: 1.1rem; font-weight: 800; font-family: monospace;">TKT-0000-0000</div>
             </div>
           </div>
 
           <div class="ticket-body">
             <div class="ticket-meta-grid">
               <div>
-                <span class="text-muted" style="font-size: 0.8rem;">Booking Reference</span>
-                <h3 id="ticket-ref-val" style="color: var(--primary); font-family: monospace;">ET-000000</h3>
+                <span class="text-muted" style="font-size: 0.8rem;" data-i18n="ticket.bookingRef">Booking Reference</span>
+                <h3 id="ticket-ref-val" style="color: var(--royal); font-family: monospace;">ET-000000</h3>
               </div>
               <div>
-                <span class="text-muted" style="font-size: 0.8rem;">Booking Status</span>
-                <div><span class="badge badge-active" id="ticket-status-val">Confirmed</span></div>
+                <span class="text-muted" style="font-size: 0.8rem;" data-i18n="ticket.status">Booking Status</span>
+                <div><span class="badge badge-pending" id="ticket-status-val">Pending Verification</span></div>
               </div>
               <div>
-                <span class="text-muted" style="font-size: 0.8rem;">Route</span>
+                <span class="text-muted" style="font-size: 0.8rem;" data-i18n="summary.route">Route</span>
                 <h4 id="ticket-route-val">-</h4>
               </div>
               <div>
-                <span class="text-muted" style="font-size: 0.8rem;">Departure Time</span>
+                <span class="text-muted" style="font-size: 0.8rem;" data-i18n="summary.time">Departure</span>
                 <h4 id="ticket-time-val">-</h4>
               </div>
             </div>
 
             <div class="ticket-passengers">
-              <h4 style="margin-bottom: 0.75rem; font-size: 0.95rem;">Confirmed Passengers</h4>
-              <div id="ticket-passenger-list" style="font-size: 0.9rem;">
-                <!-- Passenger rows -->
-              </div>
+              <h4 style="margin-bottom: 0.65rem; font-size: 0.95rem;" data-i18n="ticket.passengers">Passengers &amp; Seats</h4>
+              <div id="ticket-passenger-list" style="font-size: 0.9rem;"></div>
             </div>
 
             <div class="ticket-qr-section">
               <div>
-                <div style="font-size: 0.85rem; color: var(--text-muted);">Total Amount Paid</div>
-                <div id="ticket-amount-val" style="font-size: 1.5rem; font-weight: 800; color: var(--primary);">PKR 0</div>
-                <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem;">Method: <strong id="ticket-method-val">EasyPaisa</strong></div>
+                <div style="font-size: 0.84rem; color: var(--text-muted);" data-i18n="ticket.totalAmount">Total Fare</div>
+                <div id="ticket-amount-val" style="font-size: 1.45rem; font-weight: 800; color: var(--royal);">PKR 0</div>
+                <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.25rem;">
+                  <span data-i18n="ticket.method">Payment Method:</span> <strong id="ticket-method-val">EasyPaisa</strong>
+                  <span id="ticket-trans-wrap"></span>
+                </div>
               </div>
 
               <div class="qr-placeholder-box">
-                <div style="font-size: 1.75rem; margin-bottom: 0.2rem;">📱</div>
-                <strong id="qr-code-text">VALID TICKET</strong>
-                <span style="font-size: 0.65rem;">Scan at Boarding</span>
+                <strong id="qr-code-text" style="font-family: monospace;">ET-PASS</strong>
+                <span style="font-size: 0.68rem; color: var(--text-muted);" data-i18n="ticket.verifyStamp">Admin Verification Required</span>
               </div>
             </div>
 
-            <div class="policy-note">
-              <strong>Notice:</strong> Cancellation is allowed at least 1 hour before departure with a 10% fee. For cancellations, open <em>My Bookings</em> or call support.
+            <div class="policy-note" data-i18n="ticket.verificationNotice">
+              Payment Verification Notice: Your booking is currently marked as "Pending Verification". Our EasyTravel admin team verifies your EasyPaisa or Bank Alfalah receipt before approving boarding.
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 8. 2D CARS SECTION -->
+    <!-- 8. 2D CAR BOOKING SECTION -->
     <section id="view-cars" class="spa-view section" style="display: none;">
       <div class="container">
         <div class="section-header">
           <div>
-            <h1 class="section-title">2D Car Rentals &amp; Chauffeur Service</h1>
-            <p class="section-subtitle">Private sedans, SUVs, and luxury vans for comfortable intercity trips with experienced drivers.</p>
+            <h1 class="section-title" data-i18n="car.pageTitle">2D Car Booking · Toyota Corolla GLi, Grande &amp; Fielder</h1>
+            <p class="section-subtitle" data-i18n="car.pageSub">Book Front Seat, Back Seat, or Complete Car with transparent PKR fares for Khuzdar and Sukkur routes.</p>
           </div>
         </div>
 
-        <!-- Car Date Filter Bar -->
-        <div class="card" style="margin-bottom: 2rem;">
+        <div class="car-notice-banner">
+          <span data-i18n="car.departureBanner">⏱️ Departure time is not fixed. The journey will be scheduled once the vehicle is fully booked.</span>
+          <span class="badge badge-seater" data-i18n="car.luggageBadge">🧳 1 Luggage Item Per Passenger · Max 4 Passengers</span>
+        </div>
+
+        <!-- Route Fares Matrix -->
+        <div class="fare-tables-grid">
+          <div class="fare-table-card">
+            <div class="fare-table-header">
+              <span data-i18n="car.routeKhuzdar">Khuzdar Route (Quetta ⇄ Khuzdar)</span>
+              <span>PKR</span>
+            </div>
+            <table class="fare-table">
+              <thead>
+                <tr>
+                  <th data-i18n="car.seatTypeCol">Seat Type</th>
+                  <th class="fare-amount-cell" data-i18n="car.fareCol">Fare</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td data-i18n="car.frontSeat">Front Seat</td><td class="fare-amount-cell">PKR 8,500</td></tr>
+                <tr><td data-i18n="car.backSeat">Back Seat</td><td class="fare-amount-cell">PKR 7,500</td></tr>
+                <tr><td><strong data-i18n="car.completeCar">Complete Car (All 4 Seats)</strong></td><td class="fare-amount-cell"><strong>PKR 30,000</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="fare-table-card">
+            <div class="fare-table-header">
+              <span data-i18n="car.routeSukkur">Sukkur Route (Quetta ⇄ Sukkur)</span>
+              <span>PKR</span>
+            </div>
+            <table class="fare-table">
+              <thead>
+                <tr>
+                  <th data-i18n="car.seatTypeCol">Seat Type</th>
+                  <th class="fare-amount-cell" data-i18n="car.fareCol">Fare</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td data-i18n="car.frontSeat">Front Seat</td><td class="fare-amount-cell">PKR 11,000</td></tr>
+                <tr><td data-i18n="car.backSeat">Back Seat</td><td class="fare-amount-cell">PKR 10,000</td></tr>
+                <tr><td><strong data-i18n="car.completeCar">Complete Car (All 4 Seats)</strong></td><td class="fare-amount-cell"><strong>PKR 40,000</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Route & Date Selection Bar -->
+        <div class="card" style="margin-bottom: 1.75rem;">
           <form id="car-filter-form" style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
-            <div class="form-group" style="flex: 1; min-width: 180px;">
-              <label for="car-start-date" class="form-label">Rental Start Date</label>
+            <div class="form-group" style="flex: 1; min-width: 210px;">
+              <label for="car-route-filter" class="form-label" data-i18n="car.selectRoute">Select Route</label>
+              <select id="car-route-filter" class="form-control">
+                <option value="Quetta - Khuzdar" data-i18n="car.routeKhuzdar">Quetta ⇄ Khuzdar</option>
+                <option value="Quetta - Sukkur" data-i18n="car.routeSukkur">Quetta ⇄ Sukkur</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 190px;">
+              <label for="car-start-date" class="form-label" data-i18n="search.date">Travel Date</label>
               <input type="date" id="car-start-date" class="form-control" required>
             </div>
-            <div class="form-group" style="flex: 1; min-width: 180px;">
-              <label for="car-end-date" class="form-label">Rental End Date</label>
-              <input type="date" id="car-end-date" class="form-control" required>
-            </div>
-            <button type="submit" class="btn btn-primary" style="height: 48px;">
-              Check Availability
-            </button>
-            <button type="button" id="btn-reset-car-filter" class="btn btn-secondary" style="height: 48px;">
-              Show All Cars
-            </button>
+            <button type="submit" class="btn btn-primary" style="min-height: 44px;" data-i18n="car.checkSeatsBtn">Check Live Seats</button>
           </form>
         </div>
 
@@ -670,31 +761,29 @@
       </div>
     </section>
 
-    <!-- 9. FIND ANOTHER BOOKING SECTION -->
+    <!-- 9. FIND BOOKING SECTION -->
     <section id="view-find-booking" class="spa-view section" style="display: none;">
       <div class="container" style="max-width: 760px;">
         <div class="section-header">
           <div>
-            <h1 class="section-title">Find Your Booking</h1>
-            <p class="section-subtitle">Track your ticket, view boarding pass, or check trip status.</p>
+            <h1 class="section-title" data-i18n="find.title">Find &amp; Track Your Booking</h1>
+            <p class="section-subtitle" data-i18n="find.subtitle">Enter your booking reference, ticket number, or email to view status (Pending Verification, Confirmed, Rejected, or Cancelled).</p>
           </div>
         </div>
 
-        <div class="card" style="margin-bottom: 2rem;">
+        <div class="card" style="margin-bottom: 1.75rem;">
           <form id="find-booking-form">
             <div class="form-group" style="margin-bottom: 1rem;">
-              <label for="find-ref" class="form-label">Booking Reference or Ticket Number</label>
-              <input type="text" id="find-ref" class="form-control" placeholder="e.g. ET-729401 or TKT-2026-88192" required>
+              <label for="find-ref" class="form-label" data-i18n="find.refLabel">Booking Reference or Ticket Number</label>
+              <input type="text" id="find-ref" class="form-control" placeholder="e.g. ET-482910 or TKT-2026-10294">
             </div>
 
-            <div class="form-group" style="margin-bottom: 1.5rem;">
-              <label for="find-email" class="form-label">Passenger Email Address</label>
-              <input type="email" id="find-email" class="form-control" placeholder="e.g. customer@example.com" required>
+            <div class="form-group" style="margin-bottom: 1.25rem;">
+              <label for="find-email" class="form-label" data-i18n="find.emailLabel">Passenger Email Address (Optional if Reference entered)</label>
+              <input type="email" id="find-email" class="form-control" placeholder="e.g. customer@example.com">
             </div>
 
-            <button type="submit" class="btn btn-primary" style="width: 100%;">
-              Search Booking
-            </button>
+            <button type="submit" class="btn btn-primary" style="width: 100%;" data-i18n="find.submitBtn">Search Booking</button>
           </form>
         </div>
 
@@ -702,14 +791,15 @@
       </div>
     </section>
 
-    <!-- 10. MY BOOKINGS (LOGGED IN) SECTION -->
+    <!-- 10. MY BOOKINGS SECTION -->
     <section id="view-my-bookings" class="spa-view section" style="display: none;">
       <div class="container">
         <div class="section-header">
           <div>
-            <h1 class="section-title">My Bookings</h1>
-            <p class="section-subtitle">View your confirmed journeys, download tickets, or manage cancellations.</p>
+            <h1 class="section-title" data-i18n="myBookings.title">My Bookings</h1>
+            <p class="section-subtitle" data-i18n="myBookings.subtitle">Track payment verification status, view tickets, or manage cancellations.</p>
           </div>
+          <a href="#find-booking" class="btn btn-secondary btn-sm" data-i18n="nav.findBooking">Find by Reference</a>
         </div>
 
         <div id="my-bookings-container">
@@ -718,59 +808,82 @@
       </div>
     </section>
 
-    <!-- 11. CONTACT SECTION -->
+    <!-- 11. ABOUT SECTION -->
+    <section id="view-about" class="spa-view section" style="display: none;">
+      <div class="container">
+        <div class="about-grid">
+          <div>
+            <span class="badge badge-pending" style="margin-bottom: 0.75rem;" data-i18n="about.badge">About EasyTravel Pakistan</span>
+            <h1 class="section-title" data-i18n="about.title">Travel Easy. Reach Anywhere.</h1>
+            <p style="margin-bottom: 1rem;" data-i18n="about.p1">
+              EasyTravel connects Quetta, Khuzdar, Karachi, and Sukkur with comfortable Business Class &amp; Sleeper coaches and dedicated 2D Toyota sedans and wagons.
+            </p>
+            <p style="margin-bottom: 1.25rem;" data-i18n="about.p2">
+              Every bus departs on fixed 7:30 AM Morning and 4:30 PM Evening schedules with full onboard amenities (LED TV, AC, charging ports, meal service, luggage compartment), while 2D cars provide flexible seat-by-seat or complete vehicle booking.
+            </p>
+            <div style="display: flex; flex-wrap: wrap; gap: 0.75rem;">
+              <a href="#rides" class="btn btn-primary" data-i18n="hero.ctaBus">Book Bus Seat</a>
+              <a href="#cars" class="btn btn-gold" data-i18n="hero.ctaCar">Book 2D Car</a>
+            </div>
+          </div>
+          <div class="hero-artwork-card">
+            <img src="/assets/aistudio/EasyTravel_Luxury_Travel_Branding_733267d7.png" alt="EasyTravel Fleet Overview" class="hero-artwork-img">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 12. CONTACT SECTION -->
     <section id="view-contact" class="spa-view section" style="display: none;">
-      <div class="container" style="max-width: 800px;">
+      <div class="container" style="max-width: 840px;">
         <div class="section-header">
           <div>
-            <h1 class="section-title">Contact EaseTraveling</h1>
-            <p class="section-subtitle">Our 24/7 passenger support team is available across Pakistan.</p>
+            <h1 class="section-title" data-i18n="contact.title">Contact EasyTravel Support</h1>
+            <p class="section-subtitle" data-i18n="contact.subtitle">Our support desk assists passengers across Quetta, Khuzdar, Sukkur, and Karachi.</p>
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem; margin-bottom: 1.75rem;">
           <div class="card">
-            <h3 style="margin-bottom: 0.5rem;">Headquarters</h3>
-            <p style="font-size: 0.9rem;">EaseTraveling Plaza, Zarghoon Road, Quetta, Balochistan, Pakistan</p>
-            <div style="margin-top: 1rem; font-size: 0.9rem;">
-              <strong>Helpline:</strong> +92 300 1234567<br>
-              <strong>WhatsApp:</strong> +92 336 3739610<br>
-              <strong>Support Email:</strong> support@easetraveling.pk
+            <h3 style="margin-bottom: 0.5rem;" data-i18n="contact.hqTitle">Headquarters &amp; Helpline</h3>
+            <p style="font-size: 0.9rem;" data-i18n="contact.hqAddress">Zarghoon Road &amp; Saryab Road Terminal, Quetta, Balochistan</p>
+            <div style="margin-top: 1rem; font-size: 0.9rem; line-height: 1.8;">
+              <strong data-i18n="footer.phoneLabel">Phone:</strong> +92 300 1234567<br>
+              <strong data-i18n="footer.whatsappLabel">WhatsApp:</strong> +92 336 3739610<br>
+              <strong data-i18n="footer.emailLabel">Email:</strong> support@easytravel.pk
             </div>
           </div>
 
           <div class="card">
-            <h3 style="margin-bottom: 0.5rem;">Terminal Hubs</h3>
-            <p style="font-size: 0.9rem;">
-              <strong>Karachi:</strong> Sohrab Goth &amp; Cantt Station<br>
-              <strong>Lahore:</strong> Thokar Niaz Baig &amp; Kalma Chowk<br>
-              <strong>Islamabad:</strong> Faizabad Bus Terminal<br>
-              <strong>Khuzdar:</strong> Main RCD Highway Hub
+            <h3 style="margin-bottom: 0.5rem;" data-i18n="contact.routesTitle">Operating Terminals</h3>
+            <p style="font-size: 0.9rem; line-height: 1.8;" data-i18n="contact.routesList">
+              <strong>Quetta:</strong> Zarghoon Road &amp; Saryab Road<br>
+              <strong>Khuzdar:</strong> Main RCD Highway Terminal<br>
+              <strong>Karachi:</strong> Cantt Station &amp; Sohrab Goth<br>
+              <strong>Sukkur:</strong> Bypass Transport Hub
             </p>
           </div>
         </div>
 
         <div class="card">
-          <h3 style="margin-bottom: 1rem;">Send Us a Message</h3>
+          <h3 style="margin-bottom: 1rem;" data-i18n="contact.formTitle">Send Us a Message</h3>
           <form id="contact-form">
             <div class="form-group" style="margin-bottom: 1rem;">
-              <label for="contact-name" class="form-label">Full Name</label>
+              <label for="contact-name" class="form-label" data-i18n="contact.nameLabel">Full Name</label>
               <input type="text" id="contact-name" class="form-control" placeholder="Your name" required>
             </div>
 
             <div class="form-group" style="margin-bottom: 1rem;">
-              <label for="contact-email" class="form-label">Email Address</label>
+              <label for="contact-email" class="form-label" data-i18n="contact.emailLabel">Email Address</label>
               <input type="email" id="contact-email" class="form-control" placeholder="your.email@example.com" required>
             </div>
 
-            <div class="form-group" style="margin-bottom: 1.5rem;">
-              <label for="contact-message" class="form-label">Message</label>
-              <textarea id="contact-message" class="form-control" rows="5" placeholder="How can we assist you with your travel?" required></textarea>
+            <div class="form-group" style="margin-bottom: 1.25rem;">
+              <label for="contact-message" class="form-label" data-i18n="contact.msgLabel">Message</label>
+              <textarea id="contact-message" class="form-control" rows="4" placeholder="How can we assist you?" required></textarea>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-lg">
-              Send Message
-            </button>
+            <button type="submit" class="btn btn-primary btn-lg" data-i18n="contact.sendBtn">Send Message</button>
           </form>
         </div>
       </div>
@@ -782,236 +895,246 @@
   <div id="auth-modal" class="modal-overlay">
     <div class="modal-content">
       <div class="modal-header">
-        <h3 id="auth-modal-title">Customer Account</h3>
+        <h3 id="auth-modal-title" data-i18n="auth.modalTitle">Customer Account</h3>
         <button type="button" class="modal-close" id="btn-close-auth-modal" aria-label="Close modal">&times;</button>
       </div>
 
       <div class="modal-body">
         <div class="tabs-nav">
-          <button type="button" class="tab-btn active" id="tab-login">Sign In</button>
-          <button type="button" class="tab-btn" id="tab-register">Register</button>
+          <button type="button" class="tab-btn active" id="tab-login" data-i18n="auth.signIn">Sign In</button>
+          <button type="button" class="tab-btn" id="tab-register" data-i18n="auth.register">Register</button>
         </div>
 
-        <!-- Login Form -->
         <form id="login-form">
           <div class="form-group" style="margin-bottom: 1rem;">
-            <label for="login-email" class="form-label">Email Address</label>
+            <label for="login-email" class="form-label" data-i18n="auth.email">Email Address</label>
             <input type="email" id="login-email" class="form-control" placeholder="name@example.com" required>
           </div>
 
-          <div class="form-group" style="margin-bottom: 1.5rem;">
-            <label for="login-password" class="form-label">Password</label>
+          <div class="form-group" style="margin-bottom: 1.25rem;">
+            <label for="login-password" class="form-label" data-i18n="auth.password">Password</label>
             <input type="password" id="login-password" class="form-control" placeholder="••••••••" required>
           </div>
 
-          <button type="submit" class="btn btn-primary" style="width: 100%;">
-            Sign In
-          </button>
+          <button type="submit" class="btn btn-primary" style="width: 100%;" data-i18n="auth.signIn">Sign In</button>
         </form>
 
-        <!-- Register Form -->
         <form id="register-form" style="display: none;">
-          <div class="form-group" style="margin-bottom: 0.85rem;">
-            <label for="reg-name" class="form-label">Full Name</label>
+          <div class="form-group" style="margin-bottom: 0.75rem;">
+            <label for="reg-name" class="form-label" data-i18n="auth.fullName">Full Name</label>
             <input type="text" id="reg-name" class="form-control" placeholder="Your full name" required minlength="2">
           </div>
 
-          <div class="form-group" style="margin-bottom: 0.85rem;">
-            <label for="reg-email" class="form-label">Email Address</label>
+          <div class="form-group" style="margin-bottom: 0.75rem;">
+            <label for="reg-email" class="form-label" data-i18n="auth.email">Email Address</label>
             <input type="email" id="reg-email" class="form-control" placeholder="name@example.com" required>
           </div>
 
-          <div class="form-group" style="margin-bottom: 0.85rem;">
-            <label for="reg-password" class="form-label">Password (Min. 8 characters)</label>
+          <div class="form-group" style="margin-bottom: 0.75rem;">
+            <label for="reg-password" class="form-label" data-i18n="auth.passwordMin">Password (Min. 8 chars)</label>
             <input type="password" id="reg-password" class="form-control" placeholder="••••••••" required minlength="8">
           </div>
 
-          <div class="form-group" style="margin-bottom: 0.85rem;">
-            <label for="reg-phone" class="form-label">Mobile Phone Number</label>
+          <div class="form-group" style="margin-bottom: 0.75rem;">
+            <label for="reg-phone" class="form-label" data-i18n="auth.phone">Mobile Phone</label>
             <input type="tel" id="reg-phone" class="form-control" placeholder="0300-1234567" required>
           </div>
 
-          <div class="form-group" style="margin-bottom: 0.85rem;">
-            <label for="reg-cnic" class="form-label">CNIC (13 digits)</label>
+          <div class="form-group" style="margin-bottom: 0.75rem;">
+            <label for="reg-cnic" class="form-label" data-i18n="auth.cnic">CNIC (13 digits)</label>
             <input type="text" id="reg-cnic" class="form-control" placeholder="12345-1234567-1" required pattern="^[0-9]{5}-[0-9]{7}-[0-9]$">
-            <small style="color: var(--text-muted); font-size: 0.75rem;">Required format: 12345-1234567-1</small>
           </div>
 
-          <div class="form-group" style="margin-bottom: 1.25rem;">
-            <label for="reg-address" class="form-label">Current Address</label>
+          <div class="form-group" style="margin-bottom: 1.15rem;">
+            <label for="reg-address" class="form-label" data-i18n="auth.address">Current Address</label>
             <input type="text" id="reg-address" class="form-control" placeholder="City / street address" required>
           </div>
 
-          <button type="submit" class="btn btn-primary" style="width: 100%;">
-            Create Account
-          </button>
+          <button type="submit" class="btn btn-primary" style="width: 100%;" data-i18n="auth.createAccount">Create Account</button>
         </form>
       </div>
     </div>
   </div>
 
-  <!-- Car Booking Modal -->
+  <!-- Interactive 2D Car Booking Modal -->
   <div id="car-modal" class="modal-overlay">
-    <div class="modal-content">
+    <div class="modal-content" style="max-width: 580px;">
       <div class="modal-header">
-        <h3 id="car-modal-title">Book 2D Car</h3>
+        <h3 id="car-modal-title" data-i18n="car.modalTitle">Book 2D Car Seat</h3>
         <button type="button" class="modal-close" id="btn-close-car-modal" aria-label="Close modal">&times;</button>
       </div>
       <div class="modal-body">
         <form id="car-booking-form">
           <input type="hidden" id="car-modal-id">
-          
-          <div style="margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between;">
+
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border);">
             <div>
-              <h4 id="car-modal-model">-</h4>
-              <p id="car-modal-type" style="font-size: 0.85rem;">-</p>
+              <h4 id="car-modal-model" style="font-size: 1.1rem;">Toyota Corolla GLi</h4>
+              <span id="car-modal-type" style="font-size: 0.82rem; color: var(--text-muted);">Sedan (AC) · 4 Passengers · 1 Luggage / Passenger</span>
             </div>
-            <div style="text-align: right;">
-              <span id="car-modal-rate" style="font-size: 1.25rem; font-weight: 800; color: var(--primary);">PKR 0</span>
-              <span style="font-size: 0.75rem; color: var(--text-muted); display: block;">/ day</span>
-            </div>
+            <span class="badge badge-pending" data-i18n="car.departureShort">Scheduled when full</span>
           </div>
 
-          <div class="form-group" style="margin-bottom: 1rem;">
-            <label for="car-book-start" class="form-label">Rental Start Date</label>
-            <input type="date" id="car-book-start" class="form-control" required>
-          </div>
-
-          <div class="form-group" style="margin-bottom: 1rem;">
-            <label for="car-book-end" class="form-label">Rental End Date</label>
-            <input type="date" id="car-book-end" class="form-control" required>
-          </div>
-
-          <div class="card" style="margin-bottom: 1rem; padding: 1rem; background: var(--surface-alt);">
-            <div style="display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 0.35rem;">
-              <span>Rental Duration:</span>
-              <strong id="car-calc-days">1 day</strong>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; margin-bottom: 0.9rem;">
+            <div class="form-group">
+              <label for="car-book-route" class="form-label" data-i18n="car.selectRoute">Route</label>
+              <select id="car-book-route" class="form-control">
+                <option value="Quetta - Khuzdar" data-i18n="car.routeKhuzdar">Quetta ⇄ Khuzdar</option>
+                <option value="Quetta - Sukkur" data-i18n="car.routeSukkur">Quetta ⇄ Sukkur</option>
+              </select>
             </div>
-            <div style="display: flex; justify-content: space-between; font-size: 1.15rem; font-weight: 800;">
-              <span>Total Amount:</span>
-              <span id="car-calc-total" style="color: var(--primary);">PKR 0</span>
+            <div class="form-group">
+              <label for="car-book-start" class="form-label" data-i18n="search.date">Travel Date</label>
+              <input type="date" id="car-book-start" class="form-control" required>
             </div>
           </div>
 
-          <div class="form-group" style="margin-bottom: 1rem;">
-            <label for="car-payment-method" class="form-label">Payment Method</label>
-            <select id="car-payment-method" class="form-control">
-              <option value="Cash">Cash to Driver</option>
-              <option value="EasyPaisa">EasyPaisa</option>
-              <option value="JazzCash">JazzCash</option>
-              <option value="Card">Credit / Debit Card</option>
-            </select>
+          <!-- Visual 2D Car 4-Seat Cabin Diagram -->
+          <div class="car-cabin-diagram">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.7rem;">
+              <strong style="font-size: 0.84rem; color: var(--navy);" data-i18n="car.cabinTitle">Select Seats (Max 4 Passengers)</strong>
+              <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; font-weight: 700; cursor: pointer;">
+                <input type="checkbox" id="car-complete-toggle">
+                <span data-i18n="car.bookCompleteCar">Book Complete Car</span>
+              </label>
+            </div>
+
+            <div class="car-cabin-row">
+              <div class="car-driver-slot" data-i18n="car.driverLabel">Driver (Chauffeur)</div>
+              <button type="button" class="car-seat-btn" data-car-seat="1" id="car-seat-btn-1">
+                <span class="car-seat-name" data-i18n="car.frontSeat">Front Seat</span>
+                <span class="car-seat-price" id="car-seat-price-1">PKR 8,500</span>
+              </button>
+            </div>
+
+            <div class="car-cabin-row back-row">
+              <button type="button" class="car-seat-btn" data-car-seat="2" id="car-seat-btn-2">
+                <span class="car-seat-name" data-i18n="car.backSeat1">Back Left</span>
+                <span class="car-seat-price" id="car-seat-price-2">PKR 7,500</span>
+              </button>
+              <button type="button" class="car-seat-btn" data-car-seat="3" id="car-seat-btn-3">
+                <span class="car-seat-name" data-i18n="car.backSeat2">Back Middle</span>
+                <span class="car-seat-price" id="car-seat-price-3">PKR 7,500</span>
+              </button>
+              <button type="button" class="car-seat-btn" data-car-seat="4" id="car-seat-btn-4">
+                <span class="car-seat-name" data-i18n="car.backSeat3">Back Right</span>
+                <span class="car-seat-price" id="car-seat-price-4">PKR 7,500</span>
+              </button>
+            </div>
           </div>
 
-          <div class="form-group" style="margin-bottom: 1.5rem;">
-            <label for="car-trans-id" class="form-label">Transaction ID (Optional)</label>
-            <input type="text" id="car-trans-id" class="form-control" placeholder="If already paid">
+          <!-- Fare Calculation Summary -->
+          <div class="card" style="margin-bottom: 0.9rem; padding: 0.9rem 1rem; background: var(--gold-soft); border-color: var(--gold);">
+            <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.25rem;">
+              <span data-i18n="summary.seats">Selected Seats:</span>
+              <strong id="car-calc-seats">-</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 1.1rem; font-weight: 800;">
+              <span data-i18n="summary.total">Total Fare:</span>
+              <span id="car-calc-total" style="color: var(--royal);">PKR 0</span>
+            </div>
           </div>
 
-          <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;">
-            Confirm Car Rental
+          <!-- Passenger Info -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.85rem;">
+            <div class="form-group">
+              <label for="car-pass-name" class="form-label" data-i18n="checkout.fullName">Passenger Name</label>
+              <input type="text" id="car-pass-name" class="form-control" placeholder="Full name" required minlength="2">
+            </div>
+            <div class="form-group">
+              <label for="car-pass-phone" class="form-label" data-i18n="auth.phone">Mobile Phone</label>
+              <input type="tel" id="car-pass-phone" class="form-control" placeholder="0300-1234567" required>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0.85rem;">
+            <label for="car-pass-cnic" class="form-label" data-i18n="auth.cnic">CNIC (13 digits)</label>
+            <input type="text" id="car-pass-cnic" class="form-control" placeholder="12345-1234567-1" required pattern="^[0-9]{5}-[0-9]{7}-[0-9]$">
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem;">
+            <div class="form-group">
+              <label for="car-payment-method" class="form-label" data-i18n="checkout.selectPaymentShort">Payment Method</label>
+              <select id="car-payment-method" class="form-control">
+                <option value="EasyPaisa">EasyPaisa (03363739610)</option>
+                <option value="Bank Alfalah">Bank Alfalah (00601004849348)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="car-trans-id" class="form-label" data-i18n="checkout.transRefLabel">Transaction Ref / Receipt</label>
+              <input type="text" id="car-trans-id" class="form-control" placeholder="e.g. EP-984210" required>
+            </div>
+          </div>
+
+          <button type="submit" id="btn-submit-car" class="btn btn-primary btn-lg" style="width: 100%;" data-i18n="car.submitBooking">
+            Submit Car Booking for Verification
           </button>
         </form>
       </div>
     </div>
   </div>
 
-  <!-- Footer -->
+  <!-- Compact 4-Column Corporate Footer (#071B3A bg, #D6A638 gold, #FFFFFF & #C7CDD5 text) -->
   <footer class="site-footer no-print">
     <div class="container">
-      <div class="footer-grid">
+      <div class="footer-grid-4">
+        <!-- Col 1: Brand -->
         <div class="footer-brand">
-          <h3><span>Ease</span>Traveling</h3>
-          <p style="color: #94a3b8; font-size: 0.9rem; margin-bottom: 1rem;">
-            Pakistan's premier digital booking portal for intercity bus tickets and 2D chauffeured cars. Verified fleets, real-time berth maps, and zero booking friction.
-          </p>
-          <p style="font-size: 0.8rem; color: #64748b;">
-            Helpline: <strong>+92 300 1234567</strong> | WhatsApp: <strong>0336 3739610</strong>
+          <div class="footer-brand-row">
+            <div class="brand-logo-circle" style="width: 40px; height: 40px;">
+              <img src="/assets/icons/logo-circle.png" alt="EasyTravel Logo" class="brand-logo-img">
+            </div>
+            <h3><span>Easy</span>Travel</h3>
+          </div>
+          <div class="footer-tagline" data-i18n="brand.tagline">Travel Easy. Reach Anywhere.</div>
+          <p style="color: #C7CDD5; font-size: 0.84rem; line-height: 1.6;" data-i18n="footer.brandDesc">
+            Reliable intercity Business Class &amp; Sleeper buses and verified 2D cars connecting Quetta, Khuzdar, Sukkur, and Karachi.
           </p>
         </div>
 
+        <!-- Col 2: Quick Links -->
         <div class="footer-links">
-          <h4>Quick Links</h4>
+          <h4 data-i18n="footer.quickLinks">Quick Links</h4>
           <ul>
-            <li><a href="#home">Home</a></li>
-            <li><a href="#popular">Popular Routes</a></li>
-            <li><a href="#rides">Find Rides</a></li>
-            <li><a href="#cars">2D Car Rentals</a></li>
-            <li><a href="#find-booking">Track Booking</a></li>
-            <li><a href="#my-bookings">My Bookings</a></li>
-            <li><a href="#contact">Contact Support</a></li>
+            <li><a href="#home" data-i18n="nav.home">Home</a></li>
+            <li><a href="#rides" data-i18n="nav.bus">Bus Booking</a></li>
+            <li><a href="#cars" data-i18n="nav.car">Car Booking</a></li>
+            <li><a href="#my-bookings" data-i18n="nav.myBookings">My Bookings</a></li>
           </ul>
         </div>
 
+        <!-- Col 3: Support -->
         <div class="footer-links">
-          <h4>Payment Partners</h4>
+          <h4 data-i18n="footer.supportHeading">Support</h4>
           <ul>
-            <li><a>EasyPaisa</a></li>
-            <li><a>JazzCash</a></li>
-            <li><a>Bank Al Falah</a></li>
-            <li><a>Visa / MasterCard</a></li>
-            <li><a>Cash on Boarding</a></li>
+            <li><a href="#contact" data-i18n="footer.contactUs">Contact Us</a></li>
+            <li><a href="#find-booking" data-i18n="footer.bookingInfo">Booking Information</a></li>
+            <li><a href="#home" onclick="setTimeout(() => document.getElementById('payment-info')?.scrollIntoView({behavior:'smooth'}), 120)" data-i18n="footer.paymentMethods">Payment Methods</a></li>
+            <li><a href="#about" data-i18n="footer.privacyPolicy">Privacy Policy</a></li>
+          </ul>
+        </div>
+
+        <!-- Col 4: Contact -->
+        <div class="footer-links">
+          <h4 data-i18n="footer.contactHeading">Contact</h4>
+          <ul>
+            <li><span data-i18n="footer.phoneLabel">Phone:</span> <strong style="color: #FFFFFF;">+92 300 1234567</strong></li>
+            <li><span data-i18n="footer.whatsappLabel">WhatsApp:</span> <strong style="color: #FFFFFF;">0336 3739610</strong></li>
+            <li><span data-i18n="footer.emailLabel">Email:</span> <strong style="color: #FFFFFF;">support@easytravel.pk</strong></li>
+            <li><span data-i18n="footer.routesLabel">Operating Routes:</span> <strong style="color: #D6A638;">Quetta · Khuzdar · Karachi · Sukkur</strong></li>
           </ul>
         </div>
       </div>
 
       <div class="footer-bottom">
-        <div>&copy; 2026 EaseTraveling Pakistan. All rights reserved.</div>
-        <div style="display: flex; gap: 1rem;">
-          <a href="#contact">Privacy Policy</a>
-          <a href="#contact">Terms of Service</a>
+        <div data-i18n="footer.copyright">&copy; 2026 EasyTravel. All Rights Reserved.</div>
+        <div>
+          <span data-i18n="footer.paymentsBadge">PKR Payments: EasyPaisa · Bank Alfalah</span>
         </div>
       </div>
     </div>
   </footer>
 
-  <!-- Floating Action Button for Groq AI Assistant -->
-  <button id="btn-ai-fab" class="ai-fab no-print" title="Chat with Ease Travels AI Assistant" aria-label="Open AI Assistant">
-    <span class="ai-fab-dot"></span>
-    <span>✨ Ask AI Assistant</span>
-  </button>
-
-  <!-- Groq AI Assistant Modal Dialog -->
-  <div id="ai-modal" class="modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title">
-    <div class="modal-backdrop" id="ai-modal-backdrop"></div>
-    <div class="ai-modal-box">
-      <div class="ai-modal-header">
-        <div class="ai-modal-title">
-          <div style="font-size: 1.35rem;">✨</div>
-          <div>
-            <h3 id="ai-modal-title" style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #ffffff;">Ease Travels AI Assistant</h3>
-            <span style="font-size: 0.72rem; color: #86efac; display: flex; align-items: center; gap: 0.35rem;">
-              <span style="width: 7px; height: 7px; background: #22c55e; border-radius: 50%; display: inline-block;"></span>
-              Powered by Groq Llama 3 &middot; Active
-            </span>
-          </div>
-        </div>
-        <button type="button" id="btn-close-ai" class="modal-close" style="color: #ffffff; opacity: 0.85;" aria-label="Close AI Assistant">&times;</button>
-      </div>
-
-      <div class="ai-suggestions">
-        <button type="button" class="ai-chip" data-prompt="Which bus routes are best from Quetta to Karachi?">🚌 Quetta to Karachi buses</button>
-        <button type="button" class="ai-chip" data-prompt="What is the ticket cancellation policy?">📄 Cancellation policy</button>
-        <button type="button" class="ai-chip" data-prompt="How much luggage is allowed on Al Munir or Shandar Daiwoo?">🧳 Luggage rules</button>
-        <button type="button" class="ai-chip" data-prompt="How do I book a private 2D car rental for intercity travel?">🚗 2D Car hire</button>
-      </div>
-
-      <div id="ai-chat-messages" class="ai-messages">
-        <div class="ai-msg ai-msg-assistant">
-          Salam &amp; Welcome! I am your <strong>Ease Travels AI Assistant</strong>. Ask me anything about bus schedules, ticket booking, luxury sleeper berths vs seaters, cancellation policies, or intercity car rentals.
-        </div>
-      </div>
-
-      <form id="ai-chat-form" class="ai-input-wrap">
-        <input type="text" id="ai-chat-input" class="ai-input" placeholder="Ask about routes, sleeper seats, fares..." autocomplete="off" required>
-        <button type="submit" id="btn-ai-send" class="ai-send-btn" title="Send message" aria-label="Send message">
-          ➤
-        </button>
-      </form>
-    </div>
-  </div>
-
-  <!-- Main JavaScript Application -->
-  <script src="app.js"></script>
+  <script src="/app.js"></script>
 </body>
 </html>

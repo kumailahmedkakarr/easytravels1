@@ -36,7 +36,7 @@ function mapBooking(r) {
     booking_ref: r.id,
     ticketNumber: r.ticket_number || r.id,
     ticket_number: r.ticket_number || r.id,
-    ticket_status: r.status === 'Confirmed' ? 'Active' : 'Cancelled',
+    ticket_status: r.status,
     type: r.booking_type,
     booking_type: r.booking_type,
     status: r.status,
@@ -262,10 +262,30 @@ function createSqlStore(db) {
 
     async cancelBooking(id, whenIso) {
       return db.transaction(async (tx) => {
-        const changed = await tx.execute('UPDATE bookings SET status = ?, cancelled_at = ? WHERE id = ? AND status = ?', ['Cancelled', whenIso, id, 'Confirmed']);
+        const changed = await tx.execute('UPDATE bookings SET status = ?, cancelled_at = ? WHERE id = ? AND status != ?', ['Cancelled', whenIso, id, 'Cancelled']);
         if (!changed.affectedRows) return null;
         await tx.execute('DELETE FROM booking_seats WHERE booking_id = ?', [id]);
         return mapBooking((await tx.query('SELECT * FROM bookings WHERE id = ?', [id]))[0]);
+      });
+    },
+
+    async updateBookingStatus(id, status, whenIso) {
+      return db.transaction(async (tx) => {
+        const changed = await tx.execute('UPDATE bookings SET status = ? WHERE id = ?', [status, id]);
+        if (!changed.affectedRows) return null;
+        if (status === 'Cancelled' || status === 'Rejected') {
+          if (whenIso) await tx.execute('UPDATE bookings SET cancelled_at = ? WHERE id = ?', [whenIso, id]);
+          await tx.execute('DELETE FROM booking_seats WHERE booking_id = ?', [id]);
+        }
+        return mapBooking((await tx.query('SELECT * FROM bookings WHERE id = ?', [id]))[0]);
+      });
+    },
+
+    async deleteBooking(id) {
+      return db.transaction(async (tx) => {
+        await tx.execute('DELETE FROM booking_seats WHERE booking_id = ?', [id]);
+        const res = await tx.execute('DELETE FROM bookings WHERE id = ?', [id]);
+        return Boolean(res.affectedRows);
       });
     },
 

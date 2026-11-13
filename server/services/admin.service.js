@@ -292,7 +292,7 @@ function createAdminService(store) {
         type: data.type || 'Sedan (AC)',
         seats: Number(data.seats) || 4,
         daily_rate: Number(data.daily_rate) || 5000,
-        image_2d_url: data.image_2d_url || 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=600&q=80',
+        image_2d_url: data.image_2d_url || '/assets/images/corolla-gli.jpg',
         features: Array.isArray(data.features) ? data.features : (data.features ? String(data.features).split(',').map((f) => f.trim()) : ['Chilled AC', 'Fuel Efficient', 'Experienced Chauffeur']),
         available: data.available !== false,
       };

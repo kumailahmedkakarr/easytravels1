@@ -33,6 +33,7 @@ function buildApiRouter({ adminAuth, bookingService, adminService, store, auth }
   api.get('/trips/search', portalCtl.searchTrips);
   api.get('/trips/upcoming', portalCtl.upcomingTrips);
   api.get('/cars', portalCtl.cars);
+  api.get('/cars/booked-seats', portalCtl.carBookedSeats);
   api.get('/trips/:scheduleId/seats', portalCtl.tripSeats);
   api.post('/trips/:scheduleId/seats/:seatId/lock', portalCtl.lockSeat);
   api.delete('/trips/:scheduleId/seats/:seatId/lock', portalCtl.unlockSeat);
@@ -69,6 +70,8 @@ function buildApiRouter({ adminAuth, bookingService, adminService, store, auth }
   api.get('/admin/routes', requireAdmin, adminCtl.routes);
   api.get('/admin/messages', requireAdmin, adminCtl.messages);
   api.patch('/admin/bookings/:id/cancel', requireAdmin, adminCtl.cancel);
+  api.patch('/admin/bookings/:id/status', requireAdmin, adminCtl.updateStatus);
+  api.delete('/admin/bookings/:id', requireAdmin, adminCtl.deleteBooking);
 
   // Sub-Admins / Terminal Managers CRUD
   api.get('/admin/subadmins', requireAdmin, adminCtl.listSubAdmins);

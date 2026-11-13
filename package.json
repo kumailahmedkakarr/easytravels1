@@ -8,7 +8,7 @@
     "start": "node server/index.js",
     "dev": "node server/index.js",
     "build": "node -e 'console.log(\"Build complete\")'",
-    "lint": "node --check server/index.js server/app.js server/config/index.js server/static.js server/router.js",
+    "lint": "node --check server/index.js server/app.js server/config/index.js server/static.js server/router.js server/controllers/portal.controller.js server/controllers/admin.controller.js server/services/booking.service.js server/services/admin.service.js",
     "test": "node --no-warnings --test \"tests/*.test.js\""
   },
   "engines": {

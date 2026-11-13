@@ -1,6 +1,6 @@
 /**
- * EaseTraveling - Complete Frontend Single Page Application
- * Bus Ticket Booking & 2D Car Rental Portal
+ * EasyTravel - Complete Bilingual Frontend Single Page Application (English / Urdu RTL)
+ * Bus Booking (Quetta -> Khuzdar -> Karachi) & 2D Car Booking (Corolla GLi, Grande, Fielder)
  */
 
 const API = (function() {
@@ -11,32 +11,531 @@ const API = (function() {
 })();
 
 // ============================================================================
+// Bilingual Localization Dictionary (English Default & Urdu RTL)
+// ============================================================================
+const I18N = {
+  en: {
+    'brand.tagline': 'Travel Easy. Reach Anywhere.',
+    'nav.home': 'Home',
+    'nav.bus': 'Bus Booking',
+    'nav.car': 'Car Booking',
+    'nav.findBooking': 'Find Booking',
+    'nav.myBookings': 'My Bookings',
+    'nav.about': 'About',
+    'nav.contact': 'Contact',
+    'nav.login': 'Login / Account',
+    'nav.logout': 'Logout',
+    'nav.bookNow': 'Book Now',
+    'nav.switchLang': 'اردو میں دیکھیں',
+
+    'hero.badge': 'Quetta · Khuzdar · Karachi · Sukkur',
+    'hero.title': 'Travel Easy. <span>Reach Anywhere.</span>',
+    'hero.subtitle': 'Book Business Class & Sleeper buses on the Quetta → Khuzdar → Karachi route (7:30 AM & 4:30 PM) or reserve seats in our verified 2D Toyota fleet.',
+    'hero.ctaBus': 'Book Bus Seat',
+    'hero.ctaCar': 'Book 2D Car',
+    'hero.ctaTrack': 'Track Booking',
+
+    'search.from': 'From City',
+    'search.to': 'To City',
+    'search.date': 'Travel Date',
+    'search.busType': 'Bus Type',
+    'search.anyType': 'All Bus Types',
+    'search.departure': 'Departure Time',
+    'search.anyTime': 'All Departures',
+    'search.submit': 'Search Buses',
+    'search.clearData': 'Reset Session',
+
+    'bus.typeBusiness': 'Business Class',
+    'bus.typeSleeper': 'Sleeper Bus',
+    'bus.timeMorning': 'Morning · 7:30 AM',
+    'bus.timeEvening': 'Evening · 4:30 PM',
+    'bus.sectionTitle': 'Bus Booking · Quetta → Khuzdar → Karachi',
+    'bus.sectionSub': 'Business Class & Sleeper Coaches departing daily at Morning (7:30 AM) and Evening (4:30 PM).',
+    'bus.viewDepartures': 'Select Bus & Seats →',
+    'bus.pageTitle': 'Bus Booking · Quetta → Khuzdar → Karachi',
+    'bus.pageSub': 'Select Business Class or Sleeper Bus at Morning (7:30 AM) or Evening (4:30 PM), then choose your seats.',
+    'bus.filterBtn': 'Filter Coaches',
+    'bus.scheduledHeading': 'Scheduled Bus Departures',
+    'bus.facilitiesHeading': 'Onboard Bus Facilities',
+
+    'fac.tvTitle': 'LED TV',
+    'fac.tvDesc': 'HD onboard entertainment screen for relaxing highway travel.',
+    'fac.acTitle': 'Air Conditioning (AC)',
+    'fac.acDesc': 'Chilled dual-zone climate control throughout the cabin.',
+    'fac.chargeTitle': 'Mobile Charging Ports',
+    'fac.chargeDesc': 'Dedicated USB & power charging sockets beside every seat.',
+    'fac.mealTitle': 'Meal Service',
+    'fac.mealDesc': 'Complimentary refreshment box and clean highway meal stop.',
+    'fac.luggageTitle': 'Luggage Facility',
+    'fac.luggageDesc': 'Tagged secure lower-deck luggage storage up to 20 kg free.',
+
+    'home.popularTitle': 'Scheduled Coaches & Popular Departures',
+    'home.popularSub': 'Choose Morning (7:30 AM) or Evening (4:30 PM) across Business Class and Sleeper Bus coaches.',
+    'home.viewAll': 'View All Schedules →',
+    'popular.title': 'Quetta ⇄ Khuzdar ⇄ Karachi Bus Schedules',
+    'popular.sub': 'Business Class & Sleeper Bus coaches with LED TV, AC, charging ports, meal service, and luggage facility.',
+    'common.backHome': '← Back to Home',
+
+    'searchResults.title': 'Available Bus Departures',
+    'searchResults.modify': 'Modify Search',
+
+    'step.1': '1. Search',
+    'step.2': '2. Select Seats',
+    'step.3': '3. Passenger & Pay',
+    'step.4': '4. Confirmation',
+
+    'seats.title': 'Select Your Bus Seats',
+    'seats.subtitle': 'Select up to 6 seats. Live seat map blocks already reserved seats.',
+    'seats.back': '← Back',
+    'seats.timerText': 'Your selected seats are reserved for this checkout session. Complete within 10 minutes.',
+    'seats.driverCabin': "Driver's Cabin",
+    'seats.frontOfBus': 'FRONT OF BUS',
+    'seats.avail': 'Available',
+    'seats.selected': 'Selected',
+    'seats.held': 'Held',
+    'seats.booked': 'Booked',
+    'seats.summaryTitle': 'Booking Summary',
+    'seats.noneSelected': 'No seats selected yet.',
+    'seats.proceed': 'Continue to Passenger Details →',
+
+    'summary.operator': 'Coach / Vehicle:',
+    'summary.route': 'Route:',
+    'summary.time': 'Departure:',
+    'summary.date': 'Travel Date:',
+    'summary.fare': 'Unit Fare:',
+    'summary.seatCount': 'Selected Seats:',
+    'summary.seats': 'Seats:',
+    'summary.total': 'Total Fare:',
+    'summary.grandTotal': 'Grand Total:',
+
+    'checkout.title': 'Passenger & Payment Details',
+    'checkout.subtitle': 'Enter passenger information and submit your EasyPaisa or Bank Alfalah payment reference.',
+    'checkout.changeSeats': '← Change Seats',
+    'checkout.passengerInfo': 'Passenger Information',
+    'checkout.fullName': 'Full Name',
+    'checkout.selectPayment': 'Select Payment Method (PKR)',
+    'checkout.selectPaymentShort': 'Payment Method',
+    'checkout.paymentHelp': 'Transfer the total fare to either account below, then submit your transaction reference. Status will be Pending Verification until verified by admin.',
+    'checkout.transRefLabel': 'Transaction Reference / Receipt ID',
+    'checkout.transRefHint': 'Your booking status will be set to Pending Verification for admin approval.',
+    'checkout.submitBooking': 'Submit Booking for Verification',
+    'checkout.orderSummary': 'Payment Summary',
+
+    'ticket.bookAnother': '← Book Another Journey',
+    'ticket.printBtn': 'Print / Download Receipt',
+    'ticket.headerSub': 'Official Booking Confirmation',
+    'ticket.ticketNumber': 'Ticket Number',
+    'ticket.bookingRef': 'Booking Reference',
+    'ticket.status': 'Booking Status',
+    'ticket.passengers': 'Passengers & Seats',
+    'ticket.totalAmount': 'Total Fare',
+    'ticket.method': 'Payment Method:',
+    'ticket.verifyStamp': 'Admin Verification Required',
+    'ticket.verificationNotice': 'Payment Verification Notice: Your booking is currently marked as "Pending Verification". Our EasyTravel admin team verifies your EasyPaisa or Bank Alfalah receipt before approving boarding.',
+
+    'car.homeTitle': '2D Car Booking · Corolla GLi, Grande & Fielder',
+    'car.homeSub': '4 passengers per vehicle · 1 luggage item per passenger · Departure scheduled when vehicle is fully booked.',
+    'car.bookSeatBtn': 'Book Car Seat →',
+    'car.pageTitle': '2D Car Booking · Toyota Corolla GLi, Grande & Fielder',
+    'car.pageSub': 'Book Front Seat, Back Seat, or Complete Car with transparent PKR fares for Khuzdar and Sukkur routes.',
+    'car.departureBanner': '⏱️ Departure time is not fixed. The journey will be scheduled once the vehicle is fully booked.',
+    'car.luggageBadge': '🧳 1 Luggage Item Per Passenger · Max 4 Passengers',
+    'car.departureShort': 'Scheduled when full',
+    'car.routeKhuzdar': 'Quetta ⇄ Khuzdar',
+    'car.routeSukkur': 'Quetta ⇄ Sukkur',
+    'car.seatTypeCol': 'Seat Type',
+    'car.fareCol': 'Fare',
+    'car.frontSeat': 'Front Seat',
+    'car.backSeat': 'Back Seat',
+    'car.backSeat1': 'Back Left',
+    'car.backSeat2': 'Back Middle',
+    'car.backSeat3': 'Back Right',
+    'car.completeCar': 'Complete Car (All 4 Seats)',
+    'car.selectRoute': 'Select Route',
+    'car.checkSeatsBtn': 'Check Live Seats',
+    'car.modalTitle': 'Book 2D Car Seat',
+    'car.cabinTitle': 'Select Seats (Max 4 Passengers)',
+    'car.bookCompleteCar': 'Book Complete Car',
+    'car.driverLabel': 'Driver (Chauffeur)',
+    'car.submitBooking': 'Submit Car Booking for Verification',
+
+    'pay.sectionTitle': 'Payment Methods – Pakistan (PKR)',
+    'pay.sectionSub': 'Pay securely via EasyPaisa or Bank Alfalah and submit your transaction reference for admin verification.',
+    'pay.easypaisaTitle': 'EasyPaisa Account',
+    'pay.alfalahTitle': 'Bank Alfalah Account',
+    'pay.accountHolder': 'Account Title: EasyTravel Pakistan',
+    'pay.copyBtn': 'Copy Account Number',
+    'pay.copyShort': 'Copy No.',
+    'pay.copied': 'Copied!',
+    'pay.instructionsHeading': 'How Payment & Verification Works',
+    'pay.step1': 'Customer selects a bus or 2D car.',
+    'pay.step2': 'Customer completes the booking information.',
+    'pay.step3': 'Website displays the total fare in PKR.',
+    'pay.step4': 'Customer selects EasyPaisa or Bank Alfalah.',
+    'pay.step5': 'Customer makes the payment to our account.',
+    'pay.step6': 'Customer submits transaction reference or receipt.',
+    'pay.step7': 'Booking status becomes Pending Verification.',
+    'pay.step8': 'Admin verifies payment and approves or rejects booking.',
+    'pay.adminNotice': 'Notice: Submitting a transaction reference sets your booking to "Pending Verification". Tickets are finalized only after EasyTravel admin verifies the payment.',
+
+    'find.title': 'Find & Track Your Booking',
+    'find.subtitle': 'Enter your booking reference, ticket number, or email to view status (Pending Verification, Confirmed, Rejected, or Cancelled).',
+    'find.refLabel': 'Booking Reference or Ticket Number',
+    'find.emailLabel': 'Passenger Email Address (Optional if Reference entered)',
+    'find.submitBtn': 'Search Booking',
+
+    'myBookings.title': 'My Bookings',
+    'myBookings.subtitle': 'Track payment verification status, view tickets, or manage cancellations.',
+
+    'about.badge': 'About EasyTravel Pakistan',
+    'about.title': 'Travel Easy. Reach Anywhere.',
+    'about.p1': 'EasyTravel connects Quetta, Khuzdar, Karachi, and Sukkur with comfortable Business Class & Sleeper coaches and dedicated 2D Toyota sedans and wagons.',
+    'about.p2': 'Every bus departs on fixed 7:30 AM Morning and 4:30 PM Evening schedules with full onboard amenities (LED TV, AC, charging ports, meal service, luggage compartment), while 2D cars provide flexible seat-by-seat or complete vehicle booking.',
+
+    'contact.title': 'Contact EasyTravel Support',
+    'contact.subtitle': 'Our support desk assists passengers across Quetta, Khuzdar, Sukkur, and Karachi.',
+    'contact.hqTitle': 'Headquarters & Helpline',
+    'contact.hqAddress': 'Zarghoon Road & Saryab Road Terminal, Quetta, Balochistan',
+    'contact.routesTitle': 'Operating Terminals',
+    'contact.formTitle': 'Send Us a Message',
+    'contact.nameLabel': 'Full Name',
+    'contact.emailLabel': 'Email Address',
+    'contact.msgLabel': 'Message',
+    'contact.sendBtn': 'Send Message',
+
+    'auth.modalTitle': 'Customer Account',
+    'auth.signIn': 'Sign In',
+    'auth.register': 'Register',
+    'auth.email': 'Email Address',
+    'auth.password': 'Password',
+    'auth.passwordMin': 'Password (Min. 8 chars)',
+    'auth.fullName': 'Full Name',
+    'auth.phone': 'Mobile Phone',
+    'auth.cnic': 'CNIC (13 digits)',
+    'auth.address': 'Current Address',
+    'auth.createAccount': 'Create Account',
+
+    'footer.brandDesc': 'Reliable intercity Business Class & Sleeper buses and verified 2D cars connecting Quetta, Khuzdar, Sukkur, and Karachi.',
+    'footer.quickLinks': 'Quick Links',
+    'footer.supportHeading': 'Support',
+    'footer.contactUs': 'Contact Us',
+    'footer.bookingInfo': 'Booking Information',
+    'footer.paymentMethods': 'Payment Methods',
+    'footer.privacyPolicy': 'Privacy Policy',
+    'footer.contactHeading': 'Contact',
+    'footer.phoneLabel': 'Phone:',
+    'footer.whatsappLabel': 'WhatsApp:',
+    'footer.emailLabel': 'Email:',
+    'footer.routesLabel': 'Operating Routes:',
+    'footer.copyright': '© 2026 EasyTravel. All Rights Reserved.',
+    'footer.paymentsBadge': 'PKR Payments: EasyPaisa · Bank Alfalah',
+
+    'status.Pending': 'Pending',
+    'status.Payment Pending': 'Payment Pending',
+    'status.Pending Verification': 'Pending Verification',
+    'status.Confirmed': 'Confirmed',
+    'status.Rejected': 'Rejected',
+    'status.Cancelled': 'Cancelled',
+    'status.Completed': 'Completed',
+  },
+  ur: {
+    'brand.tagline': 'آسان سفر۔ ہر منزل تک رسائی۔',
+    'nav.home': 'ہوم',
+    'nav.bus': 'بس بکنگ',
+    'nav.car': 'کار بکنگ',
+    'nav.findBooking': 'بکنگ تلاش کریں',
+    'nav.myBookings': 'میری بکنگز',
+    'nav.about': 'ہمارے بارے میں',
+    'nav.contact': 'رابطہ کریں',
+    'nav.login': 'لاگ ان / اکاؤنٹ',
+    'nav.logout': 'لاگ آؤٹ',
+    'nav.bookNow': 'ابھی بک کریں',
+    'nav.switchLang': 'English',
+
+    'hero.badge': 'کوئٹہ · خضدار · کراچی · سکھر',
+    'hero.title': 'آسان سفر۔ <span>ہر منزل تک رسائی۔</span>',
+    'hero.subtitle': 'کوئٹہ → خضدار → کراچی روٹ پر بزنس کلاس اور سلیپر بسیں (صبح 7:30 اور شام 4:30 بجے) یا تصدیق شدہ ٹویوٹا کار میں اپنی سیٹ بک کریں۔',
+    'hero.ctaBus': 'بس سیٹ بک کریں',
+    'hero.ctaCar': '2D کار بک کریں',
+    'hero.ctaTrack': 'بکنگ چیک کریں',
+
+    'search.from': 'روانگی کا شہر',
+    'search.to': 'منزل کا شہر',
+    'search.date': 'سفر کی تاریخ',
+    'search.busType': 'بس کی قسم',
+    'search.anyType': 'تمام بسیں',
+    'search.departure': 'روانگی کا وقت',
+    'search.anyTime': 'تمام اوقات',
+    'search.submit': 'بسیں تلاش کریں',
+    'search.clearData': 'سیشن ری سیٹ کریں',
+
+    'bus.typeBusiness': 'بزنس کلاس',
+    'bus.typeSleeper': 'سلیپر بس',
+    'bus.timeMorning': 'صبح · 7:30 AM',
+    'bus.timeEvening': 'شام · 4:30 PM',
+    'bus.sectionTitle': 'بس بکنگ · کوئٹہ → خضدار → کراچی',
+    'bus.sectionSub': 'روزانہ صبح 7:30 بجے اور شام 4:30 بجے بزنس کلاس اور سلیپر کوچز کی روانگی۔',
+    'bus.viewDepartures': 'بس اور سیٹ منتخب کریں ←',
+    'bus.pageTitle': 'بس بکنگ · کوئٹہ → خضدار → کراچی',
+    'bus.pageSub': 'صبح 7:30 بجے یا شام 4:30 بجے کے لیے بزنس کلاس یا سلیپر بس منتخب کریں اور اپنی سیٹ بک کریں۔',
+    'bus.filterBtn': 'فلٹر کریں',
+    'bus.scheduledHeading': 'شیڈول شدہ بس روانگی',
+    'bus.facilitiesHeading': 'بس میں دستیاب سہولیات',
+
+    'fac.tvTitle': 'ایل ای ڈی ٹی وی',
+    'fac.tvDesc': 'سفر کے دوران تفریح کے لیے ایچ ڈی اسکرین کی سہولت۔',
+    'fac.acTitle': 'ایئر کنڈیشننگ (AC)',
+    'fac.acDesc': 'پورے سفر کے دوران ٹھنڈا اور آرام دہ ماحول۔',
+    'fac.chargeTitle': 'موبائل چارجنگ پورٹس',
+    'fac.chargeDesc': 'ہر سیٹ کے ساتھ یو ایس بی اور موبائل چارجنگ ساکٹ۔',
+    'fac.mealTitle': 'کھانے کی سروس',
+    'fac.mealDesc': 'تازہ ناشتہ / کھانے اور معیاری ہائی وے اسٹاپ کی سہولت۔',
+    'fac.luggageTitle': 'سامان کی سہولت',
+    'fac.luggageDesc': '20 کلوگرام تک مفت اور محفوظ سامان کی گنجائش۔',
+
+    'home.popularTitle': 'شیڈول شدہ کوچز اور مقبول روٹس',
+    'home.popularSub': 'بزنس کلاس اور سلیپر بسوں میں صبح 7:30 یا شام 4:30 کا انتخاب کریں۔',
+    'home.viewAll': 'تمام شیڈول دیکھیں ←',
+    'popular.title': 'کوئٹہ ⇄ خضدار ⇄ کراچی بس شیڈول',
+    'popular.sub': 'ایل ای ڈی ٹی وی، اے سی، موبائل چارجنگ، کھانے اور سامان کی سہولت کے ساتھ۔',
+    'common.backHome': 'ہوم پر واپس جائیں ←',
+
+    'searchResults.title': 'دستیاب بس روانگی',
+    'searchResults.modify': 'تلاش تبدیل کریں',
+
+    'step.1': '1. تلاش',
+    'step.2': '2. سیٹ منتخب کریں',
+    'step.3': '3. مسافر اور ادائیگی',
+    'step.4': '4. تصدیق',
+
+    'seats.title': 'اپنی بس سیٹ منتخب کریں',
+    'seats.subtitle': 'زیادہ سے زیادہ 6 سیٹیں منتخب کریں۔ پہلے سے بک شدہ سیٹیں بند ہیں۔',
+    'seats.back': 'واپس ←',
+    'seats.timerText': 'آپ کی منتخب سیٹیں محفوظ ہیں۔ براہ کرم 10 منٹ میں بکنگ مکمل کریں۔',
+    'seats.driverCabin': 'ڈرائیور کیبن',
+    'seats.frontOfBus': 'بس کا اگلا حصہ',
+    'seats.avail': 'دستیاب',
+    'seats.selected': 'منتخب کردہ',
+    'seats.held': 'عارضی محفوظ',
+    'seats.booked': 'بک شدہ',
+    'seats.summaryTitle': 'بکنگ کا خلاصہ',
+    'seats.noneSelected': 'ابھی کوئی سیٹ منتخب نہیں کی گئی۔',
+    'seats.proceed': 'مسافر کی تفصیلات درج کریں ←',
+
+    'summary.operator': 'گاڑی / کمپنی:',
+    'summary.route': 'روٹ:',
+    'summary.time': 'روانگی:',
+    'summary.date': 'سفر کی تاریخ:',
+    'summary.fare': 'فی سیٹ کرایہ:',
+    'summary.seatCount': 'منتخب سیٹیں:',
+    'summary.seats': 'سیٹیں:',
+    'summary.total': 'کل کرایہ:',
+    'summary.grandTotal': 'کل رقم:',
+
+    'checkout.title': 'مسافر کی معلومات اور ادائیگی',
+    'checkout.subtitle': 'مسافر کا نام و شناختی کارڈ درج کریں اور ایزی پیسہ یا بینک الفلاح ٹرانزیکشن ریفرنس جمع کروائیں۔',
+    'checkout.changeSeats': 'سیٹ تبدیل کریں ←',
+    'checkout.passengerInfo': 'مسافر کی معلومات',
+    'checkout.fullName': 'مکمل نام',
+    'checkout.selectPayment': 'ادائیگی کا طریقہ منتخب کریں (PKR)',
+    'checkout.selectPaymentShort': 'ادائیگی کا طریقہ',
+    'checkout.paymentHelp': 'نیچے دیے گئے اکاؤنٹ پر کرایہ منتقل کریں اور ٹرانزیکشن آئی ڈی درج کریں۔ ایڈمن کی تصدیق تک اسٹیٹس "تصدیق کے زیر التواء" رہے گا۔',
+    'checkout.transRefLabel': 'ٹرانزیکشن ریفرنس / رسید نمبر',
+    'checkout.transRefHint': 'ادائیگی کے بعد ایڈمن تصدیق کرے گا اور پھر ٹکٹ منظور ہوگا۔',
+    'checkout.submitBooking': 'تصدیق کے لیے بکنگ جمع کروائیں',
+    'checkout.orderSummary': 'ادائیگی کا خلاصہ',
+
+    'ticket.bookAnother': 'نیا سفر بک کریں ←',
+    'ticket.printBtn': 'پرنٹ / رسید ڈاؤن لوڈ کریں',
+    'ticket.headerSub': 'سرکاری بکنگ کنفرمیشن',
+    'ticket.ticketNumber': 'ٹکٹ نمبر',
+    'ticket.bookingRef': 'بکنگ ریفرنس',
+    'ticket.status': 'بکنگ کی صورتحال',
+    'ticket.passengers': 'مسافر اور سیٹیں',
+    'ticket.totalAmount': 'کل کرایہ',
+    'ticket.method': 'ادائیگی کا طریقہ:',
+    'ticket.verifyStamp': 'ایڈمن تصدیق درکار ہے',
+    'ticket.verificationNotice': 'ادائیگی کی تصدیق کا نوٹس: آپ کی بکنگ اس وقت "تصدیق کے زیر التواء" ہے۔ ہماری ٹیم آپ کی ایزی پیسہ یا بینک الفلاح رسید کی جانچ کے بعد ٹکٹ کی منظوری دے گی۔',
+
+    'car.homeTitle': '2D کار بکنگ · ٹویوٹا کرولا GLi، گرانڈی اور فیلڈر',
+    'car.homeSub': '4 مسافروں کی گنجائش · فی مسافر 1 سامان · گاڑی مکمل بک ہونے پر روانگی شیڈول ہوگی۔',
+    'car.bookSeatBtn': 'کار سیٹ بک کریں ←',
+    'car.pageTitle': '2D کار بکنگ · ٹویوٹا کرولا GLi، گرانڈی اور فیلڈر',
+    'car.pageSub': 'خضدار اور سکھر روٹس کے لیے فرنٹ سیٹ، بیک سیٹ یا مکمل کار واضح PKR کرایوں کے ساتھ بک کریں۔',
+    'car.departureBanner': '⏱️ روانگی کا وقت مقرر نہیں ہے۔ گاڑی مکمل بک ہونے پر سفر کا وقت طے کیا جائے گا۔',
+    'car.luggageBadge': '🧳 فی مسافر ایک سامان · زیادہ سے زیادہ 4 مسافر',
+    'car.departureShort': 'گاڑی بھرنے پر روانگی',
+    'car.routeKhuzdar': 'کوئٹہ ⇄ خضدار',
+    'car.routeSukkur': 'کوئٹہ ⇄ سکھر',
+    'car.seatTypeCol': 'سیٹ کی قسم',
+    'car.fareCol': 'کرایہ',
+    'car.frontSeat': 'فرنٹ سیٹ',
+    'car.backSeat': 'بیک سیٹ',
+    'car.backSeat1': 'بیک بائیں',
+    'car.backSeat2': 'بیک درمیان',
+    'car.backSeat3': 'بیک دائیں',
+    'car.completeCar': 'مکمل کار (تمام 4 سیٹیں)',
+    'car.selectRoute': 'روٹ منتخب کریں',
+    'car.checkSeatsBtn': 'دستیاب سیٹیں چیک کریں',
+    'car.modalTitle': '2D کار سیٹ بک کریں',
+    'car.cabinTitle': 'سیٹیں منتخب کریں (زیادہ سے زیادہ 4 مسافر)',
+    'car.bookCompleteCar': 'مکمل کار بک کریں',
+    'car.driverLabel': 'ڈرائیور',
+    'car.submitBooking': 'تصدیق کے لیے کار بکنگ جمع کروائیں',
+
+    'pay.sectionTitle': 'ادائیگی کے طریقے – پاکستان (PKR)',
+    'pay.sectionSub': 'ایزی پیسہ یا بینک الفلاح کے ذریعے ادائیگی کریں اور تصدیق کے لیے ٹرانزیکشن ریفرنس جمع کروائیں۔',
+    'pay.easypaisaTitle': 'ایزی پیسہ اکاؤنٹ',
+    'pay.alfalahTitle': 'بینک الفلاح اکاؤنٹ',
+    'pay.accountHolder': 'اکاؤنٹ ٹائٹل: ایزی ٹریول پاکستان',
+    'pay.copyBtn': 'اکاؤنٹ نمبر کاپی کریں',
+    'pay.copyShort': 'نمبر کاپی',
+    'pay.copied': 'کاپی ہو گیا!',
+    'pay.instructionsHeading': 'ادائیگی اور تصدیق کا طریقہ کار',
+    'pay.step1': 'مسافر بس یا 2D کار کا انتخاب کرتا ہے۔',
+    'pay.step2': 'مسافر بکنگ کی مکمل معلومات درج کرتا ہے۔',
+    'pay.step3': 'ویب سائٹ کل کرایہ پاکستانی روپے (PKR) میں دکھاتی ہے۔',
+    'pay.step4': 'مسافر ایزی پیسہ یا بینک الفلاح منتخب کرتا ہے۔',
+    'pay.step5': 'مسافر دیے گئے اکاؤنٹ پر ادائیگی کرتا ہے۔',
+    'pay.step6': 'مسافر ٹرانزیکشن ریفرنس یا ادائیگی کی رسید جمع کراتا ہے۔',
+    'pay.step7': 'بکنگ کی حیثیت "تصدیق کے زیر التواء" ہو جاتی ہے۔',
+    'pay.step8': 'ایڈمن ادائیگی کی تصدیق کر کے بکنگ منظور یا مسترد کرتا ہے۔',
+    'pay.adminNotice': 'اہم اطلاع: رسید یا ریفرنس جمع کرانے پر بکنگ خودکار طور پر ادا شدہ قرار نہیں دی جاتی بلکہ ایڈمن کی تصدیق کے بعد منظور ہوتی ہے۔',
+
+    'find.title': 'اپنی بکنگ تلاش اور ٹریک کریں',
+    'find.subtitle': 'اپنی بکنگ کا اسٹیٹس (تصدیق کے زیر التواء، منظور شدہ، مسترد یا منسوخ) جاننے کے لیے ریفرنس نمبر یا ای میل درج کریں۔',
+    'find.refLabel': 'بکنگ ریفرنس یا ٹکٹ نمبر',
+    'find.emailLabel': 'مسافر کا ای میل (اگر ریفرنس درج ہو تو اختیاری)',
+    'find.submitBtn': 'بکنگ تلاش کریں',
+
+    'myBookings.title': 'میری بکنگز',
+    'myBookings.subtitle': 'ادائیگی کی تصدیق، ٹکٹ اور منسوخی کی تفصیلات دیکھیں۔',
+
+    'about.badge': 'ایزی ٹریول پاکستان کے بارے میں',
+    'about.title': 'آسان سفر۔ ہر منزل تک رسائی۔',
+    'about.p1': 'ایزی ٹریول کوئٹہ، خضدار، کراچی اور سکھر کے درمیان آرام دہ بزنس کلاس و سلیپر بسیں اور ٹویوٹا کار سروس فراہم کرتا ہے۔',
+    'about.p2': 'ہماری بسیں روزانہ صبح 7:30 اور شام 4:30 بجے ایل ای ڈی ٹی وی، اے سی، چارجنگ پورٹس، کھانے اور سامان کی سہولت کے ساتھ روانہ ہوتی ہیں۔',
+
+    'contact.title': 'ایزی ٹریول سپورٹ سے رابطہ',
+    'contact.subtitle': 'ہماری ٹیم کوئٹہ، خضدار، سکھر اور کراچی میں مسافروں کی رہنمائی کے لیے موجود ہے۔',
+    'contact.hqTitle': 'ہیڈ آفس اور ہیلپ لائن',
+    'contact.hqAddress': 'زرغون روڈ اور سریاب روڈ ٹرمینل، کوئٹہ، بلوچستان',
+    'contact.routesTitle': 'ٹرمینلز',
+    'contact.formTitle': 'ہمیں پیغام بھیجیں',
+    'contact.nameLabel': 'مکمل نام',
+    'contact.emailLabel': 'ای میل ایڈریس',
+    'contact.msgLabel': 'پیغام',
+    'contact.sendBtn': 'پیغام بھیجیں',
+
+    'auth.modalTitle': 'کسٹمر اکاؤنٹ',
+    'auth.signIn': 'سائن ان',
+    'auth.register': 'رجسٹر کریں',
+    'auth.email': 'ای میل ایڈریس',
+    'auth.password': 'پاس ورڈ',
+    'auth.passwordMin': 'پاس ورڈ (کم از کم 8 حروف)',
+    'auth.fullName': 'مکمل نام',
+    'auth.phone': 'موبائل نمبر',
+    'auth.cnic': 'شناختی کارڈ نمبر (13 ہندسے)',
+    'auth.address': 'موجودہ پتہ',
+    'auth.createAccount': 'اکاؤنٹ بنائیں',
+
+    'footer.brandDesc': 'کوئٹہ، خضدار، سکھر اور کراچی کے درمیان بزنس کلاس و سلیپر بسیں اور 2D ٹویوٹا کار سروس۔',
+    'footer.quickLinks': 'فوری لنکس',
+    'footer.supportHeading': 'سپورٹ',
+    'footer.contactUs': 'رابطہ کریں',
+    'footer.bookingInfo': 'بکنگ کی معلومات',
+    'footer.paymentMethods': 'ادائیگی کے طریقے',
+    'footer.privacyPolicy': 'پرائیویسی پالیسی',
+    'footer.contactHeading': 'رابطہ',
+    'footer.phoneLabel': 'فون:',
+    'footer.whatsappLabel': 'واٹس ایپ:',
+    'footer.emailLabel': 'ای میل:',
+    'footer.routesLabel': 'روٹس:',
+    'footer.copyright': '© 2026 ایزی ٹریول۔ جملہ حقوق محفوظ ہیں۔',
+    'footer.paymentsBadge': 'ادائیگی: ایزی پیسہ · بینک الفلاح',
+
+    'status.Pending': 'زیر التواء',
+    'status.Payment Pending': 'ادائیگی باقی',
+    'status.Pending Verification': 'تصدیق کے زیر التواء',
+    'status.Confirmed': 'منظور شدہ',
+    'status.Rejected': 'مسترد شدہ',
+    'status.Cancelled': 'منسوخ شدہ',
+    'status.Completed': 'مکمل',
+  },
+};
+
+// ============================================================================
 // State Management
 // ============================================================================
 const state = {
+  lang: localStorage.getItem('et_lang') || 'en',
   token: localStorage.getItem('et_token') || null,
   user: null,
   currentSchedule: null,
   seatMap: null,
-  selectedSeats: [], // array of seat_id strings
+  selectedSeats: [],
   countdownInterval: null,
-  countdownSeconds: 600, // 10 minutes
+  countdownSeconds: 600,
   lastBooking: null,
   currentCar: null,
+  carSelectedSeats: [], // [1..4]
+  carReservedSeats: [], // [1..4]
 };
 
-// Initialize user if stored
 try {
   const storedUser = localStorage.getItem('et_user');
-  if (storedUser) {
-    state.user = JSON.parse(storedUser);
-  }
-} catch (e) {
+  if (storedUser) state.user = JSON.parse(storedUser);
+} catch {
   state.user = null;
 }
 
+function t(key) {
+  const dict = I18N[state.lang] || I18N.en;
+  return dict[key] || I18N.en[key] || key;
+}
+
+function translateStatus(status) {
+  return t(`status.${status}`) || status;
+}
+
+function getStatusBadgeClass(status) {
+  if (status === 'Confirmed' || status === 'Completed' || status === 'Active') return 'badge-confirmed';
+  if (status === 'Rejected' || status === 'Cancelled') return 'badge-cancelled';
+  return 'badge-pending';
+}
+
+function applyLanguage(lang) {
+  state.lang = lang === 'ur' ? 'ur' : 'en';
+  localStorage.setItem('et_lang', state.lang);
+  document.documentElement.lang = state.lang;
+  document.documentElement.dir = state.lang === 'ur' ? 'rtl' : 'ltr';
+
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const key = el.getAttribute('data-i18n');
+    const val = t(key);
+    if (key === 'hero.title') el.innerHTML = val;
+    else el.textContent = val;
+  });
+
+  const enLabel = document.getElementById('lang-label-en');
+  const urLabel = document.getElementById('lang-label-ur');
+  if (enLabel && urLabel) {
+    enLabel.classList.toggle('lang-badge-active', state.lang === 'en');
+    urLabel.classList.toggle('lang-badge-active', state.lang === 'ur');
+  }
+
+  // Re-render current active view data if visible
+  updateAuthUI();
+  updateCarModalPricing();
+  const route = (window.location.hash.slice(1) || 'home').split('/')[0];
+  if (route === 'home') loadPopularRoutesPreview();
+  if (route === 'rides') loadUpcomingRides();
+  if (route === 'cars') loadCars();
+  if (route === 'ticket') renderTicketView();
+}
+
 // ============================================================================
-// Utility Helpers & Human-Computer Interaction (HCI) Managers
+// Utility Helpers & Notification Manager
 // ============================================================================
 function escapeHtml(str) {
   if (str == null) return '';
@@ -57,43 +556,27 @@ function formatDate(isoOrDateStr) {
   if (!isoOrDateStr) return '';
   const date = new Date(isoOrDateStr);
   if (isNaN(date.getTime())) return String(isoOrDateStr);
-  const options = { day: 'numeric', month: 'short', year: 'numeric' };
-  return date.toLocaleDateString('en-GB', options);
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function formatDateTime(isoOrDateStr) {
   if (!isoOrDateStr) return '';
   const date = new Date(isoOrDateStr);
   if (isNaN(date.getTime())) return String(isoOrDateStr);
-  const options = {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  };
-  return date.toLocaleDateString('en-GB', options);
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
 }
 
-/**
- * Robust, deduplicated toast notification manager.
- * Eliminates repetitive spam and sanitizes raw server error payloads.
- */
 const Notify = {
   recentMessages: new Map(),
   maxVisible: 3,
 
   sanitize(msg) {
-    if (!msg) return 'An unexpected error occurred. Please try again.';
+    if (!msg) return state.lang === 'ur' ? 'خرابی پیش آئی۔ دوبارہ کوشش کریں۔' : 'An unexpected error occurred. Please try again.';
     if (typeof msg !== 'string') {
-      if (msg.message && typeof msg.message === 'string') msg = msg.message;
-      else if (msg.error && typeof msg.error === 'string') msg = msg.error;
-      else msg = String(msg);
+      msg = msg.message || msg.error || String(msg);
     }
-    // Clean raw Apache HTML 404/500 pages or PHP stack dumps
-    if (msg.includes('<!DOCTYPE') || msg.includes('<html') || msg.includes('<?php') || msg.includes('Fatal error') || msg.includes('404 Not Found')) {
-      return 'The travel service is momentarily synchronizing with the terminal. Please try again.';
+    if (msg.includes('<!DOCTYPE') || msg.includes('<html') || msg.includes('<?php')) {
+      return state.lang === 'ur' ? 'سروس سے رابطے میں عارضی مسئلہ ہے۔' : 'Service synchronization paused. Please try again.';
     }
     return msg.trim().slice(0, 180);
   },
@@ -102,69 +585,39 @@ const Notify = {
     const message = this.sanitize(rawMsg);
     const now = Date.now();
     const lastTime = this.recentMessages.get(message);
-    // Deduplication: suppress identical alerts within 3 seconds
-    if (lastTime && now - lastTime < 3000) {
-      return;
-    }
+    if (lastTime && now - lastTime < 3000) return;
     this.recentMessages.set(message, now);
-
-    // Garbage-collect old message records
-    for (const [k, t] of this.recentMessages.entries()) {
-      if (now - t > 10000) this.recentMessages.delete(k);
-    }
 
     const container = document.getElementById('toast-container');
     if (!container) return;
 
-    // Limit active visible toasts to avoid viewport clutter
     const existing = container.querySelectorAll('.toast');
-    if (existing.length >= this.maxVisible) {
-      existing[0].remove();
-    }
+    if (existing.length >= this.maxVisible) existing[0].remove();
 
     const toast = document.createElement('div');
     toast.className = `toast ${type === 'error' ? 'toast-error' : 'toast-success'}`;
     toast.setAttribute('role', 'alert');
-    toast.setAttribute('aria-live', 'assertive');
 
     const icon = type === 'error' ? '⚠️' : '✅';
     toast.innerHTML = `
-      <div style="display: flex; align-items: flex-start; gap: 0.6rem; flex: 1;">
-        <span style="font-size: 1.1rem; line-height: 1.2;">${icon}</span>
-        <span style="font-size: 0.875rem; font-weight: 600; line-height: 1.4;">${escapeHtml(message)}</span>
+      <div style="display: flex; align-items: flex-start; gap: 0.55rem; flex: 1;">
+        <span style="font-size: 1.05rem;">${icon}</span>
+        <span style="font-size: 0.86rem; font-weight: 600;">${escapeHtml(message)}</span>
       </div>
-      <button type="button" aria-label="Dismiss notification" style="background: none; border: none; cursor: pointer; font-size: 1.25rem; line-height: 1; color: inherit; opacity: 0.65; padding: 0 0 0 0.5rem;">&times;</button>
+      <button type="button" aria-label="Dismiss" style="background:none;border:none;cursor:pointer;font-size:1.25rem;color:inherit;opacity:0.65;">&times;</button>
     `;
 
-    const closeBtn = toast.querySelector('button');
-    if (closeBtn) {
-      closeBtn.onclick = () => {
-        toast.style.opacity = '0';
-        toast.style.transform = 'translateX(100%)';
-        setTimeout(() => toast.remove(), 250);
-      };
-    }
-
+    toast.querySelector('button').onclick = () => toast.remove();
     container.appendChild(toast);
 
-    setTimeout(() => {
-      if (toast.parentNode) {
-        toast.style.opacity = '0';
-        toast.style.transform = 'translateX(100%)';
-        toast.style.transition = 'all 0.3s ease';
-        setTimeout(() => toast.remove(), 300);
-      }
-    }, duration);
-  }
+    setTimeout(() => { if (toast.parentNode) toast.remove(); }, duration);
+  },
 };
 
 function showToast(message, type = 'error') {
   Notify.show(message, type);
 }
 
-/**
- * Auto-format Pakistani CNIC (13 digits -> XXXXX-XXXXXXX-X)
- */
 function attachCNICMask(inputElement) {
   if (!inputElement || inputElement.dataset.hasCnicMask) return;
   inputElement.dataset.hasCnicMask = 'true';
@@ -176,11 +629,8 @@ function attachCNICMask(inputElement) {
     let formatted = '';
     if (val.length > 5) {
       formatted += val.substring(0, 5) + '-';
-      if (val.length > 12) {
-        formatted += val.substring(5, 12) + '-' + val.substring(12);
-      } else {
-        formatted += val.substring(5);
-      }
+      if (val.length > 12) formatted += val.substring(5, 12) + '-' + val.substring(12);
+      else formatted += val.substring(5);
     } else {
       formatted = val;
     }
@@ -188,20 +638,31 @@ function attachCNICMask(inputElement) {
   });
 }
 
-/**
- * Button loading state helper for HCI feedback
- */
-function setButtonLoading(btn, isLoading, loadingText = 'Processing...') {
-  if (!btn) return;
-  if (isLoading) {
-    btn.dataset.originalHtml = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = `<span style="display:inline-flex; align-items:center; gap:0.4rem;"><span class="spinner" style="width:14px; height:14px; border-width:2px; margin:0;"></span> ${escapeHtml(loadingText)}</span>`;
-  } else {
-    btn.disabled = false;
-    if (btn.dataset.originalHtml) {
-      btn.innerHTML = btn.dataset.originalHtml;
+async function copyAccountNumber(acct, btnEl) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(acct);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = acct;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
     }
+    if (btnEl) {
+      const orig = btnEl.textContent;
+      btnEl.textContent = t('pay.copied');
+      setTimeout(() => { btnEl.textContent = orig; }, 1600);
+    }
+    showToast(
+      state.lang === 'ur' ? `اکاؤنٹ نمبر ${acct} کاپی ہو گیا` : `Account number ${acct} copied to clipboard`,
+      'success'
+    );
+  } catch {
+    showToast(state.lang === 'ur' ? 'کاپی کرنے میں مسئلہ آیا' : 'Could not copy account number', 'error');
   }
 }
 
@@ -211,25 +672,14 @@ function setButtonLoading(btn, isLoading, loadingText = 'Processing...') {
 async function apiCall(endpoint, method = 'GET', body = null, requireAuth = false, silent = false) {
   if (requireAuth && !state.token) {
     openAuthModal('login');
-    throw new Error('Please sign in to proceed');
+    throw new Error(state.lang === 'ur' ? 'براہ کرم لاگ ان کریں' : 'Please sign in to proceed');
   }
 
-  const headers = {
-    'Content-Type': 'application/json',
-  };
+  const headers = { 'Content-Type': 'application/json' };
+  if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
 
-  if (state.token) {
-    headers['Authorization'] = `Bearer ${state.token}`;
-  }
-
-  const options = {
-    method,
-    headers,
-  };
-
-  if (body) {
-    options.body = JSON.stringify(body);
-  }
+  const options = { method, headers };
+  if (body) options.body = JSON.stringify(body);
 
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const fullUrl = `${API}${cleanEndpoint}`;
@@ -237,30 +687,20 @@ async function apiCall(endpoint, method = 'GET', body = null, requireAuth = fals
   try {
     const res = await fetch(fullUrl, options);
     const contentType = res.headers.get('content-type') || '';
-    let data;
-    if (contentType.includes('application/json')) {
-      data = await res.json().catch(() => ({}));
-    } else {
-      data = await res.text().catch(() => '');
-    }
+    const data = contentType.includes('application/json') ? await res.json().catch(() => ({})) : await res.text().catch(() => '');
 
     if (!res.ok) {
       const errorMsg = (data && data.error) ? data.error : (typeof data === 'string' && data && !data.includes('<html') ? data : `Request error (${res.status})`);
-      if (!silent) {
-        showToast(errorMsg, 'error');
-      }
+      if (!silent) showToast(errorMsg, 'error');
       const err = new Error(errorMsg);
       err.status = res.status;
-      err.data = data;
       err.alreadyNotified = !silent;
       throw err;
     }
-
     return data;
   } catch (err) {
-    if (err.message === 'Please sign in to proceed') throw err;
     if (!silent && !err.alreadyNotified) {
-      showToast('Network error or server unreachable. Please check connection.', 'error');
+      showToast(state.lang === 'ur' ? 'سرور سے رابطہ نہیں ہو سکا۔' : 'Network error or server unreachable.', 'error');
     }
     throw err;
   }
@@ -277,26 +717,18 @@ function handleRoute() {
   const fullHash = window.location.hash.slice(1) || 'home';
   const [route, param] = fullHash.split('/');
 
-  // Close mobile nav drawer if open
   const mobileNav = document.getElementById('mobile-nav');
   if (mobileNav) mobileNav.classList.remove('open');
 
-  // Update active links
-  document.querySelectorAll('.nav-link').forEach((link) => {
+  document.querySelectorAll('.nav-link, .mobile-nav-link').forEach((link) => {
     const navKey = link.getAttribute('data-nav');
-    if (navKey === route) {
-      link.classList.add('active');
-    } else {
-      link.classList.remove('active');
-    }
+    link.classList.toggle('active', navKey === route);
   });
 
-  // Hide all sections
   document.querySelectorAll('.spa-view').forEach((sec) => {
     sec.style.display = 'none';
   });
 
-  // Show matched section and dispatch loader
   const targetSec = document.getElementById(`view-${route}`);
   if (targetSec) {
     targetSec.style.display = 'block';
@@ -318,16 +750,13 @@ function handleRoute() {
       executeSearchFromInputs();
       break;
     case 'rides':
-      loadUpcomingRidesAndCars();
+      initRidesFilterDefaults();
+      loadUpcomingRides();
       break;
     case 'seats':
-      if (param) {
-        loadSeatSelection(param);
-      } else if (state.currentSchedule) {
-        loadSeatSelection(state.currentSchedule.schedule_id);
-      } else {
-        navigateTo('search');
-      }
+      if (param) loadSeatSelection(param);
+      else if (state.currentSchedule) loadSeatSelection(state.currentSchedule.schedule_id);
+      else navigateTo('rides');
       break;
     case 'payment':
       renderPassengerForm();
@@ -336,19 +765,21 @@ function handleRoute() {
       renderTicketView();
       break;
     case 'cars':
+      initCarFilterDefaults();
       loadCars();
-      break;
-    case 'find-booking':
-      // Clear previous search view if needed
       break;
     case 'my-bookings':
       if (!state.token) {
+        const container = document.getElementById('my-bookings-container');
+        if (container) {
+          container.innerHTML = `<div class="empty-state"><div class="empty-icon">🎟️</div><h3>${escapeHtml(t('nav.login'))}</h3><p>${escapeHtml(t('myBookings.subtitle'))}</p><button type="button" onclick="openAuthModal('login')" class="btn btn-primary" style="margin-top:0.9rem;">${escapeHtml(t('auth.signIn'))}</button></div>`;
+        }
         openAuthModal('login');
       } else {
         loadMyBookings();
       }
       break;
-    case 'contact':
+    default:
       break;
   }
 }
@@ -367,22 +798,22 @@ function updateAuthUI() {
   if (state.token && state.user) {
     if (guestBox) guestBox.style.display = 'none';
     if (userBox) userBox.style.display = 'flex';
-    if (userDisplay) userDisplay.textContent = state.user.name || 'Account';
+    if (userDisplay) userDisplay.textContent = state.user.name || 'User';
     if (mobileLoginBtn) {
-      mobileLoginBtn.textContent = `Sign Out (${state.user.name.split(' ')[0]})`;
+      mobileLoginBtn.textContent = `${t('nav.logout')} (${(state.user.name || 'User').split(' ')[0]})`;
       mobileLoginBtn.onclick = handleLogout;
     }
   } else {
     if (guestBox) guestBox.style.display = 'block';
     if (userBox) userBox.style.display = 'none';
     if (mobileLoginBtn) {
-      mobileLoginBtn.textContent = 'Sign In / Register';
+      mobileLoginBtn.textContent = t('nav.login');
       mobileLoginBtn.onclick = () => openAuthModal('login');
     }
   }
 }
 
-function openAuthModal(tab = 'login') {
+window.openAuthModal = function(tab = 'login') {
   const modal = document.getElementById('auth-modal');
   if (!modal) return;
   modal.classList.add('open');
@@ -403,7 +834,7 @@ function openAuthModal(tab = 'login') {
     formReg.style.display = 'block';
     formLogin.style.display = 'none';
   }
-}
+};
 
 function closeAuthModal() {
   const modal = document.getElementById('auth-modal');
@@ -416,21 +847,19 @@ function handleLogout() {
   localStorage.removeItem('et_token');
   localStorage.removeItem('et_user');
   updateAuthUI();
-  showToast('You have been signed out.', 'success');
-  if (window.location.hash === '#my-bookings') {
-    navigateTo('home');
-  }
+  showToast(state.lang === 'ur' ? 'آپ لاگ آؤٹ ہو گئے ہیں۔' : 'You have been signed out.', 'success');
+  if (window.location.hash === '#my-bookings') navigateTo('home');
 }
 
 // ============================================================================
-// 1. Home & Search Form
+// 1. Search Form & Popular Departures
 // ============================================================================
 function restoreLastSearch() {
   const searchDateInput = document.getElementById('search-date');
   const today = new Date().toISOString().split('T')[0];
-  if (searchDateInput && !searchDateInput.value) {
+  if (searchDateInput) {
     searchDateInput.min = today;
-    searchDateInput.value = today;
+    if (!searchDateInput.value) searchDateInput.value = today;
   }
 
   try {
@@ -441,16 +870,9 @@ function restoreLastSearch() {
       if (data.to) document.getElementById('search-to').value = data.to;
       if (data.date && data.date >= today) document.getElementById('search-date').value = data.date;
       if (data.category) document.getElementById('search-category').value = data.category;
-      if (data.layout) document.getElementById('search-layout').value = data.layout;
+      if (data.time) document.getElementById('search-time').value = data.time;
     }
-  } catch (e) {
-    // ignore
-  }
-}
-
-function saveSearchPreferences(from, to, date, category, layout) {
-  const searchObj = { from, to, date, category, layout };
-  localStorage.setItem('et_last_search', JSON.stringify(searchObj));
+  } catch {}
 }
 
 function handleSearchFormSubmit(e) {
@@ -459,154 +881,128 @@ function handleSearchFormSubmit(e) {
   const to = document.getElementById('search-to').value;
   const date = document.getElementById('search-date').value;
   const category = document.getElementById('search-category').value;
-  const layout = document.getElementById('search-layout').value;
+  const time = document.getElementById('search-time').value;
 
   if (from && to && from === to) {
-    showToast('Departure and destination cities cannot be identical.', 'error');
+    showToast(state.lang === 'ur' ? 'روانگی اور منزل ایک شہر نہیں ہو سکتے۔' : 'Departure and destination cities cannot match.', 'error');
     return;
   }
 
-  saveSearchPreferences(from, to, date, category, layout);
+  localStorage.setItem('et_last_search', JSON.stringify({ from, to, date, category, time }));
   navigateTo('search');
 }
 
-// Clear Save Data Requirement
 function handleClearSaveData() {
   localStorage.removeItem('et_token');
   localStorage.removeItem('et_user');
   localStorage.removeItem('et_last_search');
   localStorage.removeItem('et_active_booking');
-  localStorage.removeItem('et_draft_passengers');
-
   state.token = null;
   state.user = null;
   state.selectedSeats = [];
   state.currentSchedule = null;
   clearSeatTimer();
-
-  // Reset all forms in page
-  document.querySelectorAll('form').forEach((f) => f.reset());
   updateAuthUI();
-  showToast('All locally stored data has been cleared and session reset.', 'success');
+  showToast(state.lang === 'ur' ? 'مقامی ڈیٹا صاف کر دیا گیا ہے۔' : 'Session data cleared.', 'success');
   navigateTo('home');
 }
 
-// ============================================================================
-// 2. Popular Routes
-// ============================================================================
 async function loadPopularRoutesPreview() {
   const container = document.getElementById('home-popular-routes');
   if (!container) return;
 
   try {
     const routes = await apiCall('/api/routes/popular', 'GET', null, false, true);
-    const previewList = (routes || []).slice(0, 4);
-
-    if (previewList.length === 0) {
-      container.innerHTML = '<div class="empty-state" style="grid-column: 1 / -1;"><div class="empty-icon">🚌</div><h3>Discover Intercity Travel</h3><p>Select departure and destination above to find scheduled buses.</p></div>';
+    const list = (routes || []).slice(0, 4);
+    if (!list.length) {
+      container.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><p>${escapeHtml(t('bus.sectionSub'))}</p></div>`;
       return;
     }
 
-    container.innerHTML = previewList.map((r) => `
-      <div class="route-card" onclick="selectPopularRoute('${escapeHtml(r.from)}', '${escapeHtml(r.to)}', '${escapeHtml(r.category || 'Any')}', '${escapeHtml(r.layout || 'Any')}')">
-        <img class="route-card-img" src="${r.image || '/assets/images/al-munir.jpg'}" alt="${escapeHtml(r.from)} to ${escapeHtml(r.to)}" onerror="this.src='/assets/images/shandar-daiwoo.jpg'">
-        <div class="route-card-body">
-          <div style="display: flex; gap: 0.4rem; margin-bottom: 0.5rem;">
-            <span class="badge ${r.category === 'Sleeper' ? 'badge-sleeper' : 'badge-seater'}">${escapeHtml(r.category || 'Bus')}</span>
-            <span class="badge badge-layout">${escapeHtml(r.layout || 'Standard')}</span>
-          </div>
-          <div class="route-cities">
-            <span>${escapeHtml(r.from)}</span>
-            <span style="color: var(--primary);">→</span>
-            <span>${escapeHtml(r.to)}</span>
-          </div>
-          <p class="route-meta">${escapeHtml(r.operator || 'Verified Fleet')} · via ${escapeHtml(r.via || 'Direct Highway')}</p>
-          <div class="route-footer">
-            <div>
-              <span class="price-sub">Fares from</span>
-              <span class="price-tag">${formatPrice(r.price)}</span>
-            </div>
-            <button class="btn btn-primary btn-sm">Book Route</button>
-          </div>
-        </div>
-      </div>
-    `).join('');
-  } catch (err) {
-    container.innerHTML = '<div class="empty-state" style="grid-column: 1 / -1;"><div class="empty-icon">🚌</div><h3>Discover Intercity Travel</h3><p>Select departure and destination above to find scheduled buses.</p></div>';
+    container.innerHTML = list.map((r) => renderPopularCard(r)).join('');
+  } catch {
+    container.innerHTML = '';
   }
 }
 
 async function loadPopularRoutesFull() {
   const container = document.getElementById('popular-routes-grid');
   if (!container) return;
-
   container.innerHTML = '<div class="spinner"></div>';
-
   try {
     const routes = await apiCall('/api/routes/popular', 'GET', null, false, true);
-    if (!routes || routes.length === 0) {
-      container.innerHTML = '<div class="empty-state" style="grid-column: 1 / -1;"><h3>No popular routes found</h3></div>';
-      return;
-    }
-    container.innerHTML = routes.map((r) => `
-      <div class="route-card" onclick="selectPopularRoute('${escapeHtml(r.from)}', '${escapeHtml(r.to)}', '${escapeHtml(r.category || 'Any')}', '${escapeHtml(r.layout || 'Any')}')">
-        <img class="route-card-img" src="${r.image || '/assets/images/al-munir.jpg'}" alt="${escapeHtml(r.from)} to ${escapeHtml(r.to)}" onerror="this.src='/assets/images/shandar-daiwoo.jpg'">
-        <div class="route-card-body">
-          <div style="display: flex; gap: 0.4rem; margin-bottom: 0.5rem;">
-            <span class="badge ${r.category === 'Sleeper' ? 'badge-sleeper' : 'badge-seater'}">${escapeHtml(r.category || 'Bus')}</span>
-            <span class="badge badge-layout">${escapeHtml(r.layout || 'Standard')}</span>
-          </div>
-          <div class="route-cities">
-            <span>${escapeHtml(r.from)}</span>
-            <span style="color: var(--primary);">→</span>
-            <span>${escapeHtml(r.to)}</span>
-          </div>
-          <p class="route-meta">${escapeHtml(r.operator)} · via ${escapeHtml(r.via || 'Highway')} · Departures: ${escapeHtml(r.departure_time || 'Daily')}</p>
-          <div class="route-footer">
-            <div>
-              <span class="price-sub">Fixed Fare</span>
-              <span class="price-tag">${formatPrice(r.price)}</span>
-            </div>
-            <button class="btn btn-primary btn-sm">Select Route</button>
-          </div>
-        </div>
-      </div>
-    `).join('');
-  } catch (err) {
-    container.innerHTML = '<div class="empty-state">Error loading popular routes list.</div>';
+    container.innerHTML = (routes || []).map((r) => renderPopularCard(r)).join('');
+  } catch {
+    container.innerHTML = '<div class="empty-state">Unable to load routes.</div>';
   }
 }
 
-window.selectPopularRoute = function(from, to, category, layout) {
+function renderPopularCard(r) {
+  const isSleeper = r.category === 'Sleeper';
+  const imgUrl = isSleeper ? '/assets/images/sleeper-bus.jpg' : '/assets/images/business-bus.jpg';
+  const typeLabel = isSleeper ? t('bus.typeSleeper') : t('bus.typeBusiness');
+  const selectLabel = state.lang === 'ur' ? 'سیٹ منتخب کریں' : 'Select Seats';
+
+  return `
+    <div class="route-card" onclick="selectPopularRoute('${escapeHtml(r.from)}', '${escapeHtml(r.to)}', '${escapeHtml(r.category || 'Any')}', '${escapeHtml(r.departure_time || 'Any')}')">
+      <img class="route-card-img" src="${escapeHtml(r.image || imgUrl)}" alt="${escapeHtml(r.from)} to ${escapeHtml(r.to)}" onerror="this.src='${imgUrl}'">
+      <div class="route-card-body">
+        <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.5rem;">
+          <span class="badge ${isSleeper ? 'badge-sleeper' : 'badge-seater'}">${escapeHtml(typeLabel)}</span>
+          <span class="badge badge-layout">${escapeHtml(r.departure_time || '07:30 AM')}</span>
+        </div>
+        <div class="route-cities">
+          <span>${escapeHtml(r.from)}</span>
+          <span style="color: var(--gold-hover);">→</span>
+          <span>${escapeHtml(r.via || 'Khuzdar')}</span>
+          <span style="color: var(--gold-hover);">→</span>
+          <span>${escapeHtml(r.to)}</span>
+        </div>
+        <p class="route-meta">${escapeHtml(r.operator)} · ${escapeHtml(r.layout || 'Standard')}</p>
+        <div class="route-footer">
+          <div>
+            <span class="price-sub">${state.lang === 'ur' ? 'کرایہ' : 'Ticket Fare'}</span>
+            <span class="price-tag">${formatPrice(r.price)}</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm">${escapeHtml(selectLabel)}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+window.selectPopularRoute = function(from, to, category, time) {
   const fromEl = document.getElementById('search-from');
   const toEl = document.getElementById('search-to');
   const catEl = document.getElementById('search-category');
-  const layEl = document.getElementById('search-layout');
+  const timeEl = document.getElementById('search-time');
+  const dateEl = document.getElementById('search-date');
 
   if (fromEl) fromEl.value = from;
   if (toEl) toEl.value = to;
   if (catEl && category) catEl.value = category;
-  if (layEl && layout) layEl.value = layout;
+  if (timeEl && time) timeEl.value = time;
+  if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().split('T')[0];
 
   navigateTo('search');
 };
 
 // ============================================================================
-// 3. Search Results
+// 2. Search Results & Bus Booking Page
 // ============================================================================
 async function executeSearchFromInputs() {
   const container = document.getElementById('search-results-container');
   const summaryEl = document.getElementById('search-results-summary');
   if (!container) return;
 
-  const from = document.getElementById('search-from').value;
-  const to = document.getElementById('search-to').value;
-  const date = document.getElementById('search-date').value;
-  const category = document.getElementById('search-category').value;
-  const layout = document.getElementById('search-layout').value;
+  const from = document.getElementById('search-from')?.value || 'Quetta';
+  const to = document.getElementById('search-to')?.value || 'Karachi';
+  const date = document.getElementById('search-date')?.value || new Date().toISOString().split('T')[0];
+  const category = document.getElementById('search-category')?.value || 'Any';
+  const time = document.getElementById('search-time')?.value || 'Any';
 
   if (summaryEl) {
-    summaryEl.textContent = `${from || 'All Cities'} → ${to || 'All Destinations'} · Date: ${formatDate(date) || 'Today'}`;
+    summaryEl.textContent = `${from} → Khuzdar → ${to} · ${formatDate(date)}`;
   }
 
   container.innerHTML = '<div class="spinner"></div>';
@@ -617,163 +1013,135 @@ async function executeSearchFromInputs() {
     if (to) params.set('to', to);
     if (date) params.set('date', date);
     if (category) params.set('category', category);
-    if (layout) params.set('layout', layout);
+    if (time) params.set('time', time);
 
     const trips = await apiCall(`/api/trips/search?${params.toString()}`);
-
-    if (!trips || trips.length === 0) {
-      container.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-icon">🚌</div>
-          <h3>No Buses Found</h3>
-          <p>We could not find scheduled buses matching your search criteria. Please try another date or route.</p>
-          <button onclick="navigateTo('home')" class="btn btn-primary" style="margin-top: 1rem;">Back to Search</button>
-        </div>
-      `;
+    if (!trips || !trips.length) {
+      container.innerHTML = `<div class="empty-state"><div class="empty-icon">🚌</div><h3>No Coaches Available</h3><button type="button" onclick="navigateTo('home')" class="btn btn-primary" style="margin-top:0.85rem;">${escapeHtml(t('common.backHome'))}</button></div>`;
       return;
     }
 
-    container.innerHTML = trips.map((trip) => `
-      <div class="trip-card">
-        <div>
-          <div class="trip-operator">
-            <span class="trip-operator-name">${escapeHtml(trip.operator)}</span>
-            <span class="trip-bus-name">· ${escapeHtml(trip.bus_name)}</span>
-            <span class="badge ${trip.category === 'Sleeper' ? 'badge-sleeper' : 'badge-seater'}">${escapeHtml(trip.category)}</span>
-            <span class="badge badge-layout">${escapeHtml(trip.seat_layout)}</span>
-          </div>
-
-          <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.5rem;">
-            Type: <strong>${escapeHtml(trip.bus_type)}</strong>
-          </div>
-
-          <div class="trip-timeline">
-            <div class="time-box">
-              <h4>${escapeHtml(trip.departure_time)}</h4>
-              <div class="terminal-name">${escapeHtml(trip.from_terminal)}</div>
-            </div>
-
-            <div class="trip-duration-indicator">
-              <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 600;">Intercity</span>
-              <div class="trip-line"></div>
-            </div>
-
-            <div class="time-box">
-              <h4>${escapeHtml(trip.arrival_time)}</h4>
-              <div class="terminal-name">${escapeHtml(trip.to_terminal)}</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="trip-card-right">
-          <span class="seats-avail-badge">💺 ${trip.seats_available} Seats Available</span>
-          <div>
-            <span class="price-sub">Ticket Fare</span>
-            <div style="font-size: 1.45rem; font-weight: 800; color: var(--primary);">${formatPrice(trip.ticket_price)}</div>
-          </div>
-          <button class="btn btn-primary" onclick="initiateSeatSelection('${escapeHtml(trip.schedule_id)}')">
-            Select Seats →
-          </button>
-        </div>
-      </div>
-    `).join('');
-  } catch (err) {
-    container.innerHTML = '<div class="empty-state">Unable to load departures. Please retry.</div>';
+    container.innerHTML = trips.map((trip) => renderTripCardHtml(trip, date)).join('');
+  } catch {
+    container.innerHTML = '<div class="empty-state">Unable to load schedules.</div>';
   }
 }
 
-window.initiateSeatSelection = function(scheduleId) {
+function initRidesFilterDefaults() {
+  const ridesDate = document.getElementById('rides-date');
+  const today = new Date().toISOString().split('T')[0];
+  if (ridesDate) {
+    ridesDate.min = today;
+    if (!ridesDate.value) ridesDate.value = today;
+  }
+}
+
+async function loadUpcomingRides() {
+  const tripsContainer = document.getElementById('upcoming-trips-list');
+  if (!tripsContainer) return;
+
+  const date = document.getElementById('rides-date')?.value || new Date().toISOString().split('T')[0];
+  const category = document.getElementById('rides-type')?.value || 'Any';
+  const time = document.getElementById('rides-time')?.value || 'Any';
+
+  tripsContainer.innerHTML = '<div class="spinner"></div>';
+
+  try {
+    const params = new URLSearchParams();
+    if (category && category !== 'Any') params.set('category', category);
+    if (time && time !== 'Any') params.set('time', time);
+
+    const trips = await apiCall(`/api/trips/search?${params.toString()}`, 'GET', null, false, true);
+    const list = trips || [];
+
+    if (!list.length) {
+      tripsContainer.innerHTML = '<div class="empty-state"><h3>No matching departures</h3></div>';
+      return;
+    }
+
+    tripsContainer.innerHTML = list.map((trip) => renderTripCardHtml(trip, date)).join('');
+  } catch {
+    tripsContainer.innerHTML = '<div class="empty-state">Unable to load coaches.</div>';
+  }
+}
+
+function renderTripCardHtml(trip, travelDate) {
+  const isSleeper = trip.category === 'Sleeper';
+  const typeLabel = isSleeper ? t('bus.typeSleeper') : t('bus.typeBusiness');
+  const availLabel = state.lang === 'ur' ? `${trip.seats_available} سیٹیں دستیاب` : `${trip.seats_available} Seats Available`;
+  const fareLabel = state.lang === 'ur' ? 'ٹکٹ کرایہ' : 'Ticket Fare';
+  const btnText = state.lang === 'ur' ? 'سیٹ منتخب کریں ←' : 'Select Seats →';
+
+  return `
+    <div class="trip-card">
+      <div>
+        <div class="trip-operator">
+          <span class="trip-operator-name">${escapeHtml(trip.operator)}</span>
+          <span class="trip-bus-name">· ${escapeHtml(trip.bus_name)}</span>
+          <span class="badge ${isSleeper ? 'badge-sleeper' : 'badge-seater'}">${escapeHtml(typeLabel)}</span>
+          <span class="badge badge-layout">${escapeHtml(trip.seat_layout)}</span>
+        </div>
+        <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.4rem;">
+          ${escapeHtml(trip.from_city)} → ${escapeHtml(trip.via || 'Khuzdar')} → ${escapeHtml(trip.to_city)}
+        </div>
+        <div class="trip-timeline">
+          <div class="time-box">
+            <h4>${escapeHtml(trip.departure_time)}</h4>
+            <div class="terminal-name">${escapeHtml(trip.from_terminal || trip.from_city)}</div>
+          </div>
+          <div class="trip-duration-indicator">
+            <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 700;">via ${escapeHtml(trip.via || 'Khuzdar')}</span>
+            <div class="trip-line"></div>
+          </div>
+          <div class="time-box">
+            <h4>${escapeHtml(trip.arrival_time)}</h4>
+            <div class="terminal-name">${escapeHtml(trip.to_terminal || trip.to_city)}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="trip-card-right">
+        <span class="seats-avail-badge">💺 ${escapeHtml(availLabel)}</span>
+        <div>
+          <span class="price-sub">${escapeHtml(fareLabel)}</span>
+          <div style="font-size: 1.4rem; font-weight: 800; color: var(--royal);">${formatPrice(trip.ticket_price)}</div>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="initiateSeatSelection('${escapeHtml(trip.schedule_id)}', '${escapeHtml(travelDate || '')}')">
+          ${escapeHtml(btnText)}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+window.initiateSeatSelection = function(scheduleId, travelDate) {
+  if (travelDate) {
+    const searchDateEl = document.getElementById('search-date');
+    if (searchDateEl) searchDateEl.value = travelDate;
+  }
+  state.selectedSeats = [];
+  clearSeatTimer();
   navigateTo(`seats/${scheduleId}`);
 };
 
 // ============================================================================
-// 4. Find Rides
-// ============================================================================
-async function loadUpcomingRidesAndCars() {
-  const tripsContainer = document.getElementById('upcoming-trips-list');
-  const carsContainer = document.getElementById('upcoming-cars-list');
-
-  if (tripsContainer) {
-    tripsContainer.innerHTML = '<div class="spinner"></div>';
-    try {
-      const trips = await apiCall('/api/trips/upcoming', 'GET', null, false, true);
-      const list = trips || [];
-      if (list.length === 0) {
-        tripsContainer.innerHTML = '<div class="empty-state"><h3>No immediate departures scheduled</h3><p>Please search by date or check back later.</p></div>';
-      } else {
-        tripsContainer.innerHTML = list.slice(0, 4).map((trip) => `
-          <div class="trip-card">
-            <div>
-              <div class="trip-operator">
-                <span class="trip-operator-name">${escapeHtml(trip.operator)}</span>
-                <span class="badge ${trip.category === 'Sleeper' ? 'badge-sleeper' : 'badge-seater'}">${escapeHtml(trip.category)}</span>
-                <span class="badge badge-layout">${escapeHtml(trip.seat_layout)}</span>
-              </div>
-              <div class="trip-timeline">
-                <div class="time-box">
-                  <h4>${escapeHtml(trip.departure_time)}</h4>
-                  <div class="terminal-name">${escapeHtml(trip.from_city)}</div>
-                </div>
-                <div class="trip-duration-indicator">
-                  <div class="trip-line"></div>
-                </div>
-                <div class="time-box">
-                  <h4>${escapeHtml(trip.arrival_time)}</h4>
-                  <div class="terminal-name">${escapeHtml(trip.to_city)}</div>
-                </div>
-              </div>
-            </div>
-            <div class="trip-card-right">
-              <div style="font-size: 1.3rem; font-weight: 800; color: var(--primary);">${formatPrice(trip.ticket_price)}</div>
-              <button class="btn btn-primary btn-sm" onclick="initiateSeatSelection('${escapeHtml(trip.schedule_id)}')">
-                Select Seats
-              </button>
-            </div>
-          </div>
-        `).join('');
-      }
-    } catch (e) {
-      tripsContainer.innerHTML = '<div class="empty-state"><h3>No scheduled departures found</h3><p>Select your route above to view buses.</p></div>';
-    }
-  }
-
-  if (carsContainer) {
-    carsContainer.innerHTML = '<div class="spinner"></div>';
-    try {
-      const cars = await apiCall('/api/cars', 'GET', null, false, true);
-      const list = cars || [];
-      if (list.length === 0) {
-        carsContainer.innerHTML = '<div class="empty-state"><h3>No cars currently available</h3></div>';
-      } else {
-        carsContainer.innerHTML = list.slice(0, 3).map((car) => renderCarCardHtml(car)).join('');
-      }
-    } catch (e) {
-      carsContainer.innerHTML = '<div class="empty-state"><h3>No rental cars available</h3><p>Please check back shortly.</p></div>';
-    }
-  }
-}
-
-// ============================================================================
-// 5. Seat Selection
+// 3. Bus Seat Selection (Guest Friendly)
 // ============================================================================
 async function loadSeatSelection(scheduleId) {
   const gridContainer = document.getElementById('bus-grid-container');
   if (!gridContainer) return;
 
   gridContainer.innerHTML = '<div class="spinner"></div>';
+  const selectedDate = document.getElementById('search-date')?.value || document.getElementById('rides-date')?.value || new Date().toISOString().split('T')[0];
 
   try {
-    const data = await apiCall(`/api/trips/${scheduleId}/seats`);
+    const data = await apiCall(`/api/trips/${encodeURIComponent(scheduleId)}/seats?date=${encodeURIComponent(selectedDate)}`);
     state.seatMap = data;
-    state.currentSchedule = {
-      schedule_id: scheduleId,
-      ...data,
-    };
-
+    state.currentSchedule = { schedule_id: scheduleId, travel_date: selectedDate, ...data };
     updateSeatSummary();
     renderBusGrid(data);
-  } catch (err) {
-    gridContainer.innerHTML = '<div class="empty-state">Unable to load seat map for this bus.</div>';
+  } catch {
+    gridContainer.innerHTML = '<div class="empty-state">Unable to load seat map.</div>';
   }
 }
 
@@ -783,57 +1151,36 @@ function renderBusGrid(seatMap) {
 
   const isSleeper = seatMap.bus_category === 'Sleeper';
   const is2x1 = seatMap.seat_layout === '2x1';
-
-  // Group seats by row_no
   const rowsMap = new Map();
+
   seatMap.seats.forEach((seat) => {
-    if (!rowsMap.has(seat.row_no)) {
-      rowsMap.set(seat.row_no, []);
-    }
+    if (!rowsMap.has(seat.row_no)) rowsMap.set(seat.row_no, []);
     rowsMap.get(seat.row_no).push(seat);
   });
 
   const sortedRows = Array.from(rowsMap.entries()).sort((a, b) => a[0] - b[0]);
-
   let html = '';
 
   sortedRows.forEach(([rowNum, rowSeats]) => {
-    html += `<div class="bus-row">`;
-    html += `<span class="bus-row-num">R${rowNum}</span>`;
-
+    html += `<div class="bus-row"><span class="bus-row-num">R${rowNum}</span>`;
     if (isSleeper) {
-      // Group by column identifier
       const leftColA = rowSeats.filter((s) => s.seat_id.includes('A'));
       const leftColB = is2x1 ? [] : rowSeats.filter((s) => s.seat_id.includes('B'));
-      const rightCol = is2x1 ? rowSeats.filter((s) => s.seat_id.includes('B') || s.seat_id.includes('C')) : rowSeats.filter((s) => s.seat_id.includes('C') || s.seat_id.includes('D'));
+      const rightCol = is2x1
+        ? rowSeats.filter((s) => s.seat_id.includes('B') || s.seat_id.includes('C'))
+        : rowSeats.filter((s) => s.seat_id.includes('C') || s.seat_id.includes('D'));
 
-      // Left side pair
       html += renderSleeperPairHtml(leftColA);
-      if (!is2x1 && leftColB.length) {
-        html += renderSleeperPairHtml(leftColB);
-      }
-
+      if (!is2x1 && leftColB.length) html += renderSleeperPairHtml(leftColB);
       html += `<div class="aisle-gap">aisle</div>`;
-
-      // Right side
       html += renderSleeperPairHtml(rightCol);
-
     } else {
-      // Seater bus: 2x1 or 2x2
       const leftSeats = rowSeats.slice(0, 2);
       const rightSeats = rowSeats.slice(2);
-
-      leftSeats.forEach((seat) => {
-        html += renderSeatButtonHtml(seat);
-      });
-
+      leftSeats.forEach((seat) => { html += renderSeatButtonHtml(seat); });
       html += `<div class="aisle-gap">aisle</div>`;
-
-      rightSeats.forEach((seat) => {
-        html += renderSeatButtonHtml(seat);
-      });
+      rightSeats.forEach((seat) => { html += renderSeatButtonHtml(seat); });
     }
-
     html += `</div>`;
   });
 
@@ -844,129 +1191,73 @@ function renderSeatButtonHtml(seat) {
   const isMine = state.selectedSeats.includes(seat.seat_id) || seat.seat_status === 'Mine';
   const isBooked = seat.seat_status === 'Booked';
   const isHeld = seat.seat_status === 'Held';
-
   let statusClass = 'seat-available';
   let disabledAttr = '';
 
-  if (isMine) {
-    statusClass = 'seat-mine';
-  } else if (isBooked) {
-    statusClass = 'seat-booked';
-    disabledAttr = 'disabled';
-  } else if (isHeld) {
-    statusClass = 'seat-held';
-    disabledAttr = 'disabled';
-  }
+  if (isMine) statusClass = 'seat-mine';
+  else if (isBooked) { statusClass = 'seat-booked'; disabledAttr = 'disabled'; }
+  else if (isHeld) { statusClass = 'seat-held'; disabledAttr = 'disabled'; }
 
-  return `
-    <button type="button"
-      class="seat-btn ${statusClass}"
-      ${disabledAttr}
-      onclick="handleSeatClick('${escapeHtml(seat.seat_id)}', '${escapeHtml(seat.seat_status)}')">
-      <span>${escapeHtml(seat.seat_number)}</span>
-    </button>
-  `;
+  return `<button type="button" class="seat-btn ${statusClass}" ${disabledAttr} onclick="handleSeatClick('${escapeHtml(seat.seat_id)}')"><span>${escapeHtml(seat.seat_number)}</span></button>`;
 }
 
 function renderSleeperPairHtml(pair) {
   const lower = pair.find((s) => s.seat_id.endsWith('-L'));
   const upper = pair.find((s) => s.seat_id.endsWith('-U'));
-
-  return `
-    <div class="sleeper-pair">
-      ${upper ? renderSleeperButtonHtml(upper, 'Upper') : ''}
-      ${lower ? renderSleeperButtonHtml(lower, 'Lower') : ''}
-    </div>
-  `;
+  return `<div class="sleeper-pair">${upper ? renderSleeperButtonHtml(upper, 'Upper') : ''}${lower ? renderSleeperButtonHtml(lower, 'Lower') : ''}</div>`;
 }
 
 function renderSleeperButtonHtml(seat, berth) {
   const isMine = state.selectedSeats.includes(seat.seat_id) || seat.seat_status === 'Mine';
   const isBooked = seat.seat_status === 'Booked';
   const isHeld = seat.seat_status === 'Held';
-
   let statusClass = 'seat-available';
   let disabledAttr = '';
 
-  if (isMine) {
-    statusClass = 'seat-mine';
-  } else if (isBooked) {
-    statusClass = 'seat-booked';
-    disabledAttr = 'disabled';
-  } else if (isHeld) {
-    statusClass = 'seat-held';
-    disabledAttr = 'disabled';
-  }
+  if (isMine) statusClass = 'seat-mine';
+  else if (isBooked) { statusClass = 'seat-booked'; disabledAttr = 'disabled'; }
+  else if (isHeld) { statusClass = 'seat-held'; disabledAttr = 'disabled'; }
 
-  return `
-    <button type="button"
-      class="seat-btn sleeper-btn ${statusClass}"
-      ${disabledAttr}
-      onclick="handleSeatClick('${escapeHtml(seat.seat_id)}', '${escapeHtml(seat.seat_status)}')">
-      <span class="berth-label">${berth[0]}</span>
-      <span>${escapeHtml(seat.seat_number)}</span>
-    </button>
-  `;
+  return `<button type="button" class="seat-btn sleeper-btn ${statusClass}" ${disabledAttr} onclick="handleSeatClick('${escapeHtml(seat.seat_id)}')"><span class="berth-label">${berth[0]}</span><span>${escapeHtml(seat.seat_number)}</span></button>`;
 }
 
-// Seat Click Handler
-window.handleSeatClick = async function(seatId, currentStatus) {
+window.handleSeatClick = async function(seatId) {
   const scheduleId = state.currentSchedule ? state.currentSchedule.schedule_id : null;
   if (!scheduleId) return;
 
   const isMine = state.selectedSeats.includes(seatId);
-
   if (isMine) {
-    // Unlock seat
-    try {
-      await apiCall(`/api/trips/${scheduleId}/seats/${seatId}/lock`, 'DELETE', null, true);
-      state.selectedSeats = state.selectedSeats.filter((s) => s !== seatId);
-      showToast(`Seat ${seatId} removed from selection.`, 'success');
-      if (state.selectedSeats.length === 0) {
-        clearSeatTimer();
-      }
-    } catch (e) {
-      // Handled in apiCall
+    if (state.token) {
+      apiCall(`/api/trips/${scheduleId}/seats/${seatId}/lock`, 'DELETE', null, false, true).catch(() => {});
     }
+    state.selectedSeats = state.selectedSeats.filter((s) => s !== seatId);
+    if (state.selectedSeats.length === 0) clearSeatTimer();
   } else {
-    // Max 6 seats check
     if (state.selectedSeats.length >= 6) {
-      showToast('Maximum 6 seats can be selected per journey.', 'error');
+      showToast(state.lang === 'ur' ? 'زیادہ سے زیادہ 6 سیٹیں منتخب کی جا سکتی ہیں۔' : 'Maximum 6 seats per booking.', 'error');
       return;
     }
-
-    // Must be logged in to lock
-    if (!state.token) {
-      openAuthModal('login');
-      showToast('Please sign in to lock and reserve seats.', 'error');
-      return;
-    }
-
-    try {
-      const res = await apiCall(`/api/trips/${scheduleId}/seats/${seatId}/lock`, 'POST', {}, true);
-      state.selectedSeats.push(seatId);
-      showToast(`Seat ${seatId} locked for 10 minutes.`, 'success');
-
-      // Start 10 min countdown if not already running
-      if (!state.countdownInterval) {
-        startSeatCountdown();
+    if (state.token) {
+      try {
+        await apiCall(`/api/trips/${scheduleId}/seats/${seatId}/lock`, 'POST', {}, false, true);
+      } catch (e) {
+        if (e.status === 409) {
+          showToast(e.message, 'error');
+          return;
+        }
       }
-    } catch (e) {
-      // Conflict or auth error shown in toast
     }
+    state.selectedSeats.push(seatId);
+    if (!state.countdownInterval) startSeatCountdown();
   }
 
-  // Refresh map representation
-  if (state.seatMap) {
-    renderBusGrid(state.seatMap);
-  }
+  if (state.seatMap) renderBusGrid(state.seatMap);
   updateSeatSummary();
 };
 
 function startSeatCountdown() {
   clearSeatTimer();
-  state.countdownSeconds = 600; // 10 minutes
-
+  state.countdownSeconds = 600;
   const banner = document.getElementById('seat-timer-banner');
   const timerDisplay = document.getElementById('seat-countdown');
   if (banner) banner.style.display = 'flex';
@@ -978,15 +1269,12 @@ function startSeatCountdown() {
       state.selectedSeats = [];
       updateSeatSummary();
       if (state.seatMap) renderBusGrid(state.seatMap);
-      showToast('Your 10-minute seat lock has expired. Please reselect your seats.', 'error');
+      showToast(state.lang === 'ur' ? 'سیٹ محفوظ رکھنے کا وقت ختم ہو گیا۔' : 'Seat hold timer expired. Please reselect seats.', 'error');
       return;
     }
-
     const mins = Math.floor(state.countdownSeconds / 60);
     const secs = state.countdownSeconds % 60;
-    if (timerDisplay) {
-      timerDisplay.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-    }
+    if (timerDisplay) timerDisplay.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   }, 1000);
 }
 
@@ -1005,83 +1293,75 @@ function updateSeatSummary() {
   const unitPrice = sched ? (sched.ticket_price || 0) : 0;
   const total = unitPrice * count;
 
-  const countEl = document.getElementById('summary-seat-count');
-  const fareEl = document.getElementById('summary-fare');
-  const totalEl = document.getElementById('summary-total-price');
+  if (sched) {
+    document.getElementById('summary-operator').textContent = `${sched.operator || '-'} (${sched.bus_type || sched.bus_category || ''})`;
+    document.getElementById('summary-route').textContent = `${sched.from_city || 'Quetta'} → ${sched.via || 'Khuzdar'} → ${sched.to_city || 'Karachi'}`;
+    document.getElementById('summary-time').textContent = sched.departure_time || '07:30 AM';
+    document.getElementById('summary-date').textContent = formatDate(sched.travel_date);
+  }
+
+  document.getElementById('summary-seat-count').textContent = `${count} / 6`;
+  document.getElementById('summary-fare').textContent = formatPrice(unitPrice);
+  document.getElementById('summary-total-price').textContent = formatPrice(total);
+
   const pillsEl = document.getElementById('summary-selected-seats-pills');
-  const proceedBtn = document.getElementById('btn-proceed-passengers');
-
-  if (countEl) countEl.textContent = `${count} / 6`;
-  if (fareEl) fareEl.textContent = formatPrice(unitPrice);
-  if (totalEl) totalEl.textContent = formatPrice(total);
-
   if (pillsEl) {
-    if (count === 0) {
-      pillsEl.innerHTML = '<span class="text-muted" style="font-size: 0.8rem;">No seats selected yet.</span>';
-    } else {
-      pillsEl.innerHTML = state.selectedSeats.map((s) => `
-        <span class="badge badge-active" style="font-size: 0.85rem;">Seat ${escapeHtml(s)}</span>
-      `).join('');
-    }
+    pillsEl.innerHTML = count === 0
+      ? `<span class="text-muted" style="font-size: 0.8rem;">${escapeHtml(t('seats.noneSelected'))}</span>`
+      : state.selectedSeats.map((s) => `<span class="badge badge-confirmed">${escapeHtml(s)}</span>`).join('');
   }
 
-  if (proceedBtn) {
-    proceedBtn.disabled = count === 0;
-  }
+  const proceedBtn = document.getElementById('btn-proceed-passengers');
+  if (proceedBtn) proceedBtn.disabled = count === 0;
 }
 
 // ============================================================================
-// 6. Passenger & Payment
+// 4. Passenger & Payment (Bus Checkout)
 // ============================================================================
 function renderPassengerForm() {
   const sched = state.currentSchedule;
   const seats = state.selectedSeats;
-
-  if (!sched || seats.length === 0) {
-    navigateTo('search');
+  if (!sched || !seats.length) {
+    navigateTo('rides');
     return;
   }
 
+  const total = (sched.ticket_price || 0) * seats.length;
+  document.getElementById('checkout-operator').textContent = `${sched.operator} (${sched.bus_type || sched.bus_category})`;
+  document.getElementById('checkout-route').textContent = `${sched.from_city} → ${sched.via || 'Khuzdar'} → ${sched.to_city}`;
+  document.getElementById('checkout-time').textContent = `${formatDate(sched.travel_date)} · ${sched.departure_time}`;
+  document.getElementById('checkout-seats').textContent = seats.join(', ');
+  document.getElementById('checkout-total').textContent = formatPrice(total);
+
   const container = document.getElementById('passengers-inputs-container');
-  const checkoutOp = document.getElementById('checkout-operator');
-  const checkoutRoute = document.getElementById('checkout-route');
-  const checkoutTime = document.getElementById('checkout-time');
-  const checkoutSeats = document.getElementById('checkout-seats');
-  const checkoutTotal = document.getElementById('checkout-total');
-
-  const unitPrice = sched.ticket_price || 0;
-  const total = unitPrice * seats.length;
-
-  if (checkoutOp) checkoutOp.textContent = sched.operator || 'EaseTraveling Partner';
-  if (checkoutRoute) checkoutRoute.textContent = `${sched.from_city || 'Quetta'} → ${sched.to_city || 'Karachi'}`;
-  if (checkoutTime) checkoutTime.textContent = sched.departure_time || '07:30 AM';
-  if (checkoutSeats) checkoutSeats.textContent = seats.join(', ');
-  if (checkoutTotal) checkoutTotal.textContent = formatPrice(total);
-
-  // Generate passenger inputs per seat
   container.innerHTML = seats.map((seatId, idx) => `
     <div class="passenger-box">
-      <div style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.75rem; color: var(--primary);">
-        Passenger ${idx + 1} (Seat ${escapeHtml(seatId)})
+      <div style="font-size: 0.92rem; font-weight: 800; margin-bottom: 0.7rem; color: var(--royal);">
+        ${state.lang === 'ur' ? `مسافر ${idx + 1} (سیٹ ${escapeHtml(seatId)})` : `Passenger ${idx + 1} (Seat ${escapeHtml(seatId)})`}
       </div>
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.85rem;">
         <div class="form-group">
-          <label class="form-label" for="pass-name-${idx}">Full Name</label>
-          <input type="text" id="pass-name-${idx}" class="form-control"
-            value="${idx === 0 && state.user ? escapeHtml(state.user.name) : ''}"
-            placeholder="e.g. Muhammad Ali" required minlength="2">
+          <label class="form-label" for="pass-name-${idx}">${escapeHtml(t('checkout.fullName'))}</label>
+          <input type="text" id="pass-name-${idx}" class="form-control" value="${idx === 0 && state.user ? escapeHtml(state.user.name) : ''}" placeholder="Muhammad Ali" required minlength="2">
         </div>
         <div class="form-group">
-          <label class="form-label" for="pass-cnic-${idx}">CNIC (13 digits)</label>
-          <input type="text" id="pass-cnic-${idx}" class="form-control"
-            value="${idx === 0 && state.user ? escapeHtml(state.user.cnic) : ''}"
-            placeholder="12345-1234567-1" required pattern="^[0-9]{5}-[0-9]{7}-[0-9]$">
-          <small style="font-size: 0.72rem; color: var(--text-muted);">Format: 12345-1234567-1</small>
+          <label class="form-label" for="pass-cnic-${idx}">${escapeHtml(t('auth.cnic'))}</label>
+          <input type="text" id="pass-cnic-${idx}" class="form-control" value="${idx === 0 && state.user ? escapeHtml(state.user.cnic) : ''}" placeholder="12345-1234567-1" required pattern="^[0-9]{5}-[0-9]{7}-[0-9]$">
         </div>
+        ${idx === 0 ? `
+          <div class="form-group">
+            <label class="form-label" for="pass-phone-0">${escapeHtml(t('auth.phone'))}</label>
+            <input type="tel" id="pass-phone-0" class="form-control" value="${state.user ? escapeHtml(state.user.phone || '') : ''}" placeholder="0300-1234567" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pass-email-0">${escapeHtml(t('auth.email'))}</label>
+            <input type="email" id="pass-email-0" class="form-control" value="${state.user ? escapeHtml(state.user.email || '') : ''}" placeholder="name@example.com">
+          </div>
+        ` : ''}
       </div>
+    </div>
   `).join('');
 
-  // Attach CNIC auto-masking to passenger inputs
   seats.forEach((_, idx) => {
     const cnicInput = document.getElementById(`pass-cnic-${idx}`);
     if (cnicInput) attachCNICMask(cnicInput);
@@ -1092,88 +1372,69 @@ async function handlePassengerPaymentSubmit(e) {
   e.preventDefault();
   const sched = state.currentSchedule;
   const seats = state.selectedSeats;
-
-  if (!sched || seats.length === 0) {
-    showToast('Please select seats first', 'error');
-    navigateTo('search');
+  if (!sched || !seats.length) {
+    navigateTo('rides');
     return;
   }
 
-  // Validate passenger inputs
   const passengers = [];
   const cnicRegex = /^[0-9]{5}-[0-9]{7}-[0-9]$/;
+  const leadPhone = document.getElementById('pass-phone-0')?.value.trim() || '0300-1234567';
+  const leadEmail = document.getElementById('pass-email-0')?.value.trim() || (state.user ? state.user.email : 'guest@easytravel.pk');
 
   for (let i = 0; i < seats.length; i++) {
     const nameInput = document.getElementById(`pass-name-${i}`);
     const cnicInput = document.getElementById(`pass-cnic-${i}`);
-
     const name = nameInput ? nameInput.value.trim() : '';
     const cnic = cnicInput ? cnicInput.value.trim() : '';
 
-    if (!name || name.length < 2) {
-      showToast(`Please enter a valid name for Passenger ${i + 1}`, 'error');
-      if (nameInput) nameInput.focus();
+    if (name.length < 2) {
+      showToast(state.lang === 'ur' ? `مسافر ${i + 1} کا صحیح نام درج کریں` : `Enter valid name for Passenger ${i + 1}`, 'error');
       return;
     }
-
-    if (!cnic || !cnicRegex.test(cnic)) {
-      showToast(`Invalid CNIC for Passenger ${i + 1}. Format required: 12345-1234567-1`, 'error');
-      if (cnicInput) cnicInput.focus();
+    if (!cnicRegex.test(cnic)) {
+      showToast(state.lang === 'ur' ? `مسافر ${i + 1} کا شناختی کارڈ غلط ہے (12345-1234567-1)` : `Invalid CNIC for Passenger ${i + 1} (12345-1234567-1)`, 'error');
       return;
     }
-
-    passengers.push({
-      seatId: seats[i],
-      name,
-      cnic,
-    });
+    passengers.push({ seatId: seats[i], name, cnic, phone: leadPhone, email: leadEmail });
   }
 
-  const selectedPaymentRadio = document.querySelector('input[name="payment_method"]:checked');
-  const paymentMethod = selectedPaymentRadio ? selectedPaymentRadio.value : 'EasyPaisa';
-  const transIdInput = document.getElementById('pay-trans-id');
-  const transactionId = transIdInput ? transIdInput.value.trim() : null;
+  const paymentMethod = document.querySelector('input[name="payment_method"]:checked')?.value || 'EasyPaisa';
+  const transactionId = document.getElementById('pay-trans-id')?.value.trim();
+  if (!transactionId) {
+    showToast(state.lang === 'ur' ? 'براہ کرم ٹرانزیکشن ریفرنس درج کریں' : 'Please enter your Transaction Reference ID', 'error');
+    return;
+  }
 
   const submitBtn = document.getElementById('btn-submit-booking');
-  if (submitBtn) {
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Processing Payment & Issuing Ticket...';
-  }
+  if (submitBtn) submitBtn.disabled = true;
 
   try {
-    const bookingPayload = {
+    const res = await apiCall('/api/bookings/bus', 'POST', {
       scheduleId: sched.schedule_id,
+      travelDate: sched.travel_date,
       passengers,
       paymentMethod,
       transactionId,
-    };
-
-    const res = await apiCall('/api/bookings/bus', 'POST', bookingPayload, false);
+    });
 
     clearSeatTimer();
     state.selectedSeats = [];
-    state.lastBooking = {
-      ...res,
-      passengers,
-      paymentMethod,
-      schedule: sched,
-    };
+    state.lastBooking = { ...res, passengers, paymentMethod, transactionId, schedule: sched };
     localStorage.setItem('et_active_booking', JSON.stringify(state.lastBooking));
 
-    showToast('Booking Confirmed! Your E-Ticket has been issued.', 'success');
+    showToast(
+      state.lang === 'ur' ? 'بکنگ موصول ہو گئی! اسٹیٹس: تصدیق کے زیر التواء' : 'Booking submitted! Status: Pending Verification',
+      'success'
+    );
     navigateTo('ticket');
-  } catch (err) {
-    // Error toast shown by apiCall
   } finally {
-    if (submitBtn) {
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Pay Now & Confirm Booking';
-    }
+    if (submitBtn) submitBtn.disabled = false;
   }
 }
 
 // ============================================================================
-// 7. E-Ticket View
+// 5. E-Ticket / Booking Confirmation View
 // ============================================================================
 function renderTicketView() {
   let booking = state.lastBooking;
@@ -1181,9 +1442,8 @@ function renderTicketView() {
     try {
       const saved = localStorage.getItem('et_active_booking');
       if (saved) booking = JSON.parse(saved);
-    } catch (e) {}
+    } catch {}
   }
-
   if (!booking) {
     navigateTo('find-booking');
     return;
@@ -1194,93 +1454,120 @@ function renderTicketView() {
   document.getElementById('ticket-amount-val').textContent = formatPrice(booking.totalAmount || 0);
   document.getElementById('ticket-method-val').textContent = booking.paymentMethod || 'EasyPaisa';
 
-  const routeStr = booking.sourceCity && booking.destinationCity
+  const statusText = booking.status || booking.booking_status || 'Pending Verification';
+  const statusEl = document.getElementById('ticket-status-val');
+  if (statusEl) {
+    statusEl.textContent = translateStatus(statusText);
+    statusEl.className = `badge ${getStatusBadgeClass(statusText)}`;
+  }
+
+  const transWrap = document.getElementById('ticket-trans-wrap');
+  if (transWrap) {
+    transWrap.textContent = booking.transactionId ? ` · Ref: ${booking.transactionId}` : '';
+  }
+
+  const routeStr = booking.route || (booking.sourceCity && booking.destinationCity
     ? `${booking.sourceCity} → ${booking.destinationCity}`
-    : (booking.schedule ? `${booking.schedule.from_city} → ${booking.schedule.to_city}` : 'Intercity Express');
+    : (booking.schedule ? `${booking.schedule.from_city} → ${booking.schedule.to_city}` : 'EasyTravel Route'));
   document.getElementById('ticket-route-val').textContent = routeStr;
 
-  const timeStr = booking.departureTime || (booking.schedule ? booking.schedule.departure_time : '07:30 AM');
-  document.getElementById('ticket-time-val').textContent = timeStr;
+  const timeStr = booking.departureTime || (booking.schedule ? booking.schedule.departure_time : '-');
+  document.getElementById('ticket-time-val').textContent = `${booking.travelDate ? formatDate(booking.travelDate) + ' · ' : ''}${timeStr}`;
 
   const listContainer = document.getElementById('ticket-passenger-list');
   if (listContainer) {
     const pList = booking.passengers || [];
     listContainer.innerHTML = pList.map((p, i) => `
-      <div style="display: flex; justify-content: space-between; padding: 0.45rem 0; border-bottom: 1px solid var(--border);">
-        <span><strong>${i + 1}. ${escapeHtml(p.name)}</strong> (CNIC: ${escapeHtml(p.cnic)})</span>
-        <strong style="color: var(--primary);">Seat ${escapeHtml(p.seatId)}</strong>
+      <div style="display:flex; justify-content:space-between; padding:0.45rem 0; border-bottom:1px solid var(--border);">
+        <span><strong>${i + 1}. ${escapeHtml(p.name)}</strong> (${escapeHtml(p.cnic || '')})</span>
+        <strong style="color:var(--royal);">${escapeHtml(p.seatLabel || ('Seat ' + (p.seatId || p.seat || '')))}</strong>
       </div>
     `).join('');
   }
 }
 
 // ============================================================================
-// 8. 2D Cars
+// 6. 2D Car Booking (Toyota Corolla GLi, Grande, Fielder)
 // ============================================================================
-async function loadCars(startDate = null, endDate = null) {
-  const container = document.getElementById('cars-grid-container');
-  if (!container) return;
-
-  container.innerHTML = '<div class="spinner"></div>';
-
-  try {
-    const params = new URLSearchParams();
-    if (startDate) params.set('start', startDate);
-    if (endDate) params.set('end', endDate);
-
-    const cars = await apiCall(`/api/cars?${params.toString()}`, 'GET', null, false, true);
-
-    if (!cars || cars.length === 0) {
-      container.innerHTML = `
-        <div class="empty-state" style="grid-column: 1 / -1;">
-          <div class="empty-icon">🚗</div>
-          <h3>No Cars Available</h3>
-          <p>All vehicles are currently booked for the selected dates. Please adjust your dates.</p>
-        </div>
-      `;
-      return;
-    }
-
-    container.innerHTML = cars.map((car) => renderCarCardHtml(car)).join('');
-  } catch (err) {
-    container.innerHTML = '<div class="empty-state" style="grid-column: 1 / -1;">Failed to load rental cars.</div>';
+function initCarFilterDefaults() {
+  const startEl = document.getElementById('car-start-date');
+  const today = new Date().toISOString().split('T')[0];
+  if (startEl) {
+    startEl.min = today;
+    if (!startEl.value) startEl.value = today;
   }
 }
 
-function renderCarCardHtml(car) {
-  const featuresHtml = (car.features || []).map((f) => `
-    <span class="car-feature-pill">${escapeHtml(f)}</span>
-  `).join('');
+function getCarRouteFares(routeStr) {
+  const isSukkur = String(routeStr || '').toLowerCase().includes('sukkur');
+  return isSukkur
+    ? { key: 'sukkur', label: t('car.routeSukkur'), front: 11000, back: 10000, complete: 40000 }
+    : { key: 'khuzdar', label: t('car.routeKhuzdar'), front: 8500, back: 7500, complete: 30000 };
+}
+
+async function loadCars() {
+  const container = document.getElementById('cars-grid-container');
+  if (!container) return;
+  container.innerHTML = '<div class="spinner"></div>';
+
+  const route = document.getElementById('car-route-filter')?.value || 'Quetta - Khuzdar';
+  const date = document.getElementById('car-start-date')?.value || new Date().toISOString().split('T')[0];
+
+  try {
+    const cars = await apiCall('/api/cars', 'GET', null, false, true);
+    if (!cars || !cars.length) {
+      container.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><h3>No 2D Cars Available</h3></div>';
+      return;
+    }
+
+    const cards = await Promise.all(cars.map(async (car) => {
+      let bookedSeats = [];
+      try {
+        const seatRes = await apiCall(`/api/cars/booked-seats?carId=${encodeURIComponent(car.car_id)}&route=${encodeURIComponent(route)}&date=${encodeURIComponent(date)}`, 'GET', null, false, true);
+        bookedSeats = seatRes.bookedSeats || [];
+      } catch {}
+      return renderCarCardHtml(car, route, bookedSeats);
+    }));
+
+    container.innerHTML = cards.join('');
+  } catch {
+    container.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">Unable to load cars.</div>';
+  }
+}
+
+function renderCarCardHtml(car, route, bookedSeats = []) {
+  const fares = getCarRouteFares(route);
+  const availCount = Math.max(0, 4 - bookedSeats.length);
+  const seatsText = state.lang === 'ur' ? `${availCount} / 4 سیٹیں خالی` : `${availCount} / 4 Seats Free`;
+  const bookLabel = state.lang === 'ur' ? 'سیٹ / کار بک کریں ←' : 'Select Seat / Book →';
 
   return `
     <div class="car-card">
       <div class="car-image-box">
-        <img class="car-image" src="${escapeHtml(car.image_2d_url)}" alt="${escapeHtml(car.model)}"
-          onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
-        <div class="car-fallback-icon" style="display: none;">🚗</div>
+        <img class="car-image" src="${escapeHtml(car.image_2d_url)}" alt="${escapeHtml(car.model)}" onerror="this.src='/assets/images/corolla-gli.jpg'">
       </div>
       <div class="car-card-body">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem; margin-bottom:0.4rem;">
           <div>
-            <h3 style="font-size: 1.25rem;">${escapeHtml(car.model)}</h3>
-            <span style="font-size: 0.85rem; color: var(--text-muted);">${escapeHtml(car.type)}</span>
+            <h3 style="font-size:1.15rem;">${escapeHtml(car.model)}</h3>
+            <span style="font-size:0.82rem; color:var(--text-muted);">${escapeHtml(car.type)}</span>
           </div>
-          <span class="badge badge-seater">💺 ${car.seats} Seats</span>
+          <span class="badge ${availCount > 0 ? 'badge-confirmed' : 'badge-cancelled'}">${escapeHtml(seatsText)}</span>
         </div>
 
         <div class="car-features-list">
-          ${featuresHtml}
+          ${(car.features || []).slice(0, 4).map((f) => `<span class="car-feature-pill">${escapeHtml(f)}</span>`).join('')}
         </div>
 
-        <div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; padding-top: 1rem; border-top: 1px solid var(--border);">
-          <div>
-            <span class="price-sub">Daily Rate</span>
-            <span class="price-tag">${formatPrice(car.daily_rate)}</span>
-          </div>
-          <button class="btn btn-primary btn-sm" onclick="openCarModal('${escapeHtml(car.car_id)}')">
-            Book Car →
-          </button>
+        <div style="font-size:0.84rem; background:var(--surface-alt); border:1px solid var(--border); border-radius:8px; padding:0.65rem 0.85rem; margin-bottom:0.9rem;">
+          <div style="display:flex; justify-content:space-between;"><span>${escapeHtml(t('car.frontSeat'))}:</span><strong>${formatPrice(fares.front)}</strong></div>
+          <div style="display:flex; justify-content:space-between;"><span>${escapeHtml(t('car.backSeat'))}:</span><strong>${formatPrice(fares.back)}</strong></div>
+          <div style="display:flex; justify-content:space-between; color:var(--royal);"><span>${escapeHtml(t('car.completeCar'))}:</span><strong>${formatPrice(fares.complete)}</strong></div>
         </div>
+
+        <button type="button" class="btn btn-primary" style="width:100%; margin-top:auto;" onclick="openCarModal('${escapeHtml(car.car_id)}')" ${availCount === 0 ? 'disabled' : ''}>
+          ${availCount === 0 ? (state.lang === 'ur' ? 'مکمل بک ہے' : 'Fully Booked') : escapeHtml(bookLabel)}
+        </button>
       </div>
     </div>
   `;
@@ -1293,263 +1580,282 @@ window.openCarModal = async function(carId) {
     if (!car) return;
 
     state.currentCar = car;
+    state.carSelectedSeats = [];
 
-    const modal = document.getElementById('car-modal');
     document.getElementById('car-modal-id').value = car.car_id;
     document.getElementById('car-modal-model').textContent = car.model;
-    document.getElementById('car-modal-type').textContent = car.type;
-    document.getElementById('car-modal-rate').textContent = formatPrice(car.daily_rate);
+    document.getElementById('car-modal-type').textContent = `${car.type} · 4 Passengers · 1 Luggage / Passenger`;
+
+    const routeFilter = document.getElementById('car-route-filter')?.value || 'Quetta - Khuzdar';
+    document.getElementById('car-book-route').value = routeFilter;
 
     const today = new Date().toISOString().split('T')[0];
-    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
-
+    const dateVal = document.getElementById('car-start-date')?.value || today;
     const startInput = document.getElementById('car-book-start');
-    const endInput = document.getElementById('car-book-end');
-
     startInput.min = today;
-    startInput.value = today;
-    endInput.min = today;
-    endInput.value = tomorrow;
+    startInput.value = dateVal;
 
-    updateCarCalculation();
-    modal.classList.add('open');
-  } catch (err) {
-    showToast('Failed to initialize car booking', 'error');
+    const completeToggle = document.getElementById('car-complete-toggle');
+    if (completeToggle) completeToggle.checked = false;
+
+    if (state.user) {
+      document.getElementById('car-pass-name').value = state.user.name || '';
+      document.getElementById('car-pass-phone').value = state.user.phone || '';
+      document.getElementById('car-pass-cnic').value = state.user.cnic || '';
+    }
+
+    await refreshCarModalBookedSeats();
+    document.getElementById('car-modal').classList.add('open');
+  } catch {
+    showToast('Failed to open car booking modal', 'error');
   }
 };
 
-function updateCarCalculation() {
-  const car = state.currentCar;
-  if (!car) return;
+async function refreshCarModalBookedSeats() {
+  const carId = document.getElementById('car-modal-id')?.value;
+  const route = document.getElementById('car-book-route')?.value || 'Quetta - Khuzdar';
+  const date = document.getElementById('car-book-start')?.value || new Date().toISOString().split('T')[0];
+  if (!carId) return;
 
-  const startVal = document.getElementById('car-book-start').value;
-  const endVal = document.getElementById('car-book-end').value;
-
-  const start = new Date(startVal);
-  const end = new Date(endVal);
-
-  let days = 1;
-  if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && end > start) {
-    const diff = end.getTime() - start.getTime();
-    days = Math.max(1, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+  try {
+    const res = await apiCall(`/api/cars/booked-seats?carId=${encodeURIComponent(carId)}&route=${encodeURIComponent(route)}&date=${encodeURIComponent(date)}`, 'GET', null, false, true);
+    state.carReservedSeats = (res.bookedSeats || []).map(Number);
+  } catch {
+    state.carReservedSeats = [];
   }
 
-  const total = days * car.daily_rate;
-  document.getElementById('car-calc-days').textContent = `${days} day${days > 1 ? 's' : ''}`;
-  document.getElementById('car-calc-total').textContent = formatPrice(total);
+  state.carSelectedSeats = state.carSelectedSeats.filter((s) => !state.carReservedSeats.includes(s));
+  const completeToggle = document.getElementById('car-complete-toggle');
+  if (completeToggle) {
+    completeToggle.disabled = state.carReservedSeats.length > 0;
+    if (state.carReservedSeats.length > 0) completeToggle.checked = false;
+  }
+
+  updateCarModalPricing();
+}
+
+function updateCarModalPricing() {
+  const route = document.getElementById('car-book-route')?.value || 'Quetta - Khuzdar';
+  const fares = getCarRouteFares(route);
+  const completeToggle = document.getElementById('car-complete-toggle');
+  const isComplete = completeToggle && completeToggle.checked && state.carReservedSeats.length === 0;
+
+  if (isComplete) {
+    state.carSelectedSeats = [1, 2, 3, 4];
+  }
+
+  for (let s = 1; s <= 4; s++) {
+    const btn = document.getElementById(`car-seat-btn-${s}`);
+    const priceEl = document.getElementById(`car-seat-price-${s}`);
+    if (!btn) continue;
+
+    const isReserved = state.carReservedSeats.includes(s);
+    const isSelected = state.carSelectedSeats.includes(s);
+
+    btn.disabled = isReserved;
+    btn.classList.toggle('reserved', isReserved);
+    btn.classList.toggle('selected', !isReserved && isSelected);
+
+    if (priceEl) {
+      if (isReserved) priceEl.textContent = state.lang === 'ur' ? 'بک شدہ' : 'Reserved';
+      else priceEl.textContent = formatPrice(s === 1 ? fares.front : fares.back);
+    }
+  }
+
+  let total = 0;
+  if (isComplete || state.carSelectedSeats.length === 4) {
+    total = fares.complete;
+  } else {
+    state.carSelectedSeats.forEach((s) => { total += s === 1 ? fares.front : fares.back; });
+  }
+
+  const seatsEl = document.getElementById('car-calc-seats');
+  const totalEl = document.getElementById('car-calc-total');
+  if (seatsEl) {
+    if (!state.carSelectedSeats.length) seatsEl.textContent = '-';
+    else if (state.carSelectedSeats.length === 4) seatsEl.textContent = t('car.completeCar');
+    else seatsEl.textContent = state.carSelectedSeats.map((s) => (s === 1 ? t('car.frontSeat') : `${t('car.backSeat')} (${s})`)).join(', ');
+  }
+  if (totalEl) totalEl.textContent = formatPrice(total);
 }
 
 async function handleCarBookingSubmit(e) {
   e.preventDefault();
   const carId = document.getElementById('car-modal-id').value;
-  const startDate = document.getElementById('car-book-start').value;
-  const endDate = document.getElementById('car-book-end').value;
+  const route = document.getElementById('car-book-route').value;
+  const travelDate = document.getElementById('car-book-start').value;
+  const isCompleteCar = document.getElementById('car-complete-toggle').checked;
+  const passengerName = document.getElementById('car-pass-name').value.trim();
+  const passengerPhone = document.getElementById('car-pass-phone').value.trim();
+  const passengerCnic = document.getElementById('car-pass-cnic').value.trim();
   const paymentMethod = document.getElementById('car-payment-method').value;
-  const transactionId = document.getElementById('car-trans-id').value;
+  const transactionId = document.getElementById('car-trans-id').value.trim();
+
+  const seats = isCompleteCar ? [1, 2, 3, 4] : [...state.carSelectedSeats];
+  if (!seats.length) {
+    showToast(state.lang === 'ur' ? 'کم از کم ایک سیٹ یا مکمل کار منتخب کریں' : 'Please select at least one seat or Complete Car.', 'error');
+    return;
+  }
+  if (!/^[0-9]{5}-[0-9]{7}-[0-9]$/.test(passengerCnic)) {
+    showToast(state.lang === 'ur' ? 'شناختی کارڈ نمبر درست فارمیٹ میں درج کریں (12345-1234567-1)' : 'Enter valid CNIC (12345-1234567-1)', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('btn-submit-car');
+  if (btn) btn.disabled = true;
 
   try {
     const res = await apiCall('/api/cars/book', 'POST', {
       carId,
-      startDate,
-      endDate,
+      route,
+      travelDate,
+      seats,
+      isCompleteCar,
+      passengerName,
+      passengerPhone,
+      passengerCnic,
       paymentMethod,
       transactionId,
     });
 
-    const modal = document.getElementById('car-modal');
-    modal.classList.remove('open');
+    document.getElementById('car-modal').classList.remove('open');
+    state.lastBooking = {
+      ...res,
+      passengers: [{
+        name: passengerName,
+        cnic: passengerCnic,
+        seatLabel: seats.length === 4 ? t('car.completeCar') : seats.map((s) => (s === 1 ? t('car.frontSeat') : `Seat ${s}`)).join(', '),
+      }],
+    };
+    localStorage.setItem('et_active_booking', JSON.stringify(state.lastBooking));
 
-    showToast(`Car booking confirmed! Ref: ${res.bookingRef}`, 'success');
-
-    // Display receipt inside Find Booking / Alert
-    navigateTo('my-bookings');
-  } catch (err) {
-    // Handled in apiCall
+    showToast(
+      state.lang === 'ur' ? `کار بکنگ جمع ہو گئی! ریفرنس: ${res.bookingRef}` : `Car booking submitted! Ref: ${res.bookingRef}`,
+      'success'
+    );
+    navigateTo('ticket');
+  } catch {
+    await refreshCarModalBookedSeats();
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
 // ============================================================================
-// 9. Find Another Booking
+// 7. Find Booking & My Bookings
 // ============================================================================
 async function handleFindBookingSubmit(e) {
   e.preventDefault();
   const ref = document.getElementById('find-ref').value.trim();
   const email = document.getElementById('find-email').value.trim();
   const resultsContainer = document.getElementById('find-booking-results');
+  if (!ref && !email) {
+    showToast(state.lang === 'ur' ? 'ریفرنس نمبر یا ای میل درج کریں' : 'Enter a reference or email', 'error');
+    return;
+  }
 
   resultsContainer.innerHTML = '<div class="spinner"></div>';
-
   try {
     const params = new URLSearchParams();
     if (ref) params.set('reference', ref);
     if (email) params.set('email', email);
-
     const bookings = await apiCall(`/api/bookings/find?${params.toString()}`);
-
-    if (!bookings || bookings.length === 0) {
-      resultsContainer.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-icon">🔎</div>
-          <h3>No Booking Found</h3>
-          <p>Please double-check your booking reference/ticket number and email.</p>
-        </div>
-      `;
-      return;
-    }
-
     resultsContainer.innerHTML = bookings.map((b) => renderBookingCardHtml(b, false)).join('');
-  } catch (err) {
-    resultsContainer.innerHTML = '<div class="empty-state">No matching booking found.</div>';
+  } catch {
+    resultsContainer.innerHTML = `<div class="empty-state"><h3>${state.lang === 'ur' ? 'کوئی بکنگ نہیں ملی' : 'No matching booking found'}</h3></div>`;
   }
 }
 
 function renderBookingCardHtml(b, showCancelAction = false) {
-  const isBus = b.booking_type === 'bus';
-  const isActive = b.ticket_status === 'Active';
-  const canCancel = isBus && isActive && b.minutes_to_departure !== undefined && b.minutes_to_departure >= 60;
+  const status = b.ticket_status || b.booking_status || b.status || 'Pending Verification';
+  const badgeClass = getStatusBadgeClass(status);
+  const canCancel = showCancelAction && b.booking_type === 'bus' && (status === 'Confirmed' || status === 'Pending Verification');
 
   const itemsHtml = (b.items || []).map((item) => {
-    if (isBus) {
+    if (b.booking_type === 'bus' || b.type === 'bus') {
       return `
-        <div style="font-size: 0.88rem; padding: 0.35rem 0; border-bottom: 1px dashed var(--border); display: flex; justify-content: space-between;">
-          <span><strong>${escapeHtml(item.passenger_name)}</strong> · ${escapeHtml(item.source_city || '')} → ${escapeHtml(item.destination_city || '')} (${escapeHtml(item.departure_time || '')})</span>
-          <strong style="color: var(--primary);">Seat ${escapeHtml(item.seat_number)}</strong>
-        </div>
-      `;
-    } else {
-      return `
-        <div style="font-size: 0.88rem; padding: 0.35rem 0; border-bottom: 1px dashed var(--border); display: flex; justify-content: space-between;">
-          <span><strong>${escapeHtml(item.car_model)}</strong> (${escapeHtml(item.rental_start_date)} to ${escapeHtml(item.rental_end_date)})</span>
-          <strong>${formatPrice(item.price)}</strong>
+        <div style="font-size:0.88rem; padding:0.35rem 0; border-bottom:1px dashed var(--border); display:flex; justify-content:space-between;">
+          <span><strong>${escapeHtml(item.passenger_name)}</strong> · ${escapeHtml(item.source_city || b.from_city || '')} → ${escapeHtml(item.destination_city || b.to_city || '')} (${escapeHtml(item.departure_time || b.departure_time || '')})</span>
+          <strong style="color:var(--royal);">Seat ${escapeHtml(item.seat_number)}</strong>
         </div>
       `;
     }
+    return `
+      <div style="font-size:0.88rem; padding:0.35rem 0; border-bottom:1px dashed var(--border); display:flex; justify-content:space-between;">
+        <span><strong>${escapeHtml(item.car_model || b.carModel || '2D Car')}</strong> · ${escapeHtml(item.route || b.route || '')} (${escapeHtml(item.seats || (b.seats || []).join(', '))})</span>
+        <strong>${formatPrice(item.price || b.total_amount)}</strong>
+      </div>
+    `;
   }).join('');
-
-  let cancelBlock = '';
-  if (showCancelAction && isBus) {
-    if (isActive) {
-      if (canCancel) {
-        cancelBlock = `
-          <button class="btn btn-danger btn-sm" onclick="promptCancelTicket('${escapeHtml(b.ticket_number)}')">
-            Cancel Ticket (10% Fee)
-          </button>
-        `;
-      } else {
-        cancelBlock = `
-          <span style="font-size: 0.78rem; color: var(--danger); font-weight: 600;">
-            Non-refundable: Departure is in less than 1 hour (${b.minutes_to_departure || 0} mins left).
-          </span>
-        `;
-      }
-    }
-  }
 
   return `
     <div class="booking-item-card">
       <div class="booking-item-header">
         <div>
-          <span class="badge ${b.booking_type === 'bus' ? 'badge-seater' : 'badge-sleeper'}">${escapeHtml(b.booking_type)}</span>
-          <span style="font-weight: 800; font-family: monospace; margin-left: 0.5rem; font-size: 1.05rem;">${escapeHtml(b.booking_ref)}</span>
-          ${b.ticket_number ? `<span style="color: var(--text-muted); font-size: 0.85rem; margin-left: 0.5rem;">(${escapeHtml(b.ticket_number)})</span>` : ''}
+          <span class="badge ${b.booking_type === 'bus' || b.type === 'bus' ? 'badge-seater' : 'badge-sleeper'}">${escapeHtml((b.booking_type || b.type || 'bus').toUpperCase())}</span>
+          <strong style="font-family:monospace; margin:0 0.45rem;">${escapeHtml(b.booking_ref || b.id)}</strong>
+          ${b.ticket_number ? `<span style="font-size:0.82rem; color:var(--text-muted);">(${escapeHtml(b.ticket_number)})</span>` : ''}
         </div>
-        <div>
-          <span class="badge ${isActive ? 'badge-active' : 'badge-cancelled'}">${escapeHtml(b.ticket_status || b.booking_status)}</span>
-        </div>
+        <span class="badge ${badgeClass}">${escapeHtml(translateStatus(status))}</span>
       </div>
-
-      <div style="margin-bottom: 1rem;">
-        ${itemsHtml}
-      </div>
-
-      <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 0.75rem;">
+      <div style="margin-bottom:0.85rem;">${itemsHtml}</div>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.65rem; border-top:1px solid var(--border); padding-top:0.75rem;">
         <div>
-          <span style="font-size: 0.75rem; color: var(--text-muted); display: block;">Booked on ${formatDateTime(b.created_at)}</span>
-          <strong style="font-size: 1.25rem; color: var(--primary);">${formatPrice(b.total_amount)}</strong>
+          <span style="font-size:0.78rem; color:var(--text-muted); display:block;">${escapeHtml(b.payment_method || b.paymentMethod || '')} · ${formatDateTime(b.created_at || b.createdAt)}</span>
+          <strong style="font-size:1.2rem; color:var(--royal);">${formatPrice(b.total_amount || (b.amount && b.amount.total) || 0)}</strong>
         </div>
-
-        <div>
-          ${cancelBlock}
-        </div>
+        ${canCancel ? `<button type="button" class="btn btn-danger btn-sm" onclick="promptCancelTicket('${escapeHtml(b.ticket_number || b.id)}')">${state.lang === 'ur' ? 'ٹکٹ منسوخ کریں' : 'Cancel Booking'}</button>` : ''}
       </div>
     </div>
   `;
 }
 
-// ============================================================================
-// 10. My Bookings (Logged In)
-// ============================================================================
 async function loadMyBookings() {
   const container = document.getElementById('my-bookings-container');
   if (!container) return;
-
   container.innerHTML = '<div class="spinner"></div>';
 
   try {
     const bookings = await apiCall('/api/bookings/mine', 'GET', null, true);
-
-    if (!bookings || bookings.length === 0) {
-      container.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-icon">🎟️</div>
-          <h3>No Bookings Found</h3>
-          <p>You have not made any bookings with this account yet.</p>
-          <button onclick="navigateTo('home')" class="btn btn-primary" style="margin-top: 1rem;">Book a Journey</button>
-        </div>
-      `;
+    if (!bookings || !bookings.length) {
+      container.innerHTML = `<div class="empty-state"><div class="empty-icon">🎟️</div><h3>${state.lang === 'ur' ? 'کوئی بکنگ موجود نہیں' : 'No Bookings Yet'}</h3><button type="button" onclick="navigateTo('rides')" class="btn btn-primary" style="margin-top:0.85rem;">${escapeHtml(t('hero.ctaBus'))}</button></div>`;
       return;
     }
-
     container.innerHTML = bookings.map((b) => renderBookingCardHtml(b, true)).join('');
-  } catch (err) {
-    container.innerHTML = '<div class="empty-state">Please sign in to view your bookings.</div>';
+  } catch {
+    container.innerHTML = '<div class="empty-state">Sign in to view your bookings.</div>';
   }
 }
 
 window.promptCancelTicket = async function(ticketNumber) {
-  const confirmed = window.confirm(`Are you sure you want to cancel ticket ${ticketNumber}?\n\nA 10% cancellation fee will be deducted and the remaining 90% refunded.`);
-  if (!confirmed) return;
-
   try {
-    const res = await apiCall('/api/bookings/cancel', 'POST', {
-      ticketNumber,
-      reason: 'Customer initiated online cancellation',
-    }, true);
-
-    showToast(`Ticket cancelled. Refund amount: ${formatPrice(res.refund_amount)} (Fee: ${formatPrice(res.cancellation_fee)})`, 'success');
+    const res = await apiCall('/api/bookings/cancel', 'POST', { ticketNumber, reason: 'Customer cancelled online' }, true);
+    showToast(
+      state.lang === 'ur' ? `بکنگ منسوخ کر دی گئی۔ واپسی: ${formatPrice(res.refund_amount)}` : `Cancelled. Refund: ${formatPrice(res.refund_amount)}`,
+      'success'
+    );
     loadMyBookings();
-  } catch (err) {
-    // Handled in apiCall
-  }
+  } catch {}
 };
 
 // ============================================================================
-// 11. Login / Register Forms
+// 8. Auth & Contact Form Handlers
 // ============================================================================
 async function handleLoginSubmit(e) {
   e.preventDefault();
   const email = document.getElementById('login-email').value.trim();
   const password = document.getElementById('login-password').value;
-
   try {
     const res = await apiCall('/api/auth/login', 'POST', { email, password });
     state.token = res.token;
     state.user = res.user;
-
     localStorage.setItem('et_token', res.token);
     localStorage.setItem('et_user', JSON.stringify(res.user));
-
     updateAuthUI();
     closeAuthModal();
-    showToast(`Welcome back, ${res.user.name}!`, 'success');
-
-    // If on my bookings, refresh
-    if (window.location.hash === '#my-bookings') {
-      loadMyBookings();
-    }
-  } catch (err) {
-    // Handled in apiCall
-  }
+    showToast(state.lang === 'ur' ? `خوش آمدید، ${res.user.name}!` : `Welcome back, ${res.user.name}!`, 'success');
+    if (window.location.hash === '#my-bookings') loadMyBookings();
+  } catch {}
 }
 
 async function handleRegisterSubmit(e) {
@@ -1561,358 +1867,130 @@ async function handleRegisterSubmit(e) {
   const cnic = document.getElementById('reg-cnic').value.trim();
   const currentAddress = document.getElementById('reg-address').value.trim();
 
-  const cnicRegex = /^[0-9]{5}-[0-9]{7}-[0-9]$/;
-  if (!cnicRegex.test(cnic)) {
-    showToast('Invalid CNIC format. Please use 12345-1234567-1', 'error');
-    return;
-  }
-
-  if (password.length < 8) {
-    showToast('Password must be at least 8 characters long', 'error');
+  if (!/^[0-9]{5}-[0-9]{7}-[0-9]$/.test(cnic)) {
+    showToast(state.lang === 'ur' ? 'شناختی کارڈ نمبر 12345-1234567-1 فارمیٹ میں لکھیں' : 'Invalid CNIC format (12345-1234567-1)', 'error');
     return;
   }
 
   try {
-    const res = await apiCall('/api/auth/register', 'POST', {
-      name,
-      email,
-      password,
-      phone,
-      cnic,
-      currentAddress,
-    });
-
+    const res = await apiCall('/api/auth/register', 'POST', { name, email, password, phone, cnic, currentAddress });
     state.token = res.token;
     state.user = res.user;
-
     localStorage.setItem('et_token', res.token);
     localStorage.setItem('et_user', JSON.stringify(res.user));
-
     updateAuthUI();
     closeAuthModal();
-    showToast(`Account created successfully! Welcome, ${res.user.name}.`, 'success');
-  } catch (err) {
-    // Handled in apiCall
-  }
+    showToast(state.lang === 'ur' ? `اکاؤنٹ بن گیا! خوش آمدید ${res.user.name}` : `Account created! Welcome, ${res.user.name}.`, 'success');
+  } catch {}
 }
 
-// ============================================================================
-// 12. Contact Form
-// ============================================================================
 async function handleContactSubmit(e) {
   e.preventDefault();
   const name = document.getElementById('contact-name').value.trim();
   const email = document.getElementById('contact-email').value.trim();
   const message = document.getElementById('contact-message').value.trim();
-
   try {
     await apiCall('/api/contact', 'POST', { name, email, message });
-    showToast('Thank you! Your message has been sent to our customer care team.', 'success');
+    showToast(state.lang === 'ur' ? 'آپ کا پیغام بھیج دیا گیا ہے۔ شکریہ!' : 'Message sent! Our team will respond shortly.', 'success');
     document.getElementById('contact-form').reset();
-  } catch (err) {
-    // Handled in apiCall
-  }
+  } catch {}
 }
 
 // ============================================================================
-// 13. Groq AI Travel Assistant & Natural Language Search
-// ============================================================================
-function setupCitySwap() {
-  const swapBtn = document.getElementById('btn-city-swap');
-  const fromSelect = document.getElementById('search-from');
-  const toSelect = document.getElementById('search-to');
-  if (swapBtn && fromSelect && toSelect) {
-    swapBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      const temp = fromSelect.value;
-      fromSelect.value = toSelect.value;
-      toSelect.value = temp;
-      swapBtn.style.transform = 'rotate(180deg)';
-      setTimeout(() => { swapBtn.style.transform = ''; }, 250);
-    });
-  }
-}
-
-const AIChat = {
-  isOpen: false,
-  history: [],
-
-  init() {
-    const fab = document.getElementById('btn-ai-fab');
-    const navBtn = document.getElementById('btn-open-ai-nav');
-    const mobileBtn = document.getElementById('btn-open-ai-mobile');
-    const closeBtn = document.getElementById('btn-close-ai');
-    const backdrop = document.getElementById('ai-modal-backdrop');
-    const form = document.getElementById('ai-chat-form');
-    const nlBtn = document.getElementById('btn-nl-search');
-    const nlInput = document.getElementById('nl-query-input');
-
-    if (fab) fab.addEventListener('click', () => this.open());
-    if (navBtn) navBtn.addEventListener('click', () => this.open());
-    if (mobileBtn) mobileBtn.addEventListener('click', () => this.open());
-    if (closeBtn) closeBtn.addEventListener('click', () => this.close());
-    if (backdrop) backdrop.addEventListener('click', () => this.close());
-
-    // Prompt chips
-    document.querySelectorAll('.ai-chip').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        const prompt = chip.getAttribute('data-prompt');
-        if (prompt) {
-          const input = document.getElementById('ai-chat-input');
-          if (input) input.value = prompt;
-          this.submitMessage(prompt);
-        }
-      });
-    });
-
-    if (form) {
-      form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const input = document.getElementById('ai-chat-input');
-        const q = input ? input.value.trim() : '';
-        if (q) {
-          this.submitMessage(q);
-          if (input) input.value = '';
-        }
-      });
-    }
-
-    // Natural Language Search bar
-    if (nlBtn && nlInput) {
-      const executeNL = async () => {
-        const query = nlInput.value.trim();
-        if (!query) {
-          showToast('Please type your travel request (e.g. Quetta to Karachi tomorrow sleeper)', 'error');
-          return;
-        }
-
-        setButtonLoading(nlBtn, true, 'Analyzing...');
-        try {
-          const res = await apiCall('/api/ai/search', 'POST', { query }, false, true);
-          if (res && res.success && res.search_params) {
-            const p = res.search_params;
-            const fromEl = document.getElementById('search-from');
-            const toEl = document.getElementById('search-to');
-            const dateEl = document.getElementById('search-date');
-            const catEl = document.getElementById('search-category');
-
-            if (p.from_city && fromEl) fromEl.value = p.from_city;
-            if (p.to_city && toEl) toEl.value = p.to_city;
-            if (p.travel_date && dateEl) dateEl.value = p.travel_date;
-            if (p.category && catEl) catEl.value = p.category;
-
-            showToast(`AI Trip Match: ${p.from_city || 'Departure'} to ${p.to_city || 'Arrival'}`, 'success');
-
-            const searchForm = document.getElementById('bus-search-form');
-            if (searchForm) {
-              searchForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-            }
-          } else {
-            showToast('Could not extract search criteria. Please select cities manually.', 'error');
-          }
-        } catch (err) {
-          showToast('Natural language search is momentarily unavailable.', 'error');
-        } finally {
-          setButtonLoading(nlBtn, false);
-        }
-      };
-
-      nlBtn.addEventListener('click', executeNL);
-      nlInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          executeNL();
-        }
-      });
-    }
-  },
-
-  open() {
-    const modal = document.getElementById('ai-modal');
-    if (modal) {
-      modal.style.display = 'flex';
-      this.isOpen = true;
-      const input = document.getElementById('ai-chat-input');
-      if (input) setTimeout(() => input.focus(), 150);
-    }
-  },
-
-  close() {
-    const modal = document.getElementById('ai-modal');
-    if (modal) {
-      modal.style.display = 'none';
-      this.isOpen = false;
-    }
-  },
-
-  async submitMessage(text) {
-    const container = document.getElementById('ai-chat-messages');
-    if (!container) return;
-
-    // Append user message
-    const userBubble = document.createElement('div');
-    userBubble.className = 'ai-msg ai-msg-user';
-    userBubble.textContent = text;
-    container.appendChild(userBubble);
-    this.history.push({ role: 'user', content: text });
-
-    // Append assistant typing placeholder
-    const botBubble = document.createElement('div');
-    botBubble.className = 'ai-msg ai-msg-assistant';
-    botBubble.innerHTML = '<span style="opacity: 0.7;">Ease Travels AI is checking schedules and policies...</span>';
-    container.appendChild(botBubble);
-    container.scrollTop = container.scrollHeight;
-
-    const sendBtn = document.getElementById('btn-ai-send');
-    if (sendBtn) sendBtn.disabled = true;
-
-    try {
-      const res = await apiCall('/api/ai/chat', 'POST', {
-        message: text,
-        history: this.history.slice(-8),
-      }, false, true);
-
-      const reply = res && res.response ? res.response : 'I am here to assist with your journey across Pakistan.';
-      botBubble.innerHTML = escapeHtml(reply)
-        .replace(/\n\n/g, '<br><br>')
-        .replace(/\n/g, '<br>')
-        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-      this.history.push({ role: 'assistant', content: reply });
-    } catch (err) {
-      botBubble.innerHTML = '<span style="color:#e11d48;">Could not reach AI assistant. Please check your connection.</span>';
-    } finally {
-      if (sendBtn) sendBtn.disabled = false;
-      container.scrollTop = container.scrollHeight;
-    }
-  }
-};
-
-// ============================================================================
-// Event Listeners Initialization
+// Initialization
 // ============================================================================
 document.addEventListener('DOMContentLoaded', () => {
-  updateAuthUI();
+  applyLanguage(state.lang);
 
-  // Initialize AI assistant and search helpers
-  AIChat.init();
-  setupCitySwap();
+  // Language switcher buttons
+  const langToggleBtn = document.getElementById('lang-toggle-btn');
+  const mobileLangBtn = document.getElementById('mobile-lang-btn');
+  const toggleLang = () => applyLanguage(state.lang === 'en' ? 'ur' : 'en');
+  if (langToggleBtn) langToggleBtn.addEventListener('click', toggleLang);
+  if (mobileLangBtn) mobileLangBtn.addEventListener('click', toggleLang);
 
-  // Attach CNIC mask to register form
-  const regCnic = document.getElementById('reg-cnic');
-  if (regCnic) attachCNICMask(regCnic);
-
-  // Search form
-  const busSearchForm = document.getElementById('bus-search-form');
-  if (busSearchForm) busSearchForm.addEventListener('submit', handleSearchFormSubmit);
-
-  // Clear save data button
-  const clearSaveBtn = document.getElementById('btn-clear-save-data');
-  if (clearSaveBtn) clearSaveBtn.addEventListener('click', handleClearSaveData);
-
-  // Modify search button
-  const modifyBtn = document.getElementById('btn-modify-search');
-  if (modifyBtn) modifyBtn.addEventListener('click', () => navigateTo('home'));
-
-  // Seat navigation buttons
-  const backToSearchBtn = document.getElementById('btn-back-to-search');
-  if (backToSearchBtn) backToSearchBtn.addEventListener('click', () => navigateTo('search'));
-
-  const proceedPassBtn = document.getElementById('btn-proceed-passengers');
-  if (proceedPassBtn) proceedPassBtn.addEventListener('click', () => navigateTo('payment'));
-
-  const backToSeatsBtn = document.getElementById('btn-back-to-seats');
-  if (backToSeatsBtn) backToSeatsBtn.addEventListener('click', () => {
-    if (state.currentSchedule) {
-      navigateTo(`seats/${state.currentSchedule.schedule_id}`);
-    } else {
-      navigateTo('search');
+  // Copy Account Number buttons (delegated so works everywhere including checkout)
+  document.addEventListener('click', (e) => {
+    const copyBtn = e.target.closest('[data-copy-account]');
+    if (copyBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      copyAccountNumber(copyBtn.getAttribute('data-copy-account'), copyBtn);
     }
   });
 
-  // Passenger & Payment form
-  const passPaymentForm = document.getElementById('passenger-payment-form');
-  if (passPaymentForm) passPaymentForm.addEventListener('submit', handlePassengerPaymentSubmit);
+  // City swap button
+  const swapBtn = document.getElementById('btn-city-swap');
+  const fromEl = document.getElementById('search-from');
+  const toEl = document.getElementById('search-to');
+  if (swapBtn && fromEl && toEl) {
+    swapBtn.addEventListener('click', () => {
+      const tmp = fromEl.value;
+      fromEl.value = toEl.value;
+      toEl.value = tmp;
+    });
+  }
 
-  // Payment radio styling
-  document.querySelectorAll('input[name="payment_method"]').forEach((radio) => {
-    radio.addEventListener('change', () => {
-      document.querySelectorAll('.payment-method-card').forEach((card) => {
-        card.classList.remove('selected');
-      });
-      if (radio.checked) {
-        radio.closest('.payment-method-card').classList.add('selected');
+  // CNIC masks
+  attachCNICMask(document.getElementById('reg-cnic'));
+  attachCNICMask(document.getElementById('car-pass-cnic'));
+
+  // Search & Navigation listeners
+  document.getElementById('bus-search-form')?.addEventListener('submit', handleSearchFormSubmit);
+  document.getElementById('btn-clear-save-data')?.addEventListener('click', handleClearSaveData);
+  document.getElementById('btn-modify-search')?.addEventListener('click', () => navigateTo('home'));
+  document.getElementById('btn-filter-rides')?.addEventListener('click', loadUpcomingRides);
+  document.getElementById('btn-back-to-search')?.addEventListener('click', () => navigateTo('rides'));
+  document.getElementById('btn-proceed-passengers')?.addEventListener('click', () => navigateTo('payment'));
+  document.getElementById('btn-back-to-seats')?.addEventListener('click', () => {
+    if (state.currentSchedule) navigateTo(`seats/${state.currentSchedule.schedule_id}`);
+    else navigateTo('rides');
+  });
+
+  document.getElementById('passenger-payment-form')?.addEventListener('submit', handlePassengerPaymentSubmit);
+  document.getElementById('btn-print-ticket')?.addEventListener('click', () => window.print());
+
+  // 2D Car section & modal listeners
+  document.getElementById('car-filter-form')?.addEventListener('submit', (e) => { e.preventDefault(); loadCars(); });
+  document.getElementById('car-route-filter')?.addEventListener('change', loadCars);
+  document.getElementById('btn-close-car-modal')?.addEventListener('click', () => document.getElementById('car-modal').classList.remove('open'));
+  document.getElementById('car-book-route')?.addEventListener('change', refreshCarModalBookedSeats);
+  document.getElementById('car-book-start')?.addEventListener('change', refreshCarModalBookedSeats);
+  document.getElementById('car-complete-toggle')?.addEventListener('change', (e) => {
+    if (!e.target.checked) state.carSelectedSeats = [];
+    updateCarModalPricing();
+  });
+
+  document.querySelectorAll('[data-car-seat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const seatNum = Number(btn.getAttribute('data-car-seat'));
+      if (state.carReservedSeats.includes(seatNum)) return;
+      const completeToggle = document.getElementById('car-complete-toggle');
+      if (completeToggle) completeToggle.checked = false;
+
+      if (state.carSelectedSeats.includes(seatNum)) {
+        state.carSelectedSeats = state.carSelectedSeats.filter((s) => s !== seatNum);
+      } else {
+        state.carSelectedSeats.push(seatNum);
       }
+      updateCarModalPricing();
     });
   });
 
-  // E-ticket print button
-  const printBtn = document.getElementById('btn-print-ticket');
-  if (printBtn) printBtn.addEventListener('click', () => window.print());
+  document.getElementById('car-booking-form')?.addEventListener('submit', handleCarBookingSubmit);
+  document.getElementById('find-booking-form')?.addEventListener('submit', handleFindBookingSubmit);
 
-  // Car filter form
-  const carFilterForm = document.getElementById('car-filter-form');
-  if (carFilterForm) {
-    carFilterForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const start = document.getElementById('car-start-date').value;
-      const end = document.getElementById('car-end-date').value;
-      loadCars(start, end);
-    });
-  }
+  // Auth modal listeners
+  document.getElementById('btn-open-login')?.addEventListener('click', () => openAuthModal('login'));
+  document.getElementById('btn-logout')?.addEventListener('click', handleLogout);
+  document.getElementById('btn-close-auth-modal')?.addEventListener('click', closeAuthModal);
+  document.getElementById('tab-login')?.addEventListener('click', () => openAuthModal('login'));
+  document.getElementById('tab-register')?.addEventListener('click', () => openAuthModal('register'));
+  document.getElementById('login-form')?.addEventListener('submit', handleLoginSubmit);
+  document.getElementById('register-form')?.addEventListener('submit', handleRegisterSubmit);
+  document.getElementById('contact-form')?.addEventListener('submit', handleContactSubmit);
 
-  const resetCarFilterBtn = document.getElementById('btn-reset-car-filter');
-  if (resetCarFilterBtn) {
-    resetCarFilterBtn.addEventListener('click', () => {
-      if (carFilterForm) carFilterForm.reset();
-      loadCars();
-    });
-  }
-
-  // Car modal interactions
-  const carModal = document.getElementById('car-modal');
-  const closeCarModalBtn = document.getElementById('btn-close-car-modal');
-  if (closeCarModalBtn && carModal) {
-    closeCarModalBtn.addEventListener('click', () => carModal.classList.remove('open'));
-  }
-
-  const carBookStart = document.getElementById('car-book-start');
-  const carBookEnd = document.getElementById('car-book-end');
-  if (carBookStart) carBookStart.addEventListener('change', updateCarCalculation);
-  if (carBookEnd) carBookEnd.addEventListener('change', updateCarCalculation);
-
-  const carBookingForm = document.getElementById('car-booking-form');
-  if (carBookingForm) carBookingForm.addEventListener('submit', handleCarBookingSubmit);
-
-  // Find booking form
-  const findBookingForm = document.getElementById('find-booking-form');
-  if (findBookingForm) findBookingForm.addEventListener('submit', handleFindBookingSubmit);
-
-  // Auth modal interactions
-  const openLoginBtn = document.getElementById('btn-open-login');
-  if (openLoginBtn) openLoginBtn.addEventListener('click', () => openAuthModal('login'));
-
-  const logoutBtn = document.getElementById('btn-logout');
-  if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
-
-  const closeAuthModalBtn = document.getElementById('btn-close-auth-modal');
-  if (closeAuthModalBtn) closeAuthModalBtn.addEventListener('click', closeAuthModal);
-
-  const tabLogin = document.getElementById('tab-login');
-  const tabReg = document.getElementById('tab-register');
-  if (tabLogin) tabLogin.addEventListener('click', () => openAuthModal('login'));
-  if (tabReg) tabReg.addEventListener('click', () => openAuthModal('register'));
-
-  const loginForm = document.getElementById('login-form');
-  if (loginForm) loginForm.addEventListener('submit', handleLoginSubmit);
-
-  const registerForm = document.getElementById('register-form');
-  if (registerForm) registerForm.addEventListener('submit', handleRegisterSubmit);
-
-  // Contact form
-  const contactForm = document.getElementById('contact-form');
-  if (contactForm) contactForm.addEventListener('submit', handleContactSubmit);
-
-  // Mobile menu toggle
+  // Mobile menu drawer
   const mobileToggle = document.getElementById('mobile-toggle');
   const mobileNav = document.getElementById('mobile-nav');
   if (mobileToggle && mobileNav) {
@@ -1920,13 +1998,6 @@ document.addEventListener('DOMContentLoaded', () => {
       e.stopPropagation();
       mobileNav.classList.toggle('open');
     });
-    // Close when clicking any nav link inside drawer
-    mobileNav.querySelectorAll('a').forEach((link) => {
-      link.addEventListener('click', () => {
-        mobileNav.classList.remove('open');
-      });
-    });
-    // Close on click outside
     document.addEventListener('click', (e) => {
       if (!mobileNav.contains(e.target) && !mobileToggle.contains(e.target)) {
         mobileNav.classList.remove('open');
@@ -1934,6 +2005,5 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Handle initial route
   handleRoute();
 });

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="EasyTravel Logo">
+  <defs>
+    <radialGradient id="navyBg" cx="42%" cy="32%" r="72%">
+      <stop offset="0%" stop-color="#123B70"/>
+      <stop offset="65%" stop-color="#071B3A"/>
+      <stop offset="100%" stop-color="#041024"/>
+    </radialGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F2D06B"/>
+      <stop offset="50%" stop-color="#D6A638"/>
+      <stop offset="100%" stop-color="#A67C1E"/>
+    </linearGradient>
+    <linearGradient id="silverGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#C7CDD5"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Perfect Circular Navy Base & Gold Rim -->
+  <circle cx="256" cy="256" r="244" fill="url(#navyBg)" stroke="url(#goldGrad)" stroke-width="18"/>
+  <circle cx="256" cy="256" r="224" fill="none" stroke="rgba(199,205,213,0.22)" stroke-width="2.5"/>
+
+  <!-- Gold Horizon Arc -->
+  <path d="M 118 228 A 148 148 0 0 1 394 218" fill="none" stroke="url(#goldGrad)" stroke-width="10" stroke-linecap="round"/>
+
+  <!-- Sweeping Gold & Navy Road -->
+  <path d="M 88 342 C 138 398, 286 408, 412 316 C 350 374, 198 378, 128 318 C 94 288, 108 242, 166 226 C 120 250, 114 294, 148 318 C 204 358, 326 356, 408 300 Z" fill="url(#goldGrad)"/>
+  <path d="M 148 318 C 204 358, 326 356, 408 300 C 330 338, 222 338, 174 300 C 148 280, 152 252, 184 238 C 142 254, 130 294, 148 318 Z" fill="#0B254D"/>
+
+  <!-- Dashed Road Markings -->
+  <path d="M 164 294 C 198 326, 280 338, 366 312" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-dasharray="18 16"/>
+
+  <!-- Location Pin on Left Road Curve -->
+  <g transform="translate(154, 172)">
+    <path d="M 0 -54 C -24 -54, -42 -36, -42 -12 C -42 18, 0 60, 0 60 C 0 60, 42 18, 42 -12 C 42 -36, 24 -54, 0 -54 Z" fill="url(#goldGrad)" stroke="#071B3A" stroke-width="4"/>
+    <circle cx="0" cy="-14" r="16" fill="#071B3A"/>
+  </g>
+
+  <!-- Stylized Monogram ET + Travel Wing -->
+  <text x="278" y="274" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="800" font-size="112" letter-spacing="-4" fill="url(#silverGrad)">E<tspan fill="url(#goldGrad)">T</tspan></text>
+
+  <!-- Subtle Flight / Speed Accent -->
+  <path d="M 358 182 L 404 166 L 382 204 L 372 190 Z" fill="url(#goldGrad)"/>
+</svg>

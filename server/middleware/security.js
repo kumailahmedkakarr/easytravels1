@@ -13,7 +13,7 @@ function applySecurityHeaders(res) {
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdnjs.cloudflare.com",
     "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com",
     "font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com",
-    "img-src 'self' data: https://*.tile.openstreetmap.org https://images.unsplash.com",
+    "img-src 'self' data: https://*.tile.openstreetmap.org",
     "connect-src 'self'",
     "frame-ancestors *",
   ].join('; '));

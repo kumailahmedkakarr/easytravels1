@@ -121,20 +121,68 @@ function createBookingService(store) {
       const { passengers, currentCity, pickup } = readPassengerForm(v, body, seats.length);
       v.done();
 
-      const total = operator.pricePerSeat * seats.length;
+      const isKhuzdar = (from && from.toLowerCase() === 'khuzdar') || (to && to.toLowerCase() === 'khuzdar');
+      const isSukkur = (from && from.toLowerCase() === 'sukkur') || (to && to.toLowerCase() === 'sukkur');
+
+      let total = 0;
+      if (isSukkur) {
+        if (seats.length === 4 || body.isCompleteCar) {
+          total = 40000;
+        } else {
+          for (const s of seats) {
+            total += Number(s) === 1 ? 11000 : 10000;
+          }
+        }
+      } else if (isKhuzdar) {
+        if (seats.length === 4 || body.isCompleteCar) {
+          total = 30000;
+        } else {
+          for (const s of seats) {
+            total += Number(s) === 1 ? 8500 : 7500;
+          }
+        }
+      } else {
+        const perSeat = operator.pricePerSeat || 2000;
+        total = perSeat * seats.length;
+      }
+
+      const initialStatus = body.status || (body.paymentMethod === 'cash' ? 'Confirmed' : 'Pending Verification');
+
       return saveBooking({
         baseline: [],
         booking: {
-          type: 'car', status: 'Confirmed', operatorId: operator.id, operatorName: operator.name,
-          from, to, via: null, date, time: null, classLabel: operator.carType,
-          currentCity, pickup, seats: [...seats].sort((a, b) => a - b), passengers, paymentMethod: body.paymentMethod,
+          type: 'car',
+          booking_type: 'car',
+          status: initialStatus,
+          booking_status: initialStatus,
+          operatorId: operator.id,
+          operatorName: operator.name,
+          from,
+          from_city: from,
+          to,
+          to_city: to,
+          via: null,
+          date,
+          travel_date: date,
+          time: 'When fully booked',
+          classLabel: operator.carType,
+          currentCity,
+          pickup,
+          seats: [...seats].sort((a, b) => a - b),
+          passengers,
+          paymentMethod: body.paymentMethod,
+          transactionId: body.transactionId || null,
           amount: { base: total, serviceFee: 0, total },
-          createdAt: new Date().toISOString(), cancelledAt: null,
+          totalAmount: total,
+          total_amount: total,
+          luggageAllowance: '1 luggage item per passenger',
+          createdAt: new Date().toISOString(),
+          cancelledAt: null,
         },
       }, slotCar(operator.id, from, to, date));
     },
 
-    // ---------- find / cancel (guest: booking number + phone) ----------
+    // ---------- find / cancel / update / delete ----------
     async track(id, phone) {
       const booking = await store.getBooking(String(id || '').trim().toUpperCase());
       // Same answer for "no such booking" and "wrong phone", so numbers cannot be guessed.
@@ -146,10 +194,24 @@ function createBookingService(store) {
       const booking = await store.getBooking(String(id || '').trim().toUpperCase());
       if (!booking) throw notFound('Booking not found');
       if (!asAdmin && phoneKey(booking.passengers[0].phone) !== phoneKey(phone)) throw forbidden('Phone number does not match this booking');
-      if (booking.status !== 'Confirmed') throw badRequest('Booking is already cancelled');
+      if (booking.status === 'Cancelled') throw badRequest('Booking is already cancelled');
       const cancelled = await store.cancelBooking(booking.id, new Date().toISOString());
       if (!cancelled) throw badRequest('Booking is already cancelled');
       return cancelled;
+    },
+
+    async updateStatus(id, newStatus) {
+      const validStatuses = ['Pending', 'Payment Pending', 'Pending Verification', 'Confirmed', 'Rejected', 'Cancelled', 'Completed'];
+      if (!validStatuses.includes(newStatus)) throw badRequest(`Invalid status: ${newStatus}`);
+      const updated = await store.updateBookingStatus(String(id || '').trim().toUpperCase(), newStatus, new Date().toISOString());
+      if (!updated) throw notFound('Booking not found');
+      return updated;
+    },
+
+    async delete(id) {
+      const deleted = await store.deleteBooking(String(id || '').trim().toUpperCase());
+      if (!deleted) throw notFound('Booking not found');
+      return { success: true, id };
     },
   };
 }

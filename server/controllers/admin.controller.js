@@ -6,6 +6,8 @@ module.exports = (adminService, bookingService, adminAuth) => ({
   messages: async () => ({ messages: await adminService.messages() }),
   routes: () => ({ routes: adminService.routes() }),
   cancel: async (ctx) => ({ booking: await bookingService.cancel(ctx.params.id, null, { asAdmin: true }) }),
+  updateStatus: async (ctx) => ({ booking: await bookingService.updateStatus(ctx.params.id, ctx.body?.status) }),
+  deleteBooking: async (ctx) => ({ result: await bookingService.delete(ctx.params.id) }),
 
   // Sub-Admins / Terminal Managers
   listSubAdmins: async () => ({ admins: await adminAuth.listAdmins() }),

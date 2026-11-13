@@ -1,0 +1,23 @@
+{
+  "name": "EasyTravel",
+  "short_name": "EasyTravel",
+  "description": "Travel Easy. Reach Anywhere. Reliable bus and car booking services across Pakistan.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#071B3A",
+  "theme_color": "#071B3A",
+  "icons": [
+    {
+      "src": "/assets/icons/app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icons/app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

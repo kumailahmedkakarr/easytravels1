@@ -41,201 +41,186 @@ function getAuthUser(ctx) {
   return users.find((u) => u.id === payload.sub) || payload;
 }
 
-// 2D Cars dataset
+// 2D Cars dataset - Toyota Corolla GLi, Toyota Corolla Grande, Toyota Fielder (4 passengers)
 const CARS = [
   {
     car_id: 'car-1',
     model: 'Toyota Corolla GLi',
     type: 'Sedan (AC)',
     seats: 4,
-    daily_rate: 5500,
-    image_2d_url: 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=600&q=80',
-    features: ['Chilled AC', 'Fuel Efficient', 'Spacious Trunk', 'Experienced Chauffeur'],
+    luggage_allowance: 'One luggage item per passenger',
+    departure_note: 'Departure time is not fixed. The journey will be scheduled once the vehicle is fully booked.',
+    fares: {
+      khuzdar: { route: 'Quetta ⇄ Khuzdar', frontSeat: 8500, backSeat: 7500, completeCar: 30000 },
+      sukkur: { route: 'Quetta ⇄ Sukkur', frontSeat: 11000, backSeat: 10000, completeCar: 40000 },
+    },
+    daily_rate: 7500,
+    image_2d_url: '/assets/images/corolla-gli.jpg',
+    features: ['Chilled AC', '4 Passengers', 'Spacious Trunk', 'Verified Highway Chauffeur', '1 Luggage Item / Passenger'],
     available: true,
   },
   {
     car_id: 'car-2',
-    model: 'Honda Civic Oriel',
+    model: 'Toyota Corolla Grande',
     type: 'Executive Sedan',
     seats: 4,
-    daily_rate: 8500,
-    image_2d_url: 'https://images.unsplash.com/photo-1605559424843-9e4c228bf1c2?auto=format&fit=crop&w=600&q=80',
-    features: ['Sunroof', 'Leather Interior', 'Smooth Highway Ride', 'Bluetooth Audio'],
+    luggage_allowance: 'One luggage item per passenger',
+    departure_note: 'Departure time is not fixed. The journey will be scheduled once the vehicle is fully booked.',
+    fares: {
+      khuzdar: { route: 'Quetta ⇄ Khuzdar', frontSeat: 8500, backSeat: 7500, completeCar: 30000 },
+      sukkur: { route: 'Quetta ⇄ Sukkur', frontSeat: 11000, backSeat: 10000, completeCar: 40000 },
+    },
+    daily_rate: 7500,
+    image_2d_url: '/assets/images/corolla-grande.jpg',
+    features: ['Sunroof', 'Leather Upholstery', 'Smooth Motorway Ride', 'Chilled Dual AC', '1 Luggage Item / Passenger'],
     available: true,
   },
   {
     car_id: 'car-3',
-    model: 'Toyota Fortuner 4x4',
-    type: 'SUV / 4WD',
-    seats: 7,
-    daily_rate: 16500,
-    image_2d_url: 'https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=600&q=80',
-    features: ['All-Terrain 4WD', '7 Passenger Seating', 'Dual AC', 'Mountain Ready'],
-    available: true,
-  },
-  {
-    car_id: 'car-4',
-    model: 'Toyota Hiace Grand Cabin',
-    type: 'Passenger Van',
-    seats: 14,
-    daily_rate: 14000,
-    image_2d_url: 'https://images.unsplash.com/photo-1570125909232-eb263c188f7e?auto=format&fit=crop&w=600&q=80',
-    features: ['High Roof Comfort', '14 Seats', 'Family & Group Tours', 'Large Luggage Boot'],
-    available: true,
-  },
-  {
-    car_id: 'car-5',
-    model: 'Suzuki Alto VXR',
-    type: 'Economy Hatchback',
+    model: 'Toyota Fielder',
+    type: 'Estate / Wagon',
     seats: 4,
-    daily_rate: 3500,
-    image_2d_url: 'https://images.unsplash.com/photo-1541899481282-d53bffe3c35d?auto=format&fit=crop&w=600&q=80',
-    features: ['Economical Choice', 'City Driving', 'Chilled AC', 'Light Travel'],
+    luggage_allowance: 'One luggage item per passenger',
+    departure_note: 'Departure time is not fixed. The journey will be scheduled once the vehicle is fully booked.',
+    fares: {
+      khuzdar: { route: 'Quetta ⇄ Khuzdar', frontSeat: 8500, backSeat: 7500, completeCar: 30000 },
+      sukkur: { route: 'Quetta ⇄ Sukkur', frontSeat: 11000, backSeat: 10000, completeCar: 40000 },
+    },
+    daily_rate: 7500,
+    image_2d_url: '/assets/images/toyota-fielder.jpg',
+    features: ['Extra Luggage Boot', 'Fuel Efficient', 'Chilled AC', 'Ideal for Family & Business', '1 Luggage Item / Passenger'],
     available: true,
   },
 ];
 
 // Popular routes
 const POPULAR_ROUTES = [
-  { id: 'r1', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Sleeper', layout: '2x1', price: 4000, operator: 'Al Munir', departure_time: '07:30 AM', image: '/assets/images/al-munir.jpg' },
-  { id: 'r2', from: 'Karachi', to: 'Quetta', via: 'Khuzdar', category: 'Sleeper', layout: '2x1', price: 4000, operator: 'Al Munir', departure_time: '04:30 PM', image: '/assets/images/al-munir.jpg' },
-  { id: 'r3', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Seater', layout: '2x2', price: 3000, operator: 'Shandar Daiwoo', departure_time: '07:30 AM', image: '/assets/images/shandar-daiwoo.jpg' },
-  { id: 'r4', from: 'Karachi', to: 'Quetta', via: 'Khuzdar', category: 'Seater', layout: '2x2', price: 2000, operator: 'Shandar Daiwoo', departure_time: '04:30 PM', image: '/assets/images/shandar-daiwoo.jpg' },
-  { id: 'r5', from: 'Quetta', to: 'Lahore', via: 'Multan', category: 'Sleeper', layout: '2x1', price: 5500, operator: 'Faisal Movers', departure_time: '06:00 PM', image: '/assets/images/al-munir.jpg' },
-  { id: 'r6', from: 'Lahore', to: 'Islamabad', via: 'Motorway M-2', category: 'Seater', layout: '2x2', price: 1800, operator: 'Daewoo Express', departure_time: '09:00 AM', image: '/assets/images/shandar-daiwoo.jpg' },
-  { id: 'r7', from: 'Islamabad', to: 'Lahore', via: 'Motorway M-2', category: 'Seater', layout: '2x1', price: 2200, operator: 'Daewoo Express', departure_time: '03:00 PM', image: '/assets/images/shandar-daiwoo.jpg' },
-  { id: 'r8', from: 'Karachi', to: 'Islamabad', via: 'Sukkur · Multan', category: 'Sleeper', layout: '2x1', price: 7500, operator: 'Faisal Movers', departure_time: '05:00 PM', image: '/assets/images/al-munir.jpg' },
+  { id: 'r1', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Sleeper', bus_type: 'Sleeper Bus', layout: '2x1', price: 4500, operator: 'Al Munir Royal Coach', departure_time: '07:30 AM', image: '/assets/images/sleeper-bus.jpg' },
+  { id: 'r2', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Sleeper', bus_type: 'Sleeper Bus', layout: '2x1', price: 4500, operator: 'Al Munir Royal Coach', departure_time: '04:30 PM', image: '/assets/images/sleeper-bus.jpg' },
+  { id: 'r3', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Business Class', bus_type: 'Business Class', layout: '2x2', price: 3500, operator: 'Shandar Daiwoo', departure_time: '07:30 AM', image: '/assets/images/business-bus.jpg' },
+  { id: 'r4', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Business Class', bus_type: 'Business Class', layout: '2x2', price: 3500, operator: 'Shandar Daiwoo', departure_time: '04:30 PM', image: '/assets/images/business-bus.jpg' },
+  { id: 'r5', from: 'Karachi', to: 'Quetta', via: 'Khuzdar', category: 'Sleeper', bus_type: 'Sleeper Bus', layout: '2x1', price: 4500, operator: 'Al Munir Royal Coach', departure_time: '07:30 AM', image: '/assets/images/sleeper-bus.jpg' },
+  { id: 'r6', from: 'Karachi', to: 'Quetta', via: 'Khuzdar', category: 'Business Class', bus_type: 'Business Class', layout: '2x2', price: 3500, operator: 'Shandar Daiwoo', departure_time: '04:30 PM', image: '/assets/images/business-bus.jpg' },
 ];
 
-// Schedules template pool
+// Bus Facilities specification
+const BUS_FACILITIES = [
+  { id: 'tv', name: 'LED TV', nameUr: 'ایل ای ڈی ٹی وی', icon: 'tv', desc: 'In-coach entertainment screen' },
+  { id: 'ac', name: 'Air Conditioning (AC)', nameUr: 'ایئر کنڈیشننگ (AC)', icon: 'snowflake', desc: 'Chilled climate control' },
+  { id: 'charging', name: 'Mobile Charging Ports', nameUr: 'موبائل چارجنگ پورٹس', icon: 'bolt', desc: 'USB & power sockets at every seat/berth' },
+  { id: 'meal', name: 'Meal Service', nameUr: 'کھانے کی سروس', icon: 'utensils', desc: 'Complimentary highway meal & fresh tea' },
+  { id: 'luggage', name: 'Luggage Facility', nameUr: 'سامان کی سہولت', icon: 'suitcase', desc: 'Secure boot compartment up to 20kg free' },
+];
+
+// Schedules template pool - Quetta → Khuzdar → Karachi (Morning 7:30 AM, Evening 4:30 PM)
 const SCHEDULES = [
   {
     schedule_id: 'sch-101',
-    operator: 'Al Munir Executive',
-    bus_name: 'Al Munir Royal Sleeper',
+    operator: 'Al Munir Royal Coach',
+    bus_name: 'Al Munir Royal Sleeper (Morning)',
     category: 'Sleeper',
     seat_layout: '2x1',
-    bus_type: 'Luxury AC Sleeper',
+    bus_type: 'Sleeper Bus',
     from_city: 'Quetta',
     to_city: 'Karachi',
+    via: 'Khuzdar',
     from_terminal: 'Saryab Road Terminal, Quetta',
     to_terminal: 'Cantt Station Terminal, Karachi',
     departure_time: '07:30 AM',
     arrival_time: '06:30 PM',
     ticket_price: 4500,
     seats_available: 16,
+    facilities: BUS_FACILITIES,
   },
   {
     schedule_id: 'sch-102',
-    operator: 'Al Munir Executive',
-    bus_name: 'Al Munir Night Sleeper',
+    operator: 'Al Munir Royal Coach',
+    bus_name: 'Al Munir Royal Sleeper (Evening)',
     category: 'Sleeper',
     seat_layout: '2x1',
-    bus_type: 'VIP AC Sleeper',
+    bus_type: 'Sleeper Bus',
     from_city: 'Quetta',
     to_city: 'Karachi',
+    via: 'Khuzdar',
     from_terminal: 'Zarghoon Road Terminal, Quetta',
     to_terminal: 'Sohrab Goth Terminal, Karachi',
     departure_time: '04:30 PM',
     arrival_time: '04:00 AM',
-    ticket_price: 5000,
-    seats_available: 12,
+    ticket_price: 4500,
+    seats_available: 14,
+    facilities: BUS_FACILITIES,
   },
   {
     schedule_id: 'sch-103',
     operator: 'Shandar Daiwoo',
-    bus_name: 'Shandar Business 2x2',
-    category: 'Seater',
+    bus_name: 'Shandar Business Class (Morning)',
+    category: 'Business Class',
     seat_layout: '2x2',
-    bus_type: 'Super Executive AC',
+    bus_type: 'Business Class',
     from_city: 'Quetta',
     to_city: 'Karachi',
+    via: 'Khuzdar',
     from_terminal: 'Saryab Road Terminal, Quetta',
     to_terminal: 'Saddar Terminal, Karachi',
-    departure_time: '08:00 AM',
-    arrival_time: '07:00 PM',
-    ticket_price: 3200,
-    seats_available: 24,
+    departure_time: '07:30 AM',
+    arrival_time: '06:30 PM',
+    ticket_price: 3500,
+    seats_available: 22,
+    facilities: BUS_FACILITIES,
   },
   {
     schedule_id: 'sch-104',
     operator: 'Shandar Daiwoo',
-    bus_name: 'Shandar Prime 2x1',
-    category: 'Seater',
-    seat_layout: '2x1',
-    bus_type: 'Business Class 2/1',
-    from_city: 'Karachi',
-    to_city: 'Quetta',
-    from_terminal: 'Sohrab Goth Terminal, Karachi',
-    to_terminal: 'Zarghoon Road Terminal, Quetta',
-    departure_time: '07:30 AM',
-    arrival_time: '06:30 PM',
+    bus_name: 'Shandar Business Class (Evening)',
+    category: 'Business Class',
+    seat_layout: '2x2',
+    bus_type: 'Business Class',
+    from_city: 'Quetta',
+    to_city: 'Karachi',
+    via: 'Khuzdar',
+    from_terminal: 'Saryab Road Terminal, Quetta',
+    to_terminal: 'Saddar Terminal, Karachi',
+    departure_time: '04:30 PM',
+    arrival_time: '03:30 AM',
     ticket_price: 3500,
-    seats_available: 18,
+    seats_available: 20,
+    facilities: BUS_FACILITIES,
   },
   {
     schedule_id: 'sch-105',
-    operator: 'Faisal Movers',
-    bus_name: 'FM Business Sleeper',
+    operator: 'Al Munir Royal Coach',
+    bus_name: 'Al Munir Royal Sleeper (Return Morning)',
     category: 'Sleeper',
     seat_layout: '2x1',
-    bus_type: 'Titanium Sleeper',
-    from_city: 'Quetta',
-    to_city: 'Lahore',
-    from_terminal: 'Zarghoon Road Terminal, Quetta',
-    to_terminal: 'Thokar Niaz Baig Terminal, Lahore',
-    departure_time: '06:00 PM',
-    arrival_time: '11:00 AM',
-    ticket_price: 5800,
-    seats_available: 14,
+    bus_type: 'Sleeper Bus',
+    from_city: 'Karachi',
+    to_city: 'Quetta',
+    via: 'Khuzdar',
+    from_terminal: 'Cantt Station Terminal, Karachi',
+    to_terminal: 'Saryab Road Terminal, Quetta',
+    departure_time: '07:30 AM',
+    arrival_time: '06:30 PM',
+    ticket_price: 4500,
+    seats_available: 18,
+    facilities: BUS_FACILITIES,
   },
   {
     schedule_id: 'sch-106',
-    operator: 'Daewoo Express',
-    bus_name: 'Daewoo Gold 2x2',
-    category: 'Seater',
+    operator: 'Shandar Daiwoo',
+    bus_name: 'Shandar Business Class (Return Evening)',
+    category: 'Business Class',
     seat_layout: '2x2',
-    bus_type: 'Gold Class AC',
-    from_city: 'Lahore',
-    to_city: 'Islamabad',
-    from_terminal: 'Kalma Chowk Terminal, Lahore',
-    to_terminal: 'Faizabad Terminal, Islamabad',
-    departure_time: '09:00 AM',
-    arrival_time: '01:30 PM',
-    ticket_price: 1850,
-    seats_available: 28,
-  },
-  {
-    schedule_id: 'sch-107',
-    operator: 'Daewoo Express',
-    bus_name: 'Daewoo Premium 2x1',
-    category: 'Seater',
-    seat_layout: '2x1',
-    bus_type: 'Executive Plus 2/1',
-    from_city: 'Islamabad',
-    to_city: 'Lahore',
-    from_terminal: 'Faizabad Terminal, Islamabad',
-    to_terminal: 'Thokar Niaz Baig, Lahore',
-    departure_time: '03:00 PM',
-    arrival_time: '07:30 PM',
-    ticket_price: 2200,
-    seats_available: 20,
-  },
-  {
-    schedule_id: 'sch-108',
-    operator: 'Faisal Movers',
-    bus_name: 'FM Super Luxury 2x2',
-    category: 'Seater',
-    seat_layout: '2x2',
-    bus_type: 'Executive Standard',
+    bus_type: 'Business Class',
     from_city: 'Karachi',
-    to_city: 'Islamabad',
-    from_terminal: 'MA Jinnah Road Terminal, Karachi',
-    to_terminal: 'Faizabad Terminal, Islamabad',
-    departure_time: '05:00 PM',
-    arrival_time: '02:00 PM',
-    ticket_price: 6500,
-    seats_available: 22,
+    to_city: 'Quetta',
+    via: 'Khuzdar',
+    from_terminal: 'Sohrab Goth Terminal, Karachi',
+    to_terminal: 'Zarghoon Road Terminal, Quetta',
+    departure_time: '04:30 PM',
+    arrival_time: '03:30 AM',
+    ticket_price: 3500,
+    seats_available: 24,
+    facilities: BUS_FACILITIES,
   },
 ];
 
@@ -254,44 +239,15 @@ const demoUser = {
 };
 users.push(demoUser);
 
-// Seed sample demo booking
-portalBookings.push({
-  id: 'ET-729401',
-  booking_ref: 'ET-729401',
-  booking_type: 'bus',
-  type: 'bus',
-  status: 'Confirmed',
-  booking_status: 'Confirmed',
-  total_amount: 9000,
-  created_at: new Date(Date.now() - 3600000 * 5).toISOString(),
-  createdAt: new Date(Date.now() - 3600000 * 5).toISOString(),
-  ticketNumber: 'TKT-2026-88192',
-  ticket_number: 'TKT-2026-88192',
-  ticket_status: 'Active',
-  minutes_to_departure: 720,
-  userId: demoUser.id,
-  user_id: demoUser.id,
-  email: demoUser.email,
-  from: 'Quetta',
-  to: 'Karachi',
-  seats: ['2A-L', '2B-L'],
-  passengers: [
-    { name: 'Ahmed Khan', cnic: '12345-1234567-1', phone: '0300-1234567' },
-    { name: 'Hamza Khan', cnic: '12345-1234567-2', phone: '0300-1234567' },
-  ],
-  amount: { base: 9000, serviceFee: 0, total: 9000 },
-  items: [
-    { passenger_name: 'Ahmed Khan', seat_number: '2A-L', seat_type: 'Lower Berth', source_city: 'Quetta', destination_city: 'Karachi', departure_time: '07:30 AM', price: 4500 },
-    { passenger_name: 'Hamza Khan', seat_number: '2B-L', seat_type: 'Lower Berth', source_city: 'Quetta', destination_city: 'Karachi', departure_time: '07:30 AM', price: 4500 },
-  ],
-});
 
 // Generates the seats layout dynamically according to category and layout rules
-async function buildSeatMap(schedule, currentUserId) {
+async function buildSeatMap(schedule, currentUserId, travelDate) {
   const seats = [];
   const now = Date.now();
   const isSleeper = schedule.category === 'Sleeper';
   const is2x1 = schedule.seat_layout === '2x1';
+  const dateKey = travelDate || new Date().toISOString().slice(0, 10);
+  const slotKey = `bus_${schedule.schedule_id}_${dateKey}`;
 
   // Read locks from store or map
   let activeLocks = [];
@@ -303,17 +259,17 @@ async function buildSeatMap(schedule, currentUserId) {
     }
   }
 
-  // Also read already booked seats from store bookings
+  // Read already booked seats from slot + active store bookings
   const bookedSeatSet = new Set();
   try {
-    if (currentStore && currentStore.listBookings) {
-      const allBookings = await currentStore.listBookings();
-      for (const b of allBookings) {
-        if (b.status === 'Confirmed' && Array.isArray(b.seats)) {
-          // Check if booking matches this schedule or operator
-          if (b.operatorId === schedule.operator || b.operatorName === schedule.operator || b.from === schedule.from_city) {
-            b.seats.forEach((s) => bookedSeatSet.add(String(s)));
-          }
+    if (currentStore && currentStore.takenSeats) {
+      const slotSeats = await currentStore.takenSeats(slotKey);
+      slotSeats.forEach((s) => bookedSeatSet.add(String(s)));
+    }
+    if (!currentStore) {
+      for (const b of portalBookings) {
+        if (b.type === 'bus' && b.status !== 'Cancelled' && b.status !== 'Rejected' && (b.date === dateKey || b.travel_date === dateKey) && Array.isArray(b.seats)) {
+          b.seats.forEach((s) => bookedSeatSet.add(String(s)));
         }
       }
     }
@@ -416,20 +372,27 @@ const controller = {
 
   // GET /api/trips/search?from=&to=&date=&category=&layout=
   searchTrips(ctx) {
-    const { from, to, category, layout } = ctx.query;
+    const { from, to, category, layout, time } = ctx.query;
     let list = SCHEDULES;
 
     if (from) {
-      list = list.filter((s) => s.from_city.toLowerCase() === from.toLowerCase());
+      const f = from.toLowerCase();
+      list = list.filter((s) => s.from_city.toLowerCase() === f || (s.via && s.via.toLowerCase() === f));
     }
     if (to) {
-      list = list.filter((s) => s.to_city.toLowerCase() === to.toLowerCase());
+      const t = to.toLowerCase();
+      list = list.filter((s) => s.to_city.toLowerCase() === t || (s.via && s.via.toLowerCase() === t));
     }
     if (category && category !== 'Any') {
-      list = list.filter((s) => s.category.toLowerCase() === category.toLowerCase());
+      const c = category.toLowerCase();
+      list = list.filter((s) => s.category.toLowerCase() === c || (s.bus_type && s.bus_type.toLowerCase().includes(c)));
     }
     if (layout && layout !== 'Any') {
       list = list.filter((s) => s.seat_layout.toLowerCase() === layout.toLowerCase());
+    }
+    if (time && time !== 'Any') {
+      const tm = time.toLowerCase();
+      list = list.filter((s) => s.departure_time.toLowerCase().includes(tm));
     }
 
     if (list.length === 0 && (from || to)) {
@@ -438,19 +401,21 @@ const controller = {
       list = [
         {
           schedule_id: `sch-${Date.now().toString().slice(-4)}`,
-          operator: 'Al Munir Executive',
-          bus_name: `${src} to ${dst} Express`,
+          operator: 'Al Munir Royal Coach',
+          bus_name: `${src} to ${dst} Sleeper`,
           category: category && category !== 'Any' ? category : 'Sleeper',
           seat_layout: layout && layout !== 'Any' ? layout : '2x1',
-          bus_type: 'Royal Super AC',
+          bus_type: category && category !== 'Any' ? category : 'Sleeper Bus',
           from_city: src,
           to_city: dst,
+          via: 'Khuzdar',
           from_terminal: `${src} Main Terminal`,
           to_terminal: `${dst} Central Terminal`,
-          departure_time: '08:00 AM',
-          arrival_time: '07:00 PM',
+          departure_time: time && time !== 'Any' ? time : '07:30 AM',
+          arrival_time: '06:30 PM',
           ticket_price: 4500,
           seats_available: 18,
+          facilities: BUS_FACILITIES,
         },
       ];
     }
@@ -464,7 +429,7 @@ const controller = {
   // GET /api/cars and GET /api/cars?start=&end=
   cars(ctx) {
     const { start, end } = ctx.query;
-    return CARS.map((car) => ({
+    return CARS.filter((car) => car.available !== false).map((car) => ({
       ...car,
       rental_start: start || null,
       rental_end: end || null,
@@ -474,20 +439,38 @@ const controller = {
   // GET /api/trips/:scheduleId/seats
   async tripSeats(ctx) {
     const scheduleId = ctx.params.scheduleId;
+    const travelDate = ctx.query && ctx.query.date ? ctx.query.date : new Date().toISOString().slice(0, 10);
     let schedule = SCHEDULES.find((s) => s.schedule_id === scheduleId);
     if (!schedule) {
       schedule = {
         schedule_id: scheduleId,
-        operator: 'Al Munir Executive',
-        bus_name: 'Luxury Executive',
+        operator: 'Al Munir Royal Coach',
+        bus_name: 'Al Munir Royal Sleeper',
         category: 'Sleeper',
         seat_layout: '2x1',
-        bus_type: 'Super Executive Sleeper',
+        bus_type: 'Sleeper Bus',
+        from_city: 'Quetta',
+        to_city: 'Karachi',
+        via: 'Khuzdar',
+        departure_time: '07:30 AM',
+        arrival_time: '06:30 PM',
         ticket_price: 4500,
       };
     }
     const authUser = getAuthUser(ctx);
-    return await buildSeatMap(schedule, authUser ? authUser.id : null);
+    const map = await buildSeatMap(schedule, authUser ? authUser.id : null, travelDate);
+    return {
+      ...map,
+      operator: schedule.operator,
+      bus_name: schedule.bus_name,
+      bus_type: schedule.bus_type,
+      from_city: schedule.from_city,
+      to_city: schedule.to_city,
+      via: schedule.via || 'Khuzdar',
+      departure_time: schedule.departure_time,
+      arrival_time: schedule.arrival_time,
+      travel_date: travelDate,
+    };
   },
 
   // POST /api/trips/:scheduleId/seats/:seatId/lock
@@ -550,7 +533,7 @@ const controller = {
 
   // POST /api/bookings/bus
   async bookBus(ctx) {
-    const { scheduleId, passengers, paymentMethod, transactionId } = ctx.body || {};
+    const { scheduleId, passengers, paymentMethod, transactionId, travelDate } = ctx.body || {};
     if (!scheduleId) throw badRequest('scheduleId is required');
     if (!Array.isArray(passengers) || passengers.length === 0) {
       throw badRequest('Please provide at least one passenger');
@@ -579,6 +562,7 @@ const controller = {
     const ticketNumber = `TKT-${new Date().getFullYear()}-${crypto.randomInt(10000, 99999)}`;
     const authUser = getAuthUser(ctx);
     const nowIso = new Date().toISOString();
+    const dateStr = travelDate && /^\d{4}-\d{2}-\d{2}$/.test(travelDate) ? travelDate : nowIso.slice(0, 10);
 
     const bookingRecord = {
       id: bookingRef,
@@ -587,20 +571,20 @@ const controller = {
       ticket_number: ticketNumber,
       type: 'bus',
       booking_type: 'bus',
-      status: 'Confirmed',
-      booking_status: 'Confirmed',
+      status: 'Pending Verification',
+      booking_status: 'Pending Verification',
       operatorId: schedule.operator || 'Al Munir',
-      operatorName: schedule.operator || 'Al Munir Executive',
+      operatorName: schedule.operator || 'Al Munir Royal Coach',
       from: schedule.from_city,
       from_city: schedule.from_city,
       to: schedule.to_city,
       to_city: schedule.to_city,
       via: schedule.via || 'Khuzdar',
-      date: nowIso.slice(0, 10),
-      travel_date: nowIso.slice(0, 10),
+      date: dateStr,
+      travel_date: dateStr,
       time: schedule.departure_time,
       departure_time: schedule.departure_time,
-      classLabel: `${schedule.category} · ${schedule.seat_layout}`,
+      classLabel: `${schedule.bus_type || schedule.category} · ${schedule.seat_layout}`,
       currentCity: schedule.from_city,
       current_city: schedule.from_city,
       pickup: null,
@@ -609,7 +593,7 @@ const controller = {
         name: p.name.trim(),
         cnic: p.cnic.trim(),
         phone: p.phone || (authUser ? authUser.phone : '0300-1234567'),
-        email: p.email || (authUser ? authUser.email : 'guest@easetraveling.pk'),
+        email: p.email || (authUser ? authUser.email : 'guest@easytravel.pk'),
       })),
       paymentMethod: chosenPayment,
       payment_method: chosenPayment,
@@ -621,11 +605,11 @@ const controller = {
       total_amount: totalAmount,
       userId: authUser ? authUser.id : null,
       user_id: authUser ? authUser.id : null,
-      email: authUser ? authUser.email : (passengers[0].email || 'guest@easetraveling.pk'),
-      user_email: authUser ? authUser.email : (passengers[0].email || 'guest@easetraveling.pk'),
+      email: authUser ? authUser.email : (passengers[0].email || 'guest@easytravel.pk'),
+      user_email: authUser ? authUser.email : (passengers[0].email || 'guest@easytravel.pk'),
       createdAt: nowIso,
       created_at: nowIso,
-      ticket_status: 'Active',
+      ticket_status: 'Pending Verification',
       minutes_to_departure: 720,
       items: passengers.map((p) => ({
         passenger_name: p.name.trim(),
@@ -639,17 +623,12 @@ const controller = {
       })),
     };
 
-    // Save directly into the database
     if (currentStore && currentStore.createBooking) {
-      const slotKey = `bus_${schedule.schedule_id}_${bookingRecord.date}`;
-      try {
-        await currentStore.createBooking({ booking: bookingRecord, slotKey });
-      } catch (err) {
-        if (err && err.status === 409) throw err;
-      }
+      const slotKey = `bus_${schedule.schedule_id}_${dateStr}`;
+      await currentStore.createBooking({ booking: bookingRecord, slotKey });
+    } else {
+      portalBookings.unshift(bookingRecord);
     }
-
-    portalBookings.unshift(bookingRecord);
 
     // Release locks for this user
     passengers.forEach((p) => {
@@ -666,116 +645,234 @@ const controller = {
         bookingRef,
         ticketNumber,
         totalAmount,
+        status: 'Pending Verification',
+        booking_status: 'Pending Verification',
         seats: passengers.map((p) => p.seatId),
         departureTime: schedule.departure_time,
+        travelDate: dateStr,
         sourceCity: schedule.from_city,
         destinationCity: schedule.to_city,
+        paymentMethod: chosenPayment,
+        transactionId: transactionId || null,
       },
+    };
+  },
+
+  // GET /api/cars/booked-seats?carId=&route=&date=
+  async carBookedSeats(ctx) {
+    const { carId, route, date } = ctx.query || {};
+    const car = CARS.find((c) => c.car_id === carId || c.model === carId) || CARS[0];
+    const travelDate = date || new Date().toISOString().slice(0, 10);
+    const selectedRoute = (route || 'Khuzdar').toLowerCase();
+    const isSukkur = selectedRoute.includes('sukkur');
+    const slotKey = `car_${car.car_id}_${isSukkur ? 'sukkur' : 'khuzdar'}_${travelDate}`;
+
+    let bookedSeats = [];
+    if (currentStore && currentStore.takenSeats) {
+      try {
+        bookedSeats = (await currentStore.takenSeats(slotKey)).map(Number);
+      } catch {
+        bookedSeats = [];
+      }
+    } else {
+      for (const b of portalBookings) {
+        const bRoute = String(b.route || b.to || '').toLowerCase();
+        const routeMatches = isSukkur ? bRoute.includes('sukkur') : !bRoute.includes('sukkur');
+        if (b.type === 'car' && b.status !== 'Cancelled' && b.status !== 'Rejected' && routeMatches && b.travel_date === travelDate && (b.carId === car.car_id || (b.classLabel && b.classLabel.includes(car.model)))) {
+          if (Array.isArray(b.seats)) {
+            b.seats.forEach((s) => {
+              const num = Number(s);
+              if (num && !bookedSeats.includes(num)) bookedSeats.push(num);
+            });
+          }
+        }
+      }
+    }
+
+    return {
+      carId: car.car_id,
+      carModel: car.model,
+      route: isSukkur ? 'Quetta ⇄ Sukkur' : 'Quetta ⇄ Khuzdar',
+      date: travelDate,
+      totalSeats: 4,
+      bookedSeats: bookedSeats.sort((a, b) => a - b),
     };
   },
 
   // POST /api/cars/book
   async bookCar(ctx) {
-    const { carId, startDate, endDate, paymentMethod, transactionId } = ctx.body || {};
-    if (!carId) throw badRequest('carId is required');
-    if (!startDate || !endDate) throw badRequest('startDate and endDate are required');
+    const {
+      carId,
+      carType,
+      route,
+      from,
+      to,
+      travelDate,
+      startDate,
+      endDate,
+      seatType, // 'front', 'back', 'complete'
+      seats: requestedSeats,
+      isCompleteCar,
+      passengers,
+      passengerName,
+      passengerCnic,
+      passengerPhone,
+      paymentMethod,
+      transactionId,
+    } = ctx.body || {};
 
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
-      throw badRequest('Invalid date range');
+    const car = CARS.find((c) => c.car_id === carId || c.model === carId || c.model === carType) || CARS[0];
+    const carModelName = car.model;
+
+    const rawRoute = route || (to ? `${from || 'Quetta'} - ${to}` : 'Quetta - Khuzdar');
+    const isSukkur = rawRoute.toLowerCase().includes('sukkur');
+    const selectedRoute = isSukkur ? 'Quetta ⇄ Sukkur' : 'Quetta ⇄ Khuzdar';
+    const date = travelDate || startDate || new Date().toISOString().slice(0, 10);
+
+    // Determine seat numbers: 1 is Front Seat, 2, 3, 4 are Back Seats
+    let seatList = [];
+    if (isCompleteCar || seatType === 'complete') {
+      seatList = [1, 2, 3, 4];
+    } else if (Array.isArray(requestedSeats) && requestedSeats.length > 0) {
+      seatList = requestedSeats.map(Number).filter((n) => n >= 1 && n <= 4);
+    } else if (seatType === 'front') {
+      seatList = [1];
+    } else {
+      seatList = [2]; // Default back seat
     }
-    const diffMs = end.getTime() - start.getTime();
-    const days = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
 
-    const car = CARS.find((c) => c.car_id === carId);
-    if (!car) throw notFound('Car not found');
+    if (seatList.length === 0) seatList = [1];
 
-    const totalAmount = days * car.daily_rate;
-    const bookingRef = `CAR-${crypto.randomInt(100000, 999999)}`;
+    // Check availability: Do not allow customers to book already reserved seats!
+    const slotKey = `car_${car.car_id}_${isSukkur ? 'sukkur' : 'khuzdar'}_${date}`;
+    let taken = [];
+    if (currentStore && currentStore.takenSeats) {
+      try {
+        taken = (await currentStore.takenSeats(slotKey)).map(Number);
+      } catch {
+        taken = [];
+      }
+    }
+    const clash = seatList.filter((s) => taken.includes(s));
+    if (clash.length > 0) {
+      throw conflict(`Seat(s) ${clash.map((s) => (s === 1 ? 'Front Seat' : `Back Seat (${s})`)).join(', ')} already reserved for this date. Please choose another seat.`);
+    }
+
+    // Fares:
+    // Khuzdar Route: Front Seat: PKR 8,500; Back Seat: PKR 7,500; Complete Car: PKR 30,000
+    // Sukkur Route: Front Seat: PKR 11,000; Back Seat: PKR 10,000; Complete Car: PKR 40,000
+    let totalFare = 0;
+    if (seatList.length === 4 || isCompleteCar || seatType === 'complete') {
+      totalFare = isSukkur ? 40000 : 30000;
+    } else {
+      for (const s of seatList) {
+        if (s === 1) {
+          totalFare += isSukkur ? 11000 : 8500;
+        } else {
+          totalFare += isSukkur ? 10000 : 7500;
+        }
+      }
+    }
+
     const authUser = getAuthUser(ctx);
+    let passengerList = [];
+    if (Array.isArray(passengers) && passengers.length > 0) {
+      passengerList = passengers;
+    } else {
+      passengerList = seatList.map((s, idx) => ({
+        seat: s,
+        seatLabel: s === 1 ? 'Front Seat' : `Back Seat ${s - 1}`,
+        name: passengerName || (authUser ? authUser.name : (idx === 0 ? 'Lead Passenger' : `Passenger ${idx + 1}`)),
+        cnic: passengerCnic || (authUser ? authUser.cnic : '12345-1234567-1'),
+        phone: passengerPhone || (authUser ? authUser.phone : '0300-1234567'),
+      }));
+    }
+
+    const bookingRef = `ET-CAR-${crypto.randomInt(100000, 999999)}`;
+    const ticketNumber = `TKT-${new Date().getFullYear()}-${crypto.randomInt(10000, 99999)}`;
     const nowIso = new Date().toISOString();
 
     const bookingRecord = {
       id: bookingRef,
       booking_ref: bookingRef,
-      ticketNumber: bookingRef,
-      ticket_number: bookingRef,
+      ticketNumber,
+      ticket_number: ticketNumber,
       type: 'car',
       booking_type: 'car',
-      status: 'Confirmed',
-      booking_status: 'Confirmed',
-      operatorId: 'car-rental-2d',
-      operatorName: 'EaseTraveling 2D Car Rental',
+      status: 'Pending Verification',
+      booking_status: 'Pending Verification',
+      carId: car.car_id,
+      carModel: carModelName,
+      operatorId: car.car_id,
+      operatorName: carModelName,
+      route: selectedRoute,
       from: 'Quetta',
       from_city: 'Quetta',
-      to: 'Karachi',
-      to_city: 'Karachi',
-      via: null,
-      date: startDate,
-      travel_date: startDate,
-      time: '09:00 AM',
-      departure_time: '09:00 AM',
-      classLabel: car.model,
+      to: isSukkur ? 'Sukkur' : 'Khuzdar',
+      to_city: isSukkur ? 'Sukkur' : 'Khuzdar',
+      date,
+      travel_date: date,
+      time: 'Departure when fully booked',
+      departure_time: 'Departure when fully booked',
+      departure_note: 'Departure time is not fixed. The journey will be scheduled once the vehicle is fully booked.',
+      classLabel: `${carModelName} · ${seatList.length === 4 ? 'Complete Car' : (seatList.includes(1) ? 'Front Seat' : 'Back Seat')}`,
       currentCity: 'Quetta',
       current_city: 'Quetta',
       pickup: null,
-      seats: [car.model],
-      passengers: [
-        {
-          name: authUser ? authUser.name : 'Valued Customer',
-          cnic: authUser ? authUser.cnic : '00000-0000000-0',
-          phone: authUser ? authUser.phone : '0300-1234567',
-        },
-      ],
-      paymentMethod: paymentMethod || 'Cash',
-      payment_method: paymentMethod || 'Cash',
+      seats: seatList,
+      passengers: passengerList,
+      paymentMethod: paymentMethod || 'EasyPaisa',
+      payment_method: paymentMethod || 'EasyPaisa',
       transactionId: transactionId || null,
       transaction_id: transactionId || null,
-      amount: { base: totalAmount, serviceFee: 0, total: totalAmount },
-      base_amount: totalAmount,
-      service_fee: 0,
-      total_amount: totalAmount,
+      amount: { base: totalFare, serviceFee: 0, total: totalFare },
+      totalAmount: totalFare,
+      total_amount: totalFare,
+      luggageAllowance: 'One luggage item per passenger',
+      luggage_allowance: 'One luggage item per passenger',
       userId: authUser ? authUser.id : null,
       user_id: authUser ? authUser.id : null,
       email: authUser ? authUser.email : 'guest@easetraveling.pk',
       user_email: authUser ? authUser.email : 'guest@easetraveling.pk',
       createdAt: nowIso,
       created_at: nowIso,
-      ticket_status: 'Active',
+      ticket_status: 'Pending Verification',
       minutes_to_departure: 1440,
       items: [
         {
-          passenger_name: authUser ? authUser.name : 'Valued Customer',
-          car_model: car.model,
-          rental_start_date: startDate,
-          rental_end_date: endDate,
-          price: totalAmount,
+          passenger_name: passengerList[0]?.name || 'Passenger',
+          car_model: carModelName,
+          route: selectedRoute,
+          seats: seatList.join(', '),
+          price: totalFare,
         },
       ],
     };
 
     if (currentStore && currentStore.createBooking) {
-      const slotKey = `car_${carId}_${startDate}`;
-      try {
-        await currentStore.createBooking({ booking: bookingRecord, slotKey });
-      } catch {
-        // ignore
-      }
+      await currentStore.createBooking({ booking: bookingRecord, slotKey });
+    } else {
+      portalBookings.unshift(bookingRecord);
     }
-
-    portalBookings.unshift(bookingRecord);
 
     return {
       status: 201,
       body: {
         bookingRef,
-        days,
-        totalAmount,
-        carModel: car.model,
-        startDate,
-        endDate,
-        paymentMethod: paymentMethod || 'Cash',
+        ticketNumber,
+        totalAmount: totalFare,
+        status: 'Pending Verification',
+        booking_status: 'Pending Verification',
+        seats: seatList,
+        carModel: carModelName,
+        route: selectedRoute,
+        travelDate: date,
+        departureTime: 'Departure when fully booked',
+        sourceCity: 'Quetta',
+        destinationCity: isSukkur ? 'Sukkur' : 'Khuzdar',
+        luggageAllowance: 'One luggage item per passenger',
+        paymentMethod: paymentMethod || 'EasyPaisa',
+        transactionId: transactionId || null,
       },
     };
   },
@@ -790,24 +887,14 @@ const controller = {
     const refClean = String(reference || '').trim().toUpperCase();
     const emailClean = String(email || '').trim().toLowerCase();
 
-    // Query database store
-    let storeBookings = [];
+    let all = portalBookings;
     if (currentStore && currentStore.listBookings) {
       try {
-        storeBookings = await currentStore.listBookings();
+        all = await currentStore.listBookings(500);
       } catch {
-        storeBookings = [];
+        all = portalBookings;
       }
     }
-
-    // Merge storeBookings and portalBookings
-    const seen = new Set();
-    const all = [...portalBookings, ...storeBookings].filter((b) => {
-      const key = b.id || b.booking_ref || b.ticket_number;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
 
     const matches = all.filter((b) => {
       const bRef = String(b.booking_ref || b.id || '').toUpperCase();
@@ -832,22 +919,14 @@ const controller = {
       throw unauthorized('Please sign in to view your bookings');
     }
 
-    let storeBookings = [];
+    let all = portalBookings;
     if (currentStore && currentStore.listBookings) {
       try {
-        storeBookings = await currentStore.listBookings();
+        all = await currentStore.listBookings(500);
       } catch {
-        storeBookings = [];
+        all = portalBookings;
       }
     }
-
-    const seen = new Set();
-    const all = [...portalBookings, ...storeBookings].filter((b) => {
-      const key = b.id || b.booking_ref || b.ticket_number;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
 
     const userEmail = (authUser.email || '').toLowerCase();
     return all.filter((b) => {

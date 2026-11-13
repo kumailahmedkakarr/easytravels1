@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="EasyTravel App Icon">
+  <defs>
+    <linearGradient id="appBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#123B70"/>
+      <stop offset="100%" stop-color="#071B3A"/>
+    </linearGradient>
+    <linearGradient id="appGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F2D06B"/>
+      <stop offset="50%" stop-color="#D6A638"/>
+      <stop offset="100%" stop-color="#A67C1E"/>
+    </linearGradient>
+    <linearGradient id="appSilver" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#C7CDD5"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded Square App Icon Background -->
+  <rect x="0" y="0" width="512" height="512" rx="112" ry="112" fill="url(#appBg)"/>
+  <rect x="14" y="14" width="484" height="484" rx="100" ry="100" fill="none" stroke="rgba(214,166,56,0.35)" stroke-width="4"/>
+
+  <!-- Centered Circular EasyTravel Emblem -->
+  <circle cx="256" cy="256" r="184" fill="#071B3A" stroke="url(#appGold)" stroke-width="14"/>
+  <path d="M 148 234 A 114 114 0 0 1 364 226" fill="none" stroke="url(#appGold)" stroke-width="8" stroke-linecap="round"/>
+  <path d="M 128 320 C 166 364, 280 372, 376 300 C 328 344, 212 346, 158 302 C 132 280, 142 246, 186 232 C 152 252, 148 286, 174 304 C 216 334, 308 332, 372 288 Z" fill="url(#appGold)"/>
+  <path d="M 184 286 C 212 310, 276 318, 342 298" fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="14 12"/>
+  <g transform="translate(178, 192)">
+    <path d="M 0 -42 C -19 -42, -32 -28, -32 -9 C -32 14, 0 46, 0 46 C 0 46, 32 14, 32 -9 C 32 -28, 19 -42, 0 -42 Z" fill="url(#appGold)" stroke="#071B3A" stroke-width="3"/>
+    <circle cx="0" cy="-11" r="12" fill="#071B3A"/>
+  </g>
+  <text x="276" y="270" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="800" font-size="88" letter-spacing="-3" fill="url(#appSilver)">E<tspan fill="url(#appGold)">T</tspan></text>
+  <path d="M 334 198 L 370 186 L 352 216 L 344 205 Z" fill="url(#appGold)"/>
+</svg>

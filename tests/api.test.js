@@ -206,11 +206,109 @@ for (const [driverName, make] of drivers) {
     assert.equal((await api('GET', '/api/admin/messages')).status, 401);
   });
 
-  test('public site files and robots.txt are served', async () => {
+  test('public site files and robots.txt are served with EasyTravel branding and zero AI agent', async () => {
     assert.equal((await fetch(`${base}/robots.txt`)).status, 200);
     const home = await fetch(`${base}/`);
     assert.equal(home.status, 200);
-    assert.match(await home.text(), /Ease Traveling/);
+    const html = await home.text();
+    assert.match(html, /EasyTravel/);
+    assert.doesNotMatch(html, /ai-fab|Groq AI|ask-ai/i);
+  });
+
+  test('removed /api/ai/* endpoints return 404', async () => {
+    const chat = await api('POST', '/api/ai/chat', { body: { message: 'hello' } });
+    assert.equal(chat.status, 404);
+    const insights = await api('GET', '/api/ai/insights');
+    assert.equal(insights.status, 404);
+  });
+
+  test('portal bus & 2D car bookings default to Pending Verification, block reserved seats, and sync Admin Approve/Reject/Delete', async () => {
+    const token = await adminToken();
+    const date = todayPk();
+
+    // 1. Bus booking defaults to Pending Verification even with transactionId
+    const busRes = await api('POST', '/api/bookings/bus', {
+      body: {
+        scheduleId: 'sch-101',
+        travelDate: date,
+        paymentMethod: 'EasyPaisa',
+        transactionId: 'EP-991122',
+        passengers: [{ seatId: '1A-L', name: 'Zainab Bibi', cnic: '54400-1234567-2', phone: '0300-7778899' }],
+      },
+    });
+    assert.equal(busRes.status, 201);
+    assert.equal(busRes.data.booking_status, 'Pending Verification');
+
+    // 2. Car booking on Khuzdar Front Seat (PKR 8,500) + Sukkur Complete Car (PKR 40,000) + duplicate seat block
+    const carKhuzdar = await api('POST', '/api/cars/book', {
+      body: {
+        carId: 'car-1',
+        route: 'Quetta ⇄ Khuzdar',
+        travelDate: date,
+        seats: [1],
+        passengerName: 'Tariq Mahmood',
+        passengerCnic: '54400-7654321-1',
+        passengerPhone: '0333-1122334',
+        paymentMethod: 'Bank Alfalah',
+        transactionId: 'BAF-445566',
+      },
+    });
+    assert.equal(carKhuzdar.status, 201);
+    assert.equal(carKhuzdar.data.totalAmount, 8500);
+    assert.equal(carKhuzdar.data.status, 'Pending Verification');
+
+    const bookedRes = await api('GET', `/api/cars/booked-seats?carId=car-1&route=Khuzdar&date=${date}`);
+    assert.ok(bookedRes.data.bookedSeats.includes(1));
+
+    const conflictCar = await api('POST', '/api/cars/book', {
+      body: {
+        carId: 'car-1',
+        route: 'Quetta ⇄ Khuzdar',
+        travelDate: date,
+        seats: [1],
+        passengerName: 'Other User',
+        passengerCnic: '54400-1111111-1',
+        passengerPhone: '0300-2223334',
+        paymentMethod: 'EasyPaisa',
+        transactionId: 'EP-000111',
+      },
+    });
+    assert.equal(conflictCar.status, 409);
+
+    const sukkurFull = await api('POST', '/api/cars/book', {
+      body: {
+        carId: 'car-2',
+        route: 'Quetta ⇄ Sukkur',
+        travelDate: date,
+        isCompleteCar: true,
+        seats: [1, 2, 3, 4],
+        passengerName: 'Bilal Kakar',
+        passengerCnic: '54400-2222222-3',
+        passengerPhone: '0321-9988776',
+        paymentMethod: 'EasyPaisa',
+        transactionId: 'EP-889900',
+      },
+    });
+    assert.equal(sukkurFull.status, 201);
+    assert.equal(sukkurFull.data.totalAmount, 40000);
+
+    // 3. Admin approves bus booking, rejects car booking, deletes sukkur booking
+    const approved = await api('PATCH', `/api/admin/bookings/${busRes.data.bookingRef}/status`, { token, body: { status: 'Confirmed' } });
+    assert.equal(approved.status, 200);
+    assert.equal(approved.data.booking.status, 'Confirmed');
+
+    const rejected = await api('PATCH', `/api/admin/bookings/${carKhuzdar.data.bookingRef}/status`, { token, body: { status: 'Rejected' } });
+    assert.equal(rejected.status, 200);
+    assert.equal(rejected.data.booking.status, 'Rejected');
+
+    const deleted = await api('DELETE', `/api/admin/bookings/${sukkurFull.data.bookingRef}`, { token });
+    assert.equal(deleted.status, 200);
+
+    // 4. Disabling a car in Admin hides it from customer /api/cars endpoint
+    await api('PUT', '/api/admin/cars/car-3', { token, body: { available: false } });
+    const publicCars = await api('GET', '/api/cars');
+    assert.ok(Array.isArray(publicCars.data) && !publicCars.data.some((c) => c.car_id === 'car-3'));
+    await api('PUT', '/api/admin/cars/car-3', { token, body: { available: true } });
   });
   });
 }
