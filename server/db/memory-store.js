@@ -127,7 +127,18 @@ function createMemoryStore({ file = null } = {}) {
 
       let id = booking.id;
       if (!id) do { id = bookingRef(); } while (data.bookings.some((b) => b.id === id));
-      const saved = { ...clone(booking), id, slotKey };
+      const { phoneKey } = require('../utils/phone');
+      const leadPhone = booking.contactPhone || (booking.passengers && booking.passengers[0] && booking.passengers[0].phone) || '';
+      const saved = {
+        ...clone(booking),
+        id,
+        slotKey,
+        contactPhone: leadPhone,
+        phoneKey: phoneKey(leadPhone),
+        paymentVerified: booking.paymentVerified !== undefined
+          ? Boolean(booking.paymentVerified)
+          : booking.status === 'Confirmed' || booking.status === 'Completed',
+      };
       data.bookings.push(saved);
       data.slots[slotKey] = { ...slot, ...Object.fromEntries(booking.seats.map((s) => [String(s), id])) };
       save();
@@ -156,16 +167,43 @@ function createMemoryStore({ file = null } = {}) {
       return out;
     },
 
-    async updateBookingStatus(id, newStatus, whenIso) {
+    async updateBookingStatus(id, newStatus, whenIso, { adminEmail = null } = {}) {
       const b = data.bookings.find((x) => x.id === id);
       if (!b) return null;
       b.status = newStatus;
       b.booking_status = newStatus;
       b.ticket_status = newStatus;
+      if (newStatus === 'Confirmed') {
+        b.paymentVerified = true;
+        b.payment_verified = true;
+        b.verifiedAt = whenIso || new Date().toISOString();
+        if (adminEmail) b.verifiedBy = adminEmail;
+      } else if (newStatus === 'Pending Verification' || newStatus === 'Pending' || newStatus === 'Payment Pending' || newStatus === 'Rejected') {
+        b.paymentVerified = false;
+        b.payment_verified = false;
+      }
       if (newStatus === 'Cancelled' || newStatus === 'Rejected') {
         b.cancelledAt = whenIso || new Date().toISOString();
         const slot = data.slots[b.slotKey] || {};
         Object.keys(slot).forEach((seat) => { if (slot[seat] === id) delete slot[seat]; });
+      }
+      save();
+      const { slotKey: _omit, ...out } = clone(b);
+      return out;
+    },
+
+    async updateBookingPhone(id, { phone, passengerIndex = 0 }) {
+      const b = data.bookings.find((x) => x.id === id);
+      if (!b) return null;
+      const { phoneKey } = require('../utils/phone');
+      const idx = Number(passengerIndex) || 0;
+      if (Array.isArray(b.passengers) && b.passengers[idx]) {
+        b.passengers[idx].phone = phone;
+      }
+      if (idx === 0) {
+        b.contactPhone = phone;
+        b.contact_phone = phone;
+        b.phoneKey = phoneKey(phone);
       }
       save();
       const { slotKey: _omit, ...out } = clone(b);
@@ -188,6 +226,76 @@ function createMemoryStore({ file = null } = {}) {
     async listBookings(limit = 200) {
       return [...data.bookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit)
         .map(({ slotKey: _omit, ...rest }) => clone(rest));
+    },
+
+    // ---------- ticket OTPs & security audit logs ----------
+    async invalidateActiveOtps(bookingId, phoneKeyValue, whenIso) {
+      if (!data.ticketOtps) data.ticketOtps = [];
+      let changed = false;
+      for (const rec of data.ticketOtps) {
+        if (rec.bookingId === bookingId && (!phoneKeyValue || rec.phoneKey === phoneKeyValue) && !rec.usedAt && !rec.invalidatedAt) {
+          rec.invalidatedAt = whenIso;
+          changed = true;
+        }
+      }
+      if (changed) save();
+    },
+
+    async createOtpChallenge(record) {
+      if (!data.ticketOtps) data.ticketOtps = [];
+      data.ticketOtps.push(clone(record));
+      save();
+      return clone(record);
+    },
+
+    async getLatestOtpChallenge(bookingId, phoneKeyValue) {
+      if (!data.ticketOtps) return null;
+      const matches = data.ticketOtps
+        .filter((r) => r.bookingId === bookingId && r.phoneKey === phoneKeyValue)
+        .sort((a, b) => b.createdAtMs - a.createdAtMs);
+      return matches[0] ? clone(matches[0]) : null;
+    },
+
+    async countRecentOtpRequests(bookingId, sinceMs) {
+      if (!data.ticketOtps) return 0;
+      return data.ticketOtps.filter((r) => r.bookingId === bookingId && r.createdAtMs >= sinceMs).length;
+    },
+
+    async incrementOtpAttempts(id, { invalidate = false, whenIso = null } = {}) {
+      if (!data.ticketOtps) return null;
+      const rec = data.ticketOtps.find((r) => r.id === id);
+      if (!rec) return null;
+      rec.attempts = Number(rec.attempts || 0) + 1;
+      if (invalidate && !rec.invalidatedAt) {
+        rec.invalidatedAt = whenIso || new Date().toISOString();
+      }
+      save();
+      return clone(rec);
+    },
+
+    async consumeOtpChallenge(id, whenIso) {
+      if (!data.ticketOtps) return false;
+      const rec = data.ticketOtps.find((r) => r.id === id);
+      if (!rec || rec.usedAt || rec.invalidatedAt) return false;
+      rec.usedAt = whenIso;
+      save();
+      return true;
+    },
+
+    async addAuditLog(entry) {
+      if (!data.auditLogs) data.auditLogs = [];
+      data.auditLogs.push(clone(entry));
+      if (data.auditLogs.length > 2000) data.auditLogs = data.auditLogs.slice(-2000);
+      save();
+      return clone(entry);
+    },
+
+    async listAuditLogs(limit = 200) {
+      if (!data.auditLogs) return [];
+      return [...data.auditLogs]
+        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+        .slice(0, limit)
+        .map(clone);
     },
 
     async countBookings() { return data.bookings.length; },

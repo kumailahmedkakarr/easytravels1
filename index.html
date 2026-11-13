@@ -613,9 +613,11 @@
           <div class="stepper-item completed active"><div class="stepper-num">✓</div><span class="stepper-label" data-i18n="step.4">4. Confirmation</span></div>
         </div>
 
-        <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+        <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.25rem;">
           <a href="#home" class="btn btn-secondary btn-sm" data-i18n="ticket.bookAnother">← Book Another Journey</a>
-          <button type="button" id="btn-print-ticket" class="btn btn-primary btn-sm" data-i18n="ticket.printBtn">Print / Download Receipt</button>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+            <button type="button" id="btn-download-official-ticket" class="btn btn-primary btn-sm" data-i18n="ticket.downloadVerified" disabled>Download Verified Ticket</button>
+          </div>
         </div>
 
         <div class="ticket-card" id="ticket-print-area">
@@ -761,30 +763,72 @@
       </div>
     </section>
 
-    <!-- 9. FIND BOOKING SECTION -->
+    <!-- 9. SECURE TICKET ACCESS (LOGIN + PHONE OTP) SECTION -->
     <section id="view-find-booking" class="spa-view section" style="display: none;">
-      <div class="container" style="max-width: 760px;">
+      <div class="container" style="max-width: 820px;">
         <div class="section-header">
           <div>
-            <h1 class="section-title" data-i18n="find.title">Find &amp; Track Your Booking</h1>
-            <p class="section-subtitle" data-i18n="find.subtitle">Enter your booking reference, ticket number, or email to view status (Pending Verification, Confirmed, Rejected, or Cancelled).</p>
+            <h1 class="section-title" data-i18n="find.title">Secure Ticket Access</h1>
+            <p class="section-subtitle" data-i18n="find.subtitle">Access your EasyTravel ticket securely via Customer Login or Phone OTP Verification. Reference numbers alone never expose passenger details.</p>
           </div>
         </div>
 
-        <div class="card" style="margin-bottom: 1.75rem;">
+        <!-- Two Secure Access Methods Grid -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+          <div class="card" style="border-left: 4px solid var(--royal);">
+            <span class="badge badge-confirmed" style="margin-bottom: 0.5rem;" data-i18n="access.methodALabel">Method A · Account Login</span>
+            <h3 style="font-size: 1.05rem; margin-bottom: 0.4rem;" data-i18n="access.methodATitle">EasyTravel Customer Account</h3>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;" data-i18n="access.methodADesc">Sign in to view all bookings owned by your account and download confirmed, payment-verified tickets.</p>
+            <button type="button" id="btn-access-method-login" class="btn btn-secondary btn-sm" data-i18n="access.methodABtn">Sign In / My Bookings →</button>
+          </div>
+
+          <div class="card" style="border-left: 4px solid var(--gold);">
+            <span class="badge badge-pending" style="margin-bottom: 0.5rem;" data-i18n="access.methodBLabel">Method B · Phone OTP</span>
+            <h3 style="font-size: 1.05rem; margin-bottom: 0.4rem;" data-i18n="access.methodBTitle">Booking Reference + Mobile OTP</h3>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;" data-i18n="access.methodBDesc">Verify with your booking reference and a 6-digit SMS code sent to your registered mobile number (expires in 5 minutes).</p>
+          </div>
+        </div>
+
+        <!-- Step 1: Reference & Phone Verification Form -->
+        <div class="card" style="margin-bottom: 1.5rem;">
           <form id="find-booking-form">
-            <div class="form-group" style="margin-bottom: 1rem;">
-              <label for="find-ref" class="form-label" data-i18n="find.refLabel">Booking Reference or Ticket Number</label>
-              <input type="text" id="find-ref" class="form-control" placeholder="e.g. ET-482910 or TKT-2026-10294">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+              <div class="form-group">
+                <label for="find-ref" class="form-label" data-i18n="find.refLabel">Booking Reference Number</label>
+                <input type="text" id="find-ref" class="form-control" placeholder="e.g. ET-482910 or ET-CAR-123456" required>
+              </div>
+
+              <div class="form-group">
+                <label for="find-phone" class="form-label" data-i18n="find.phoneLabel">Registered Mobile Number</label>
+                <input type="tel" id="find-phone" class="form-control" placeholder="e.g. 0300-1234567">
+              </div>
             </div>
 
-            <div class="form-group" style="margin-bottom: 1.25rem;">
-              <label for="find-email" class="form-label" data-i18n="find.emailLabel">Passenger Email Address (Optional if Reference entered)</label>
-              <input type="email" id="find-email" class="form-control" placeholder="e.g. customer@example.com">
+            <div style="display: flex; flex-wrap: wrap; gap: 0.75rem;">
+              <button type="submit" id="btn-send-otp" class="btn btn-primary" style="flex: 1; min-width: 210px;" data-i18n="find.sendOtpBtn">Send 6-Digit OTP</button>
+              <button type="button" id="btn-check-ref-only" class="btn btn-secondary" data-i18n="find.checkStatusBtn">Check Reference Status Only</button>
             </div>
-
-            <button type="submit" class="btn btn-primary" style="width: 100%;" data-i18n="find.submitBtn">Search Booking</button>
           </form>
+
+          <!-- Step 2: Enter 6-Digit OTP -->
+          <div id="otp-verify-panel" style="display: none; margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px dashed var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem;">
+              <div>
+                <strong style="color: var(--navy);" data-i18n="otp.enterTitle">Enter 6-Digit Verification Code</strong>
+                <div id="otp-sent-hint" style="font-size: 0.82rem; color: var(--text-muted);"></div>
+              </div>
+              <span id="otp-expiry-badge" class="badge badge-pending">5:00</span>
+            </div>
+
+            <form id="otp-verify-form" style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end;">
+              <div class="form-group" style="flex: 1; min-width: 190px;">
+                <label for="otp-code-input" class="form-label" data-i18n="otp.codeLabel">6-Digit OTP Code</label>
+                <input type="text" id="otp-code-input" class="form-control" inputmode="numeric" maxlength="6" pattern="^[0-9]{6}$" placeholder="••••••" autocomplete="one-time-code" required>
+              </div>
+              <button type="submit" id="btn-verify-otp" class="btn btn-primary" data-i18n="otp.verifyBtn">Verify OTP &amp; View Ticket</button>
+              <button type="button" id="btn-resend-otp" class="btn btn-secondary" disabled data-i18n="otp.resendBtn">Resend OTP</button>
+            </form>
+          </div>
         </div>
 
         <div id="find-booking-results"></div>

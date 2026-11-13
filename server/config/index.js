@@ -28,13 +28,29 @@ function getSetting(name, fallbackDefault) {
 const adminPath = getSetting('ADMIN_PATH', 'secret-admin');
 if (!/^[A-Za-z0-9_-]{6,60}$/.test(adminPath)) throw new Error('ADMIN_PATH must be 6-60 letters, digits, - or _');
 
-/** Most hosts give ONE connection link: mysql://... or postgresql://... */
-function dbFromUrl() {
-  const link = process.env.DATABASE_URL;
+/** Parse a database connection URL (postgresql://... or mysql://...) cleanly for runtime or migrations. */
+function parseDbUrl(link, envName = 'DATABASE_URL') {
   if (!link) return null;
   try {
     const u = new URL(link);
     const isPg = u.protocol === 'postgres:' || u.protocol === 'postgresql:';
+    const isMysql = u.protocol === 'mysql:';
+    if (!isPg && !isMysql) {
+      throw new Error('Unsupported protocol');
+    }
+    const sslParam = (u.searchParams.get('ssl') || '').toLowerCase();
+    const sslMode = (u.searchParams.get('sslmode') || u.searchParams.get('ssl-mode') || '').toLowerCase();
+    const isLocalHost = ['localhost', '127.0.0.1', '::1'].includes(u.hostname);
+    let ssl = false;
+    if (sslParam === 'false' || sslMode === 'disable') {
+      ssl = false;
+    } else if (sslParam === 'true' || ['require', 'required', 'verify-ca', 'verify-full', 'prefer'].includes(sslMode)) {
+      ssl = true;
+    } else if (isPg && !isLocalHost) {
+      // Managed PostgreSQL hosts (including Supabase poolers) require TLS by default even without ?sslmode=require.
+      ssl = true;
+    }
+
     return {
       driver: isPg ? 'postgres' : 'mysql',
       host: u.hostname,
@@ -42,16 +58,21 @@ function dbFromUrl() {
       user: decodeURIComponent(u.username),
       password: decodeURIComponent(u.password),
       name: u.pathname.replace(/^\//, '') || undefined,
-      ssl: u.searchParams.get('ssl') === 'true' || /ssl-mode=required|sslmode=require/i.test(u.search),
+      ssl,
+      pgbouncer: u.searchParams.get('pgbouncer') === 'true',
     };
   } catch {
-    throw new Error('DATABASE_URL is not a valid link (expected mysql://... or postgresql://...)');
+    throw new Error(`${envName} is not a valid link (expected postgresql://... or mysql://...)`);
   }
 }
-const fromUrl = dbFromUrl();
-const dbName = (fromUrl && fromUrl.name) || process.env.DB_NAME || 'easetraveling';
+
+const fromUrl = parseDbUrl(process.env.DATABASE_URL, 'DATABASE_URL');
+const directFromUrl = parseDbUrl(process.env.DIRECT_URL, 'DIRECT_URL');
+const primaryDb = fromUrl || directFromUrl;
+const dbName = (primaryDb && primaryDb.name) || process.env.DB_NAME || process.env.DB_DATABASE || 'easetraveling';
 if (!/^[A-Za-z0-9_]+$/.test(dbName)) throw new Error('The database name may only contain letters, digits and _');
 const serverless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const inferredDriver = (process.env.DB_DRIVER || (primaryDb && primaryDb.driver) || (process.env.DB_HOST ? 'mysql' : 'memory')).toLowerCase();
 
 module.exports = Object.freeze({
   env,
@@ -69,7 +90,7 @@ module.exports = Object.freeze({
   seedDemo: process.env.SEED_DEMO_DATA ? process.env.SEED_DEMO_DATA === 'true' : !isProduction,
   serverless,                                  // true on Vercel: no writable disk, no long-running server
   // 'memory' (no database), 'mysql', or 'postgres'.
-  dbDriver: (process.env.DB_DRIVER || (fromUrl && fromUrl.driver) || (process.env.DB_HOST ? 'mysql' : 'memory')).toLowerCase(),
+  dbDriver: inferredDriver,
   dataFile: serverless ? null : (process.env.DATA_FILE || path.join(__dirname, '..', '..', '.data', 'dev-data.json')),
   payment: {                                   // where customers send money (shown on the website and the ticket)
     easypaisa: process.env.PAY_EASYPAISA || '03363739610',
@@ -77,13 +98,23 @@ module.exports = Object.freeze({
     bankAccount: process.env.PAY_BANK_ACCOUNT || '00601004849348',
   },
   db: {
-    host: (fromUrl && fromUrl.host) || process.env.DB_HOST || '127.0.0.1',
-    port: (fromUrl && fromUrl.port) || Number(process.env.DB_PORT) || ((process.env.DB_DRIVER || '').includes('post') ? 5432 : 3306),
-    user: (fromUrl && fromUrl.user) || process.env.DB_USER || 'root',
-    password: (fromUrl && fromUrl.password) || process.env.DB_PASSWORD || '',
+    host: (primaryDb && primaryDb.host) || process.env.DB_HOST || '127.0.0.1',
+    port: (primaryDb && primaryDb.port) || Number(process.env.DB_PORT) || (inferredDriver.includes('post') ? 5432 : 3306),
+    user: (primaryDb && primaryDb.user) || process.env.DB_USER || process.env.DB_USERNAME || 'root',
+    password: (primaryDb && primaryDb.password) || process.env.DB_PASSWORD || '',
     name: dbName,
-    ssl: (fromUrl && fromUrl.ssl) || process.env.DB_SSL === 'true',
+    ssl: (primaryDb && primaryDb.ssl) || process.env.DB_SSL === 'true',
+    pgbouncer: Boolean(primaryDb && primaryDb.pgbouncer),
   },
+  directDb: directFromUrl ? {
+    host: directFromUrl.host,
+    port: directFromUrl.port,
+    user: directFromUrl.user,
+    password: directFromUrl.password,
+    name: directFromUrl.name || dbName,
+    ssl: directFromUrl.ssl,
+  } : null,
+  parseDbUrl,
   support: {                                   // shown on the website (leave empty to hide)
     phone: (process.env.SUPPORT_PHONE || '').trim(),
     whatsapp: (process.env.SUPPORT_WHATSAPP || '').replace(/\D/g, ''),   // digits only, e.g. 923001234567
@@ -91,4 +122,17 @@ module.exports = Object.freeze({
   },
   maxBodyBytes: 100 * 1024,
   rateLimit: { windowMs: 60 * 1000, max: Number(process.env.RATE_LIMIT_MAX) || 120 },
+  otp: {
+    provider: (process.env.OTP_PROVIDER || '').trim().toLowerCase(),
+    twilioAccountSid: (process.env.TWILIO_ACCOUNT_SID || '').trim(),
+    twilioAuthToken: (process.env.TWILIO_AUTH_TOKEN || '').trim(),
+    twilioFromNumber: (process.env.TWILIO_FROM_NUMBER || '').trim(),
+    smsApiUrl: (process.env.SMS_API_URL || '').trim(),
+    smsApiKey: (process.env.SMS_API_KEY || '').trim(),
+    smsSenderId: (process.env.SMS_SENDER_ID || 'EasyTravel').trim(),
+    ttlMs: Math.max(60_000, (Number(process.env.OTP_TTL_MINUTES) || 5) * 60 * 1000),
+    resendCooldownMs: Math.max(15_000, (Number(process.env.OTP_RESEND_COOLDOWN_SECONDS) || 60) * 1000),
+    maxAttempts: Math.max(3, Number(process.env.OTP_MAX_ATTEMPTS) || 5),
+    accessTtlMs: Math.max(60_000, (Number(process.env.OTP_ACCESS_TTL_MINUTES) || 15) * 60 * 1000),
+  },
 });

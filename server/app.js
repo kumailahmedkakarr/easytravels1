@@ -8,6 +8,9 @@ const { seedDemoBookings } = require('./services/seed');
 const { createAdminAuthService } = require('./services/admin-auth.service');
 const { createBookingService } = require('./services/booking.service');
 const { createAdminService } = require('./services/admin.service');
+const { createSmsService } = require('./services/sms.service');
+const { createTicketAccessService } = require('./services/ticket-access.service');
+const portalController = require('./controllers/portal.controller');
 const { createAuthMiddleware } = require('./middleware/auth');
 const { applySecurityHeaders, handleCors } = require('./middleware/security');
 const { readJsonBody } = require('./middleware/body');
@@ -24,8 +27,8 @@ function sendJson(res, status, body) {
   res.end(payload);
 }
 
-/** Builds the HTTP server. Tests pass their own `store`. */
-async function createApp({ store = createStore() } = {}) {
+/** Builds the HTTP server. Tests can pass custom `store`, `smsSender`, and `now`. */
+async function createApp({ store = createStore(), smsSender = null, now = () => Date.now() } = {}) {
   try {
     await store.init(); // memory mode: loads the file. MySQL mode: connects and creates database + tables if missing
   } catch (err) {
@@ -45,8 +48,15 @@ async function createApp({ store = createStore() } = {}) {
 
   const bookingService = createBookingService(store);
   const adminService = createAdminService(store);
+  const smsService = createSmsService({ customSender: smsSender });
+  const ticketAccess = createTicketAccessService({
+    store,
+    smsService,
+    portalLookup: portalController.getMemBooking,
+    now,
+  });
   const auth = createAuthMiddleware(adminAuth);
-  const router = buildApiRouter({ adminAuth, bookingService, adminService, store, auth });
+  const router = buildApiRouter({ adminAuth, bookingService, adminService, store, auth, ticketAccess });
 
   const handler = async (req, res) => {
     const started = Date.now();
@@ -73,6 +83,7 @@ async function createApp({ store = createStore() } = {}) {
         result = await handler(ctx);
         if (result !== undefined) break;
       }
+      if (result && result.__handled) return;
       if (result === undefined) { res.statusCode = 204; return res.end(); }
       if (result && result.status && result.body !== undefined) return sendJson(res, result.status, result.body);
       return sendJson(res, 200, result);
@@ -86,7 +97,7 @@ async function createApp({ store = createStore() } = {}) {
   };
 
   const server = http.createServer(handler);
-  return { server, store, handler };
+  return { server, store, handler, ticketAccess };
 }
 
 module.exports = { createApp };

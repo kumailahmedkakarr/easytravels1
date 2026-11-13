@@ -11,6 +11,7 @@ const TABS = [
   ['Dashboard', 'fa-chart-line'],
   ['Bookings', 'fa-ticket'],
   ['Manifest', 'fa-clipboard-list'],
+  ['Security Logs', 'fa-shield-halved'],
   ['Sub-Admins', 'fa-users-gear'],
   ['Companies', 'fa-building'],
   ['Terminals', 'fa-location-dot'],
@@ -288,6 +289,7 @@ function bookingRow(b, actions) {
         ${canApprove ? `<button type="button" data-approve="${esc(b.id)}" class="btn-approve" title="Verify payment & Approve booking"><i class="fa-solid fa-check mr-1"></i>Approve</button>` : ''}
         ${canReject ? `<button type="button" data-reject="${esc(b.id)}" class="btn-reject" title="Reject booking"><i class="fa-solid fa-xmark mr-1"></i>Reject</button>` : ''}
         ${canCancel ? `<button type="button" data-cancel="${esc(b.id)}" class="btn-danger !text-[11px] !py-1 !px-2.5">Cancel</button>` : ''}
+        <button type="button" data-inspect="${esc(b.id)}" class="btn-ghost !text-[11px] !py-1 !px-2" title="Inspect passenger info & manage registered phone"><i class="fa-solid fa-user-shield mr-1"></i>Inspect / Phone</button>
         <button type="button" data-delete="${esc(b.id)}" class="btn-ghost !text-[11px] !py-1 !px-2 text-rose-600 border-rose-200 hover:bg-rose-50" title="Delete booking"><i class="fa-solid fa-trash"></i></button>
       </div>
     </td>` : ''}
@@ -372,11 +374,12 @@ function exportCsv() {
   URL.revokeObjectURL(a.href);
 }
 
-// Global booking management action handler (Approve, Reject, Cancel, Delete)
+// Global booking management action handler (Approve, Reject, Cancel, Inspect/Phone, Delete)
 $('view').addEventListener('click', async (e) => {
   const approveBtn = e.target.closest('[data-approve]');
   const rejectBtn = e.target.closest('[data-reject]');
   const cancelBtn = e.target.closest('[data-cancel]');
+  const inspectBtn = e.target.closest('[data-inspect]');
   const deleteBtn = e.target.closest('[data-delete]');
 
   if (approveBtn) {
@@ -416,6 +419,90 @@ $('view').addEventListener('click', async (e) => {
     } catch (ex) {
       showToast(ex.message, true);
     }
+    return;
+  }
+
+  if (inspectBtn) {
+    const id = inspectBtn.dataset.inspect;
+    const b = bookings.find((x) => x.id === id);
+    if (!b) return;
+    const passengers = b.passengers || [];
+    const leadPhone = (passengers[0] && passengers[0].phone) || b.contactPhone || '';
+    const isVerified = (b.status === 'Confirmed' || b.status === 'Completed') && b.paymentVerified !== false;
+
+    openModal(
+      `Inspect Booking · ${b.id}`,
+      `<div class="space-y-4 text-xs">
+        <div class="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div><span class="text-slate-500 block">Status</span>${pill(b.status)}</div>
+          <div><span class="text-slate-500 block">Payment Verified</span><strong class="${isVerified ? 'text-emerald-700' : 'text-amber-700'}">${isVerified ? 'Yes (Ticket Download Unlocked)' : 'No (Download Locked)'}</strong></div>
+          <div><span class="text-slate-500 block">Payment Method</span><strong>${esc(b.paymentMethod || '-')}</strong></div>
+          <div><span class="text-slate-500 block">Transaction Ref</span><strong class="font-mono">${esc(b.transactionId || '-')}</strong></div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <h4 class="font-extrabold text-slate-800">Passenger Details</h4>
+            <button type="button" id="btn-verify-pax-audit" class="btn-ghost !text-[11px] !py-1 !px-2.5 text-emerald-700 border-emerald-200 hover:bg-emerald-50">
+              <i class="fa-solid fa-shield-check mr-1"></i>Verify Passenger Info
+            </button>
+          </div>
+          ${table(
+            ['#', 'Name', 'CNIC', 'Phone', 'Email'],
+            passengers.map((p, idx) => `<tr>
+              <td class="p-2 font-bold">${idx + 1}</td>
+              <td class="p-2 font-bold">${esc(p.name)}</td>
+              <td class="p-2 font-mono">${esc(p.cnic)}</td>
+              <td class="p-2 font-mono">${esc(p.phone || '-')}</td>
+              <td class="p-2 font-mono text-slate-500">${esc(p.email || b.email || '-')}</td>
+            </tr>`),
+            'No passenger records.'
+          )}
+        </div>
+
+        <form id="form-admin-phone" class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2.5">
+          <h4 class="font-extrabold text-slate-800">Update Registered Mobile Number</h4>
+          <p class="text-[11px] text-slate-500">Changing the registered mobile number invalidates all previous OTP challenges and logs an audit entry.</p>
+          <div class="grid sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1" for="adm-upd-phone">New Mobile Number *</label>
+              <input id="adm-upd-phone" required class="in" value="${esc(leadPhone)}" placeholder="0300-1234567">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1" for="adm-upd-reason">Verification / Audit Reason *</label>
+              <input id="adm-upd-reason" required class="in" placeholder="Passenger ID verified at terminal counter">
+            </div>
+          </div>
+          <div class="flex justify-end pt-1">
+            <button type="submit" class="btn text-xs">Update Phone &amp; Log Audit</button>
+          </div>
+        </form>
+      </div>`
+    );
+
+    $('btn-verify-pax-audit').addEventListener('click', async () => {
+      try {
+        await call('POST', `/admin/bookings/${encodeURIComponent(id)}/verify-passenger`, { note: 'Passenger CNIC & contact verified by admin' });
+        showToast(`Passenger info verification logged for ${id}`);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    $('form-admin-phone').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      try {
+        await call('PATCH', `/admin/bookings/${encodeURIComponent(id)}/phone`, {
+          phone: $('adm-upd-phone').value.trim(),
+          reason: $('adm-upd-reason').value.trim(),
+        });
+        closeModal();
+        showToast(`Registered phone updated for ${id}`);
+        await load();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
     return;
   }
 
@@ -1695,6 +1782,45 @@ async function messagesTab() {
     }</div>`;
 }
 
+// ---------- Security Audit Logs ----------
+async function auditLogsTab() {
+  const { logs } = await call('GET', '/admin/audit-logs?limit=200');
+  const eventBadge = (ev) => {
+    const e = String(ev || '');
+    if (e.includes('DENIED') || e.includes('FAILED') || e.includes('LOCKED') || e.includes('REUSE') || e.includes('EXPIRED')) {
+      return `<span class="px-2 py-0.5 rounded border text-[11px] font-bold bg-rose-50 text-rose-700 border-rose-200">${esc(e)}</span>`;
+    }
+    if (e.includes('VERIFIED') || e.includes('DOWNLOADED') || e.includes('UPDATED') || e.includes('SUCCESS')) {
+      return `<span class="px-2 py-0.5 rounded border text-[11px] font-bold bg-emerald-50 text-emerald-700 border-emerald-200">${esc(e)}</span>`;
+    }
+    return `<span class="px-2 py-0.5 rounded border text-[11px] font-bold bg-slate-100 text-slate-700 border-slate-200">${esc(e)}</span>`;
+  };
+
+  $('view').innerHTML = `<div class="card p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div>
+        <h2 class="font-extrabold text-base text-slate-800">Security Audit &amp; Ticket Access Logs</h2>
+        <p class="text-xs text-slate-500">Sensitive ticket views, OTP challenges, downloads, denials, and admin updates</p>
+      </div>
+      <button id="btn-refresh-audit" type="button" class="btn-ghost text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i>Refresh</button>
+    </div>
+    ${table(
+      ['Timestamp', 'Event', 'Actor', 'Booking Ref', 'IP Address', 'Details'],
+      (logs || []).map((l) => `<tr>
+        <td class="p-3 font-mono text-[11px] whitespace-nowrap">${esc(new Date(l.createdAt).toLocaleString())}</td>
+        <td class="p-3 whitespace-nowrap">${eventBadge(l.eventType)}</td>
+        <td class="p-3"><span class="font-bold">${esc(l.actorType || '-')}</span>${l.actorId ? `<br><span class="text-[11px] text-slate-500 font-mono">${esc(l.actorId)}</span>` : ''}</td>
+        <td class="p-3 font-mono font-bold text-[#123B70]">${esc(l.bookingId || '-')}</td>
+        <td class="p-3 font-mono text-[11px] text-slate-500">${esc(l.ipAddress || '-')}</td>
+        <td class="p-3 font-mono text-[11px] text-slate-600">${esc(l.details ? JSON.stringify(l.details) : '-')}</td>
+      </tr>`),
+      'No audit events recorded yet.'
+    )}
+  </div>`;
+
+  $('btn-refresh-audit')?.addEventListener('click', auditLogsTab);
+}
+
 // Router
 async function load() {
   paintTabs();
@@ -1704,6 +1830,7 @@ async function load() {
       Dashboard: dashboard,
       Bookings: bookingsTab,
       Manifest: manifestTab,
+      'Security Logs': auditLogsTab,
       'Sub-Admins': subAdminsTab,
       Companies: companiesTab,
       Terminals: terminalsTab,

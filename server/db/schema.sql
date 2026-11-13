@@ -90,14 +90,14 @@ CREATE TABLE IF NOT EXISTS bookings (
   id VARCHAR(20) NOT NULL PRIMARY KEY,
   ticket_number VARCHAR(30) NULL,
   booking_type VARCHAR(10) NOT NULL,
-  status VARCHAR(20) NOT NULL DEFAULT 'Confirmed',
+  status VARCHAR(40) NOT NULL DEFAULT 'Confirmed',
   operator_id VARCHAR(40) NOT NULL,
   operator_name VARCHAR(80) NOT NULL,
   from_city VARCHAR(40) NOT NULL,
   to_city VARCHAR(40) NOT NULL,
   via VARCHAR(40) NULL,
   travel_date CHAR(10) NOT NULL,
-  dep_time VARCHAR(12) NULL,
+  dep_time VARCHAR(60) NULL,
   class_label VARCHAR(80) NULL,
   contact_name VARCHAR(80) NOT NULL,
   contact_cnic VARCHAR(20) NOT NULL,
@@ -108,13 +108,16 @@ CREATE TABLE IF NOT EXISTS bookings (
   pickup_lng DOUBLE NULL,
   seats TEXT NOT NULL,
   passengers TEXT NOT NULL,
-  payment_method VARCHAR(20) NULL,
+  payment_method VARCHAR(40) NULL,
   transaction_id VARCHAR(80) NULL,
   base_amount INT NOT NULL,
   service_fee INT NOT NULL,
   total_amount INT NOT NULL,
   user_id VARCHAR(36) NULL,
   user_email VARCHAR(120) NULL,
+  payment_verified INT NOT NULL DEFAULT 1,
+  verified_at VARCHAR(30) NULL,
+  verified_by VARCHAR(120) NULL,
   created_at VARCHAR(30) NOT NULL,
   cancelled_at VARCHAR(30) NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -126,6 +129,36 @@ CREATE TABLE IF NOT EXISTS booking_seats (
   booking_id VARCHAR(20) NOT NULL,
   PRIMARY KEY (slot_key, seat),
   FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Hashed, single-use, expiring OTP verification challenges tied to a booking and phone
+CREATE TABLE IF NOT EXISTS ticket_otps (
+  id VARCHAR(36) NOT NULL PRIMARY KEY,
+  booking_id VARCHAR(20) NOT NULL,
+  phone_key VARCHAR(20) NOT NULL,
+  otp_hash VARCHAR(128) NOT NULL,
+  otp_salt VARCHAR(64) NOT NULL,
+  expires_at BIGINT NOT NULL,
+  attempts INT NOT NULL DEFAULT 0,
+  max_attempts INT NOT NULL DEFAULT 5,
+  used_at VARCHAR(30) NULL,
+  invalidated_at VARCHAR(30) NULL,
+  created_at_ms BIGINT NOT NULL,
+  created_at VARCHAR(30) NOT NULL,
+  request_ip VARCHAR(64) NULL,
+  FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Audit log for sensitive ticket accesses, OTP checks, and admin changes
+CREATE TABLE IF NOT EXISTS security_audit_logs (
+  id VARCHAR(36) NOT NULL PRIMARY KEY,
+  event_type VARCHAR(60) NOT NULL,
+  actor_type VARCHAR(30) NOT NULL,
+  actor_id VARCHAR(120) NULL,
+  booking_id VARCHAR(30) NULL,
+  ip_address VARCHAR(64) NULL,
+  details TEXT NULL,
+  created_at VARCHAR(30) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS seat_locks (

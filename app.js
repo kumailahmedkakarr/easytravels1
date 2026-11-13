@@ -122,7 +122,8 @@ const I18N = {
     'checkout.orderSummary': 'Payment Summary',
 
     'ticket.bookAnother': '← Book Another Journey',
-    'ticket.printBtn': 'Print / Download Receipt',
+    'ticket.downloadVerified': 'Download Verified Ticket',
+    'ticket.lockedBtn': 'Verification Pending · Download Locked',
     'ticket.headerSub': 'Official Booking Confirmation',
     'ticket.ticketNumber': 'Ticket Number',
     'ticket.bookingRef': 'Booking Reference',
@@ -178,11 +179,25 @@ const I18N = {
     'pay.step8': 'Admin verifies payment and approves or rejects booking.',
     'pay.adminNotice': 'Notice: Submitting a transaction reference sets your booking to "Pending Verification". Tickets are finalized only after EasyTravel admin verifies the payment.',
 
-    'find.title': 'Find & Track Your Booking',
-    'find.subtitle': 'Enter your booking reference, ticket number, or email to view status (Pending Verification, Confirmed, Rejected, or Cancelled).',
-    'find.refLabel': 'Booking Reference or Ticket Number',
-    'find.emailLabel': 'Passenger Email Address (Optional if Reference entered)',
-    'find.submitBtn': 'Search Booking',
+    'find.title': 'Secure Ticket Access',
+    'find.subtitle': 'Access your EasyTravel ticket securely via Customer Login or Phone OTP Verification. Reference numbers alone never expose passenger details.',
+    'find.refLabel': 'Booking Reference Number',
+    'find.phoneLabel': 'Registered Mobile Number',
+    'find.sendOtpBtn': 'Send 6-Digit OTP',
+    'find.checkStatusBtn': 'Check Reference Status Only',
+
+    'access.methodALabel': 'Method A · Account Login',
+    'access.methodATitle': 'EasyTravel Customer Account',
+    'access.methodADesc': 'Sign in to view all bookings owned by your account and download confirmed, payment-verified tickets.',
+    'access.methodABtn': 'Sign In / My Bookings →',
+    'access.methodBLabel': 'Method B · Phone OTP',
+    'access.methodBTitle': 'Booking Reference + Mobile OTP',
+    'access.methodBDesc': 'Verify with your booking reference and a 6-digit SMS code sent to your registered mobile number (expires in 5 minutes).',
+
+    'otp.enterTitle': 'Enter 6-Digit Verification Code',
+    'otp.codeLabel': '6-Digit OTP Code',
+    'otp.verifyBtn': 'Verify OTP & View Ticket',
+    'otp.resendBtn': 'Resend OTP',
 
     'myBookings.title': 'My Bookings',
     'myBookings.subtitle': 'Track payment verification status, view tickets, or manage cancellations.',
@@ -346,7 +361,8 @@ const I18N = {
     'checkout.orderSummary': 'ادائیگی کا خلاصہ',
 
     'ticket.bookAnother': 'نیا سفر بک کریں ←',
-    'ticket.printBtn': 'پرنٹ / رسید ڈاؤن لوڈ کریں',
+    'ticket.downloadVerified': 'تصدیق شدہ ٹکٹ ڈاؤن لوڈ کریں',
+    'ticket.lockedBtn': 'تصدیق زیر التواء · ڈاؤن لوڈ بند ہے',
     'ticket.headerSub': 'سرکاری بکنگ کنفرمیشن',
     'ticket.ticketNumber': 'ٹکٹ نمبر',
     'ticket.bookingRef': 'بکنگ ریفرنس',
@@ -402,11 +418,25 @@ const I18N = {
     'pay.step8': 'ایڈمن ادائیگی کی تصدیق کر کے بکنگ منظور یا مسترد کرتا ہے۔',
     'pay.adminNotice': 'اہم اطلاع: رسید یا ریفرنس جمع کرانے پر بکنگ خودکار طور پر ادا شدہ قرار نہیں دی جاتی بلکہ ایڈمن کی تصدیق کے بعد منظور ہوتی ہے۔',
 
-    'find.title': 'اپنی بکنگ تلاش اور ٹریک کریں',
-    'find.subtitle': 'اپنی بکنگ کا اسٹیٹس (تصدیق کے زیر التواء، منظور شدہ، مسترد یا منسوخ) جاننے کے لیے ریفرنس نمبر یا ای میل درج کریں۔',
-    'find.refLabel': 'بکنگ ریفرنس یا ٹکٹ نمبر',
-    'find.emailLabel': 'مسافر کا ای میل (اگر ریفرنس درج ہو تو اختیاری)',
-    'find.submitBtn': 'بکنگ تلاش کریں',
+    'find.title': 'محفوظ ٹکٹ رسائی',
+    'find.subtitle': 'کسٹمر لاگ ان یا رجسٹرڈ موبائل نمبر پر OTP تصدیق کے ذریعے اپنا ٹکٹ حاصل کریں۔ صرف ریفرنس نمبر سے مسافر کی نجی معلومات ظاہر نہیں کی جاتیں۔',
+    'find.refLabel': 'بکنگ ریفرنس نمبر',
+    'find.phoneLabel': 'رجسٹرڈ موبائل نمبر',
+    'find.sendOtpBtn': '6 ہندسوں کا OTP بھیجیں',
+    'find.checkStatusBtn': 'صرف بکنگ اسٹیٹس چیک کریں',
+
+    'access.methodALabel': 'طریقہ A · اکاؤنٹ لاگ ان',
+    'access.methodATitle': 'ایزی ٹریول کسٹمر اکاؤنٹ',
+    'access.methodADesc': 'اپنے اکاؤنٹ سے سائن ان کریں اور صرف اپنی تصدیق شدہ بکنگز دیکھیں اور ٹکٹ ڈاؤن لوڈ کریں۔',
+    'access.methodABtn': 'سائن ان / میری بکنگز ←',
+    'access.methodBLabel': 'طریقہ B · فون OTP تصدیق',
+    'access.methodBTitle': 'بکنگ ریفرنس + موبائل OTP',
+    'access.methodBDesc': 'اپنے بکنگ ریفرنس اور رجسٹرڈ موبائل نمبر پر موصول 6 ہندسوں کے کوڈ سے تصدیق کریں (میعاد 5 منٹ)۔',
+
+    'otp.enterTitle': '6 ہندسوں کا تصدیقی کوڈ درج کریں',
+    'otp.codeLabel': '6 ہندسوں کا OTP کوڈ',
+    'otp.verifyBtn': 'OTP تصدیق کریں اور ٹکٹ دیکھیں',
+    'otp.resendBtn': 'OTP دوبارہ بھیجیں',
 
     'myBookings.title': 'میری بکنگز',
     'myBookings.subtitle': 'ادائیگی کی تصدیق، ٹکٹ اور منسوخی کی تفصیلات دیکھیں۔',
@@ -480,6 +510,10 @@ const state = {
   currentCar: null,
   carSelectedSeats: [], // [1..4]
   carReservedSeats: [], // [1..4]
+  otpAccessTokens: {},
+  otpChallenge: null,
+  otpExpiryInterval: null,
+  otpCooldownInterval: null,
 };
 
 try {
@@ -669,7 +703,7 @@ async function copyAccountNumber(acct, btnEl) {
 // ============================================================================
 // API Client
 // ============================================================================
-async function apiCall(endpoint, method = 'GET', body = null, requireAuth = false, silent = false) {
+async function apiCall(endpoint, method = 'GET', body = null, requireAuth = false, silent = false, extraHeaders = null) {
   if (requireAuth && !state.token) {
     openAuthModal('login');
     throw new Error(state.lang === 'ur' ? 'براہ کرم لاگ ان کریں' : 'Please sign in to proceed');
@@ -677,6 +711,9 @@ async function apiCall(endpoint, method = 'GET', body = null, requireAuth = fals
 
   const headers = { 'Content-Type': 'application/json' };
   if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
+  if (extraHeaders && typeof extraHeaders === 'object') {
+    Object.assign(headers, extraHeaders);
+  }
 
   const options = { method, headers };
   if (body) options.body = JSON.stringify(body);
@@ -1449,10 +1486,11 @@ function renderTicketView() {
     return;
   }
 
-  document.getElementById('ticket-ref-val').textContent = booking.bookingRef || 'ET-000000';
-  document.getElementById('ticket-number-val').textContent = booking.ticketNumber || 'TKT-2026-00000';
-  document.getElementById('ticket-amount-val').textContent = formatPrice(booking.totalAmount || 0);
-  document.getElementById('ticket-method-val').textContent = booking.paymentMethod || 'EasyPaisa';
+  const bookingId = booking.bookingRef || booking.booking_ref || booking.id || 'ET-000000';
+  document.getElementById('ticket-ref-val').textContent = bookingId;
+  document.getElementById('ticket-number-val').textContent = booking.ticketNumber || booking.ticket_number || 'TKT-2026-00000';
+  document.getElementById('ticket-amount-val').textContent = formatPrice(booking.totalAmount || booking.total_amount || (booking.amount && booking.amount.total) || 0);
+  document.getElementById('ticket-method-val').textContent = booking.paymentMethod || booking.payment_method || 'EasyPaisa';
 
   const statusText = booking.status || booking.booking_status || 'Pending Verification';
   const statusEl = document.getElementById('ticket-status-val');
@@ -1463,26 +1501,53 @@ function renderTicketView() {
 
   const transWrap = document.getElementById('ticket-trans-wrap');
   if (transWrap) {
-    transWrap.textContent = booking.transactionId ? ` · Ref: ${booking.transactionId}` : '';
+    const tx = booking.transactionId || booking.transaction_id;
+    transWrap.textContent = tx ? ` · Ref: ${tx}` : '';
   }
 
   const routeStr = booking.route || (booking.sourceCity && booking.destinationCity
     ? `${booking.sourceCity} → ${booking.destinationCity}`
-    : (booking.schedule ? `${booking.schedule.from_city} → ${booking.schedule.to_city}` : 'EasyTravel Route'));
+    : (booking.from && booking.to
+      ? `${booking.from} → ${booking.to}`
+      : (booking.schedule ? `${booking.schedule.from_city} → ${booking.schedule.to_city}` : 'EasyTravel Route')));
   document.getElementById('ticket-route-val').textContent = routeStr;
 
-  const timeStr = booking.departureTime || (booking.schedule ? booking.schedule.departure_time : '-');
-  document.getElementById('ticket-time-val').textContent = `${booking.travelDate ? formatDate(booking.travelDate) + ' · ' : ''}${timeStr}`;
+  const timeStr = booking.departureTime || booking.time || (booking.schedule ? booking.schedule.departure_time : '-');
+  const travelDate = booking.travelDate || booking.travel_date || booking.date;
+  document.getElementById('ticket-time-val').textContent = `${travelDate ? formatDate(travelDate) + ' · ' : ''}${timeStr}`;
 
   const listContainer = document.getElementById('ticket-passenger-list');
   if (listContainer) {
     const pList = booking.passengers || [];
+    const seatArr = booking.seats || [];
     listContainer.innerHTML = pList.map((p, i) => `
       <div style="display:flex; justify-content:space-between; padding:0.45rem 0; border-bottom:1px solid var(--border);">
         <span><strong>${i + 1}. ${escapeHtml(p.name)}</strong> (${escapeHtml(p.cnic || '')})</span>
-        <strong style="color:var(--royal);">${escapeHtml(p.seatLabel || ('Seat ' + (p.seatId || p.seat || '')))}</strong>
+        <strong style="color:var(--royal);">${escapeHtml(p.seatLabel || ('Seat ' + (p.seatId || p.seat || seatArr[i] || '')))}</strong>
       </div>
     `).join('');
+  }
+
+  const dlBtn = document.getElementById('btn-download-official-ticket');
+  if (dlBtn) {
+    const isConfirmed = (statusText === 'Confirmed' || statusText === 'Completed') && booking.paymentVerified !== false;
+    const hasAuth = Boolean(state.token || state.otpAccessTokens[bookingId]);
+    if (isConfirmed && hasAuth) {
+      dlBtn.disabled = false;
+      dlBtn.textContent = t('ticket.downloadVerified');
+      dlBtn.onclick = () => window.downloadVerifiedTicket(bookingId);
+    } else if (isConfirmed && !hasAuth) {
+      dlBtn.disabled = false;
+      dlBtn.textContent = state.lang === 'ur' ? 'ڈاؤن لوڈ کے لیے تصدیق کریں' : 'Verify Account / OTP to Download';
+      dlBtn.onclick = () => {
+        showToast(state.lang === 'ur' ? 'ٹکٹ ڈاؤن لوڈ کرنے کے لیے لاگ ان یا فون OTP تصدیق درکار ہے' : 'Please sign in or verify via Phone OTP to download.', 'error');
+        navigateTo('find-booking');
+      };
+    } else {
+      dlBtn.disabled = true;
+      dlBtn.textContent = t('ticket.lockedBtn');
+      dlBtn.onclick = null;
+    }
   }
 }
 
@@ -1742,40 +1807,270 @@ async function handleCarBookingSubmit(e) {
 }
 
 // ============================================================================
-// 7. Find Booking & My Bookings
+// 7. Secure Ticket Access (Reference Status Check, Phone OTP, My Bookings, Download)
 // ============================================================================
-async function handleFindBookingSubmit(e) {
-  e.preventDefault();
-  const ref = document.getElementById('find-ref').value.trim();
-  const email = document.getElementById('find-email').value.trim();
+function clearOtpTimers() {
+  if (state.otpExpiryInterval) {
+    clearInterval(state.otpExpiryInterval);
+    state.otpExpiryInterval = null;
+  }
+  if (state.otpCooldownInterval) {
+    clearInterval(state.otpCooldownInterval);
+    state.otpCooldownInterval = null;
+  }
+}
+
+function startOtpTimers(expiresInSec = 300, resendAfterSec = 60) {
+  clearOtpTimers();
+  let expRemaining = Math.max(0, Number(expiresInSec) || 300);
+  let cdRemaining = Math.max(0, Number(resendAfterSec) || 60);
+
+  const badgeEl = document.getElementById('otp-expiry-badge');
+  const resendBtn = document.getElementById('btn-resend-otp');
+
+  const updateExpiryText = () => {
+    if (!badgeEl) return;
+    const m = Math.floor(expRemaining / 60);
+    const s = expRemaining % 60;
+    badgeEl.textContent = expRemaining > 0
+      ? `${m}:${String(s).padStart(2, '0')}`
+      : (state.lang === 'ur' ? 'میعاد ختم' : 'Expired');
+    badgeEl.className = `badge ${expRemaining > 0 ? 'badge-pending' : 'badge-cancelled'}`;
+  };
+
+  const updateResendText = () => {
+    if (!resendBtn) return;
+    if (cdRemaining > 0) {
+      resendBtn.disabled = true;
+      resendBtn.textContent = `${t('otp.resendBtn')} (${cdRemaining}s)`;
+    } else {
+      resendBtn.disabled = false;
+      resendBtn.textContent = t('otp.resendBtn');
+    }
+  };
+
+  updateExpiryText();
+  updateResendText();
+
+  state.otpExpiryInterval = setInterval(() => {
+    expRemaining = Math.max(0, expRemaining - 1);
+    updateExpiryText();
+    if (expRemaining <= 0) {
+      clearInterval(state.otpExpiryInterval);
+      state.otpExpiryInterval = null;
+    }
+  }, 1000);
+
+  state.otpCooldownInterval = setInterval(() => {
+    cdRemaining = Math.max(0, cdRemaining - 1);
+    updateResendText();
+    if (cdRemaining <= 0) {
+      clearInterval(state.otpCooldownInterval);
+      state.otpCooldownInterval = null;
+    }
+  }, 1000);
+}
+
+async function handleCheckRefOnly() {
+  const ref = document.getElementById('find-ref')?.value.trim();
   const resultsContainer = document.getElementById('find-booking-results');
-  if (!ref && !email) {
-    showToast(state.lang === 'ur' ? 'ریفرنس نمبر یا ای میل درج کریں' : 'Enter a reference or email', 'error');
+  if (!ref) {
+    showToast(state.lang === 'ur' ? 'بکنگ ریفرنس نمبر درج کریں' : 'Please enter your booking reference number', 'error');
     return;
   }
 
   resultsContainer.innerHTML = '<div class="spinner"></div>';
   try {
-    const params = new URLSearchParams();
-    if (ref) params.set('reference', ref);
-    if (email) params.set('email', email);
-    const bookings = await apiCall(`/api/bookings/find?${params.toString()}`);
-    resultsContainer.innerHTML = bookings.map((b) => renderBookingCardHtml(b, false)).join('');
+    const res = await apiCall(`/api/tickets/reference?ref=${encodeURIComponent(ref)}`);
+    const b = res.booking;
+    const status = b.status || 'Pending Verification';
+    resultsContainer.innerHTML = `
+      <div class="booking-item-card">
+        <div class="booking-item-header">
+          <div>
+            <span class="badge ${b.type === 'bus' ? 'badge-seater' : 'badge-sleeper'}">${escapeHtml((b.type || 'bus').toUpperCase())}</span>
+            <strong style="font-family:monospace; margin:0 0.45rem;">${escapeHtml(b.bookingRef || b.id)}</strong>
+          </div>
+          <span class="badge ${getStatusBadgeClass(status)}">${escapeHtml(translateStatus(status))}</span>
+        </div>
+        <div style="font-size:0.9rem; margin-bottom:0.85rem; line-height:1.7;">
+          <div><strong>${escapeHtml(b.route || '-')}</strong>${b.departureTime ? ` · ${escapeHtml(b.departureTime)}` : ''}</div>
+          <div style="color:var(--text-muted); font-size:0.84rem;">${escapeHtml(t('summary.date'))} ${escapeHtml(formatDate(b.travelDate) || '-')}</div>
+        </div>
+        <div class="policy-note" style="margin:0;">
+          ${escapeHtml(b.securityNotice || 'Private passenger details and ticket downloads are protected. Sign in or verify your registered mobile number with OTP above.')}
+        </div>
+      </div>
+    `;
   } catch {
     resultsContainer.innerHTML = `<div class="empty-state"><h3>${state.lang === 'ur' ? 'کوئی بکنگ نہیں ملی' : 'No matching booking found'}</h3></div>`;
   }
 }
 
+async function requestPhoneOtpFlow() {
+  const ref = document.getElementById('find-ref')?.value.trim();
+  const phone = document.getElementById('find-phone')?.value.trim();
+  const sendBtn = document.getElementById('btn-send-otp');
+  if (!ref || !phone) {
+    showToast(
+      state.lang === 'ur' ? 'بکنگ ریفرنس اور رجسٹرڈ موبائل نمبر دونوں درج کریں' : 'Please enter both your Booking Reference and Registered Mobile Number',
+      'error'
+    );
+    return;
+  }
+
+  if (sendBtn) sendBtn.disabled = true;
+  try {
+    const res = await apiCall('/api/tickets/otp/request', 'POST', { bookingRef: ref, phone });
+    state.otpChallenge = { bookingRef: res.bookingRef || ref.toUpperCase(), phone };
+    const panel = document.getElementById('otp-verify-panel');
+    const hint = document.getElementById('otp-sent-hint');
+    const otpInput = document.getElementById('otp-code-input');
+    if (panel) panel.style.display = 'block';
+    if (hint) {
+      hint.textContent = state.lang === 'ur'
+        ? `${res.maskedPhone || ''} پر 6 ہندسوں کا OTP کوڈ بھیجا گیا ہے۔`
+        : `Sent 6-digit SMS code to ${res.maskedPhone || 'your registered number'}.`;
+    }
+    if (otpInput) {
+      otpInput.value = '';
+      otpInput.focus();
+    }
+    startOtpTimers(res.expiresInSeconds || 300, res.resendAfterSeconds || 60);
+    showToast(res.message || 'Verification code sent to your mobile number', 'success');
+  } catch {
+    // Error toast already displayed by apiCall
+  } finally {
+    if (sendBtn) sendBtn.disabled = false;
+  }
+}
+
+async function handleVerifyOtpSubmit(e) {
+  e.preventDefault();
+  const ref = (state.otpChallenge && state.otpChallenge.bookingRef) || document.getElementById('find-ref')?.value.trim();
+  const phone = (state.otpChallenge && state.otpChallenge.phone) || document.getElementById('find-phone')?.value.trim();
+  const otp = document.getElementById('otp-code-input')?.value.trim();
+  const resultsContainer = document.getElementById('find-booking-results');
+  const verifyBtn = document.getElementById('btn-verify-otp');
+
+  if (!ref || !phone || !/^\d{6}$/.test(otp || '')) {
+    showToast(state.lang === 'ur' ? 'براہ کرم 6 ہندسوں کا صحیح OTP درج کریں' : 'Please enter a valid 6-digit OTP code', 'error');
+    return;
+  }
+
+  if (verifyBtn) verifyBtn.disabled = true;
+  try {
+    const res = await apiCall('/api/tickets/otp/verify', 'POST', { bookingRef: ref, phone, otp });
+    const booking = res.booking;
+    const bookingId = booking.booking_ref || booking.id;
+    state.otpAccessTokens[bookingId] = res.accessToken;
+    clearOtpTimers();
+
+    const panel = document.getElementById('otp-verify-panel');
+    if (panel) panel.style.display = 'none';
+
+    if (resultsContainer) {
+      resultsContainer.innerHTML = renderBookingCardHtml({ ...booking, downloadable: Boolean(res.downloadable) }, false);
+    }
+    showToast(
+      state.lang === 'ur' ? 'OTP تصدیق مکمل! اب آپ اپنا ٹکٹ دیکھ سکتے ہیں۔' : 'Mobile number verified! Your ticket is now unlocked.',
+      'success'
+    );
+  } catch {
+    // Error toast already handled by apiCall
+  } finally {
+    if (verifyBtn) verifyBtn.disabled = false;
+  }
+}
+
+window.viewAuthorizedTicket = async function(bookingId) {
+  const id = String(bookingId || '').trim().toUpperCase();
+  const otpToken = state.otpAccessTokens[id];
+  const extraHeaders = otpToken ? { 'X-Ticket-Access-Token': otpToken } : null;
+  try {
+    const res = await apiCall(`/api/tickets/${encodeURIComponent(id)}`, 'GET', null, !otpToken, false, extraHeaders);
+    const b = res.booking;
+    state.lastBooking = {
+      ...b,
+      bookingRef: b.booking_ref || b.id,
+      ticketNumber: b.ticket_number || b.ticketNumber,
+      totalAmount: b.total_amount || (b.amount && b.amount.total) || b.totalAmount || 0,
+      paymentMethod: b.payment_method || b.paymentMethod,
+      transactionId: b.transaction_id || b.transactionId,
+      travelDate: b.travel_date || b.date || b.travelDate,
+      departureTime: b.departure_time || b.time || b.departureTime,
+      sourceCity: b.from_city || b.from || b.sourceCity,
+      destinationCity: b.to_city || b.to || b.destinationCity,
+      downloadable: Boolean(res.downloadable),
+    };
+    localStorage.setItem('et_active_booking', JSON.stringify(state.lastBooking));
+    navigateTo('ticket');
+  } catch {}
+};
+
+window.downloadVerifiedTicket = async function(bookingId) {
+  const id = String(bookingId || '').trim().toUpperCase();
+  const otpToken = state.otpAccessTokens[id];
+  if (!state.token && !otpToken) {
+    showToast(state.lang === 'ur' ? 'پہلے لاگ ان یا فون OTP سے تصدیق کریں' : 'Please sign in or verify via Phone OTP first.', 'error');
+    return;
+  }
+
+  const headers = {};
+  if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
+  if (otpToken) headers['X-Ticket-Access-Token'] = otpToken;
+
+  try {
+    const res = await fetch(`${API}/api/tickets/${encodeURIComponent(id)}/download`, { headers });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      showToast(errData.error || 'Ticket download denied', 'error');
+      return;
+    }
+    const html = await res.text();
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `EasyTravel-Ticket-${id}.html`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(state.lang === 'ur' ? 'تصدیق شدہ ٹکٹ ڈاؤن لوڈ ہو گیا' : `Downloaded verified ticket ${id}`, 'success');
+  } catch {
+    showToast(state.lang === 'ur' ? 'ٹکٹ ڈاؤن لوڈ کرنے میں خرابی آئی' : 'Failed to download ticket', 'error');
+  }
+};
+
 function renderBookingCardHtml(b, showCancelAction = false) {
   const status = b.ticket_status || b.booking_status || b.status || 'Pending Verification';
   const badgeClass = getStatusBadgeClass(status);
-  const canCancel = showCancelAction && b.booking_type === 'bus' && (status === 'Confirmed' || status === 'Pending Verification');
+  const bookingId = b.booking_ref || b.id;
+  const bType = b.booking_type || b.type || 'bus';
+  const isConfirmedVerified = (status === 'Confirmed' || status === 'Completed') && b.paymentVerified !== false;
+  const downloadable = typeof b.downloadable === 'boolean' ? b.downloadable : isConfirmedVerified;
+  const canCancel = showCancelAction && bType === 'bus' && (status === 'Confirmed' || status === 'Pending Verification');
 
-  const itemsHtml = (b.items || []).map((item) => {
-    if (b.booking_type === 'bus' || b.type === 'bus') {
+  const passengerRows = Array.isArray(b.items) && b.items.length
+    ? b.items
+    : (b.passengers || []).map((p, i) => ({
+        passenger_name: p.name,
+        source_city: b.from_city || b.from,
+        destination_city: b.to_city || b.to,
+        departure_time: b.departure_time || b.time,
+        seat_number: (b.seats || [])[i] || '',
+        car_model: b.carModel || b.operatorName,
+        route: b.route || `${b.from || ''} → ${b.to || ''}`,
+        seats: (b.seats || []).join(', '),
+        price: (b.amount && b.amount.total) || b.totalAmount || 0,
+      }));
+
+  const itemsHtml = passengerRows.map((item) => {
+    if (bType === 'bus') {
       return `
         <div style="font-size:0.88rem; padding:0.35rem 0; border-bottom:1px dashed var(--border); display:flex; justify-content:space-between;">
-          <span><strong>${escapeHtml(item.passenger_name)}</strong> · ${escapeHtml(item.source_city || b.from_city || '')} → ${escapeHtml(item.destination_city || b.to_city || '')} (${escapeHtml(item.departure_time || b.departure_time || '')})</span>
+          <span><strong>${escapeHtml(item.passenger_name)}</strong> · ${escapeHtml(item.source_city || b.from_city || b.from || '')} → ${escapeHtml(item.destination_city || b.to_city || b.to || '')} (${escapeHtml(item.departure_time || b.departure_time || b.time || '')})</span>
           <strong style="color:var(--royal);">Seat ${escapeHtml(item.seat_number)}</strong>
         </div>
       `;
@@ -1783,7 +2078,7 @@ function renderBookingCardHtml(b, showCancelAction = false) {
     return `
       <div style="font-size:0.88rem; padding:0.35rem 0; border-bottom:1px dashed var(--border); display:flex; justify-content:space-between;">
         <span><strong>${escapeHtml(item.car_model || b.carModel || '2D Car')}</strong> · ${escapeHtml(item.route || b.route || '')} (${escapeHtml(item.seats || (b.seats || []).join(', '))})</span>
-        <strong>${formatPrice(item.price || b.total_amount)}</strong>
+        <strong>${formatPrice(item.price || b.total_amount || (b.amount && b.amount.total))}</strong>
       </div>
     `;
   }).join('');
@@ -1792,9 +2087,9 @@ function renderBookingCardHtml(b, showCancelAction = false) {
     <div class="booking-item-card">
       <div class="booking-item-header">
         <div>
-          <span class="badge ${b.booking_type === 'bus' || b.type === 'bus' ? 'badge-seater' : 'badge-sleeper'}">${escapeHtml((b.booking_type || b.type || 'bus').toUpperCase())}</span>
-          <strong style="font-family:monospace; margin:0 0.45rem;">${escapeHtml(b.booking_ref || b.id)}</strong>
-          ${b.ticket_number ? `<span style="font-size:0.82rem; color:var(--text-muted);">(${escapeHtml(b.ticket_number)})</span>` : ''}
+          <span class="badge ${bType === 'bus' ? 'badge-seater' : 'badge-sleeper'}">${escapeHtml(bType.toUpperCase())}</span>
+          <strong style="font-family:monospace; margin:0 0.45rem;">${escapeHtml(bookingId)}</strong>
+          ${b.ticket_number || b.ticketNumber ? `<span style="font-size:0.82rem; color:var(--text-muted);">(${escapeHtml(b.ticket_number || b.ticketNumber)})</span>` : ''}
         </div>
         <span class="badge ${badgeClass}">${escapeHtml(translateStatus(status))}</span>
       </div>
@@ -1802,9 +2097,15 @@ function renderBookingCardHtml(b, showCancelAction = false) {
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.65rem; border-top:1px solid var(--border); padding-top:0.75rem;">
         <div>
           <span style="font-size:0.78rem; color:var(--text-muted); display:block;">${escapeHtml(b.payment_method || b.paymentMethod || '')} · ${formatDateTime(b.created_at || b.createdAt)}</span>
-          <strong style="font-size:1.2rem; color:var(--royal);">${formatPrice(b.total_amount || (b.amount && b.amount.total) || 0)}</strong>
+          <strong style="font-size:1.2rem; color:var(--royal);">${formatPrice(b.total_amount || (b.amount && b.amount.total) || b.totalAmount || 0)}</strong>
         </div>
-        ${canCancel ? `<button type="button" class="btn btn-danger btn-sm" onclick="promptCancelTicket('${escapeHtml(b.ticket_number || b.id)}')">${state.lang === 'ur' ? 'ٹکٹ منسوخ کریں' : 'Cancel Booking'}</button>` : ''}
+        <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="viewAuthorizedTicket('${escapeHtml(bookingId)}')">${state.lang === 'ur' ? 'ٹکٹ دیکھیں' : 'View Ticket'}</button>
+          ${downloadable
+            ? `<button type="button" class="btn btn-primary btn-sm" onclick="downloadVerifiedTicket('${escapeHtml(bookingId)}')">${escapeHtml(t('ticket.downloadVerified'))}</button>`
+            : `<button type="button" class="btn btn-secondary btn-sm" disabled style="opacity:0.65; cursor:not-allowed;">${escapeHtml(t('ticket.lockedBtn'))}</button>`}
+          ${canCancel ? `<button type="button" class="btn btn-danger btn-sm" onclick="promptCancelTicket('${escapeHtml(b.ticket_number || b.ticketNumber || bookingId)}')">${state.lang === 'ur' ? 'ٹکٹ منسوخ کریں' : 'Cancel Booking'}</button>` : ''}
+        </div>
       </div>
     </div>
   `;
@@ -1948,7 +2249,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('passenger-payment-form')?.addEventListener('submit', handlePassengerPaymentSubmit);
-  document.getElementById('btn-print-ticket')?.addEventListener('click', () => window.print());
 
   // 2D Car section & modal listeners
   document.getElementById('car-filter-form')?.addEventListener('submit', (e) => { e.preventDefault(); loadCars(); });
@@ -1978,7 +2278,19 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('car-booking-form')?.addEventListener('submit', handleCarBookingSubmit);
-  document.getElementById('find-booking-form')?.addEventListener('submit', handleFindBookingSubmit);
+
+  // Secure Ticket Access (Login + Phone OTP + Public Non-PII Reference Check)
+  document.getElementById('btn-access-method-login')?.addEventListener('click', () => {
+    if (state.token) navigateTo('my-bookings');
+    else openAuthModal('login');
+  });
+  document.getElementById('find-booking-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    requestPhoneOtpFlow();
+  });
+  document.getElementById('btn-check-ref-only')?.addEventListener('click', handleCheckRefOnly);
+  document.getElementById('btn-resend-otp')?.addEventListener('click', requestPhoneOtpFlow);
+  document.getElementById('otp-verify-form')?.addEventListener('submit', handleVerifyOtpSubmit);
 
   // Auth modal listeners
   document.getElementById('btn-open-login')?.addEventListener('click', () => openAuthModal('login'));

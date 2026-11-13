@@ -311,4 +311,233 @@ for (const [driverName, make] of drivers) {
     await api('PUT', '/api/admin/cars/car-3', { token, body: { available: true } });
   });
   });
+
+  describe(`${driverName} — Secure Ticket Access (Login + Phone OTP)`, () => {
+    let server; let base;
+    let fakeNow;
+    const sentSms = [];
+
+    before(async () => {
+      fakeNow = Date.now();
+      ({ server } = await createApp({
+        store: make(),
+        now: () => fakeNow,
+        smsSender: async ({ to, otp, bookingRef }) => {
+          sentSms.push({ to, otp, bookingRef });
+          return { delivered: true, provider: 'test-capture', sid: `msg-${sentSms.length}` };
+        },
+      }));
+      await new Promise((r) => server.listen(0, r));
+      base = `http://127.0.0.1:${server.address().port}`;
+    });
+    after(() => new Promise((r) => server.close(r)));
+
+    async function api(method, url, { body, token, ticketToken } = {}) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      if (ticketToken) headers['X-Ticket-Access-Token'] = ticketToken;
+      const res = await fetch(base + url, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const ct = res.headers.get('content-type') || '';
+      const data = ct.includes('application/json') ? await res.json().catch(() => null) : await res.text().catch(() => '');
+      return { status: res.status, data };
+    }
+
+    const adminToken = async () => (await api('POST', '/api/admin/login', { body: { email: config.adminEmail, password: config.adminPassword } })).data.token;
+
+    test('covers all 8 security scenarios: login ownership, invalid login, OTP, expiry, single-use, IDOR, unpaid lock, and admin phone update + audit logs', async () => {
+      const adm = await adminToken();
+      const date = todayPk();
+
+      // Register two separate customers
+      const emailA = `custA_${Date.now()}@example.com`;
+      const emailB = `custB_${Date.now()}@example.com`;
+      const regA = await api('POST', '/api/auth/register', {
+        body: { name: 'Ayesha Khan', email: emailA, password: 'Password@123', phone: '0301-5551111', cnic: '54400-1112223-4', currentAddress: 'Quetta' },
+      });
+      const regB = await api('POST', '/api/auth/register', {
+        body: { name: 'Bilal Ahmed', email: emailB, password: 'Password@123', phone: '0302-5552222', cnic: '54400-3334445-6', currentAddress: 'Karachi' },
+      });
+      assert.equal(regA.status, 201);
+      assert.equal(regB.status, 201);
+      const tokenA = regA.data.token;
+      const tokenB = regB.data.token;
+
+      // Scenario 2: Incorrect login fails and cannot access protected tickets
+      const badLogin = await api('POST', '/api/auth/login', { body: { email: emailA, password: 'WrongPassword!' } });
+      assert.equal(badLogin.status, 401);
+
+      // Customer A creates a booking (Pending Verification by default)
+      const bookA = await api('POST', '/api/bookings/bus', {
+        token: tokenA,
+        body: {
+          scheduleId: 'sch-101',
+          travelDate: date,
+          paymentMethod: 'EasyPaisa',
+          transactionId: 'EP-SEC-101',
+          passengers: [{ seatId: '2A-L', name: 'Ayesha Khan', cnic: '54400-1112223-4', phone: '0301-5551111', email: emailA }],
+        },
+      });
+      assert.equal(bookA.status, 201);
+      const refA = bookA.data.bookingRef;
+
+      // Customer B creates another booking
+      const bookB = await api('POST', '/api/bookings/bus', {
+        token: tokenB,
+        body: {
+          scheduleId: 'sch-101',
+          travelDate: date,
+          paymentMethod: 'Bank Alfalah',
+          transactionId: 'BAF-SEC-202',
+          passengers: [{ seatId: '3A-L', name: 'Bilal Ahmed', cnic: '54400-3334445-6', phone: '0302-5552222', email: emailB }],
+        },
+      });
+      assert.equal(bookB.status, 201);
+      const refB = bookB.data.bookingRef;
+
+      // Public reference lookup NEVER leaks PII or allows downloads
+      const pubRef = await api('GET', `/api/tickets/reference?ref=${refA}`);
+      assert.equal(pubRef.status, 200);
+      assert.equal(pubRef.data.booking.bookingRef, refA);
+      assert.equal(pubRef.data.booking.passengers, undefined);
+      assert.equal(JSON.stringify(pubRef.data).includes('Ayesha Khan'), false);
+      assert.equal(JSON.stringify(pubRef.data).includes('54400-1112223-4'), false);
+      assert.equal(JSON.stringify(pubRef.data).includes('0301-5551111'), false);
+
+      const pubFind = await api('GET', `/api/bookings/find?reference=${refA}`);
+      assert.equal(pubFind.status, 200);
+      assert.equal(JSON.stringify(pubFind.data).includes('54400-1112223-4'), false);
+
+      // Unauthenticated request to view/download ticket is blocked
+      assert.equal((await api('GET', `/api/tickets/${refA}`)).status, 401);
+      assert.equal((await api('GET', `/api/tickets/${refA}/download`)).status, 401);
+
+      // Scenario 1 & 7: Customer A can view own Pending booking via Login, CANNOT download unpaid/unverified ticket
+      const mineA = await api('GET', '/api/bookings/mine', { token: tokenA });
+      assert.equal(mineA.status, 200);
+      assert.ok(mineA.data.some((b) => (b.booking_ref || b.id) === refA));
+      assert.ok(!mineA.data.some((b) => (b.booking_ref || b.id) === refB), 'Customer A must only see own tickets');
+
+      const viewPendingA = await api('GET', `/api/tickets/${refA}`, { token: tokenA });
+      assert.equal(viewPendingA.status, 200);
+      assert.equal(viewPendingA.data.downloadable, false);
+
+      const dlPendingA = await api('GET', `/api/tickets/${refA}/download`, { token: tokenA });
+      assert.equal(dlPendingA.status, 403, 'Pending Verification booking cannot be downloaded');
+
+      // Scenario 6 (IDOR): Customer B cannot view or download Customer A's ticket
+      assert.equal((await api('GET', `/api/tickets/${refA}`, { token: tokenB })).status, 403);
+      assert.equal((await api('GET', `/api/tickets/${refA}/download`, { token: tokenB })).status, 403);
+
+      // Scenario 8a: Admin approves Customer A's booking -> Customer A can download verified ticket
+      const confirmA = await api('PATCH', `/api/admin/bookings/${refA}/status`, { token: adm, body: { status: 'Confirmed' } });
+      assert.equal(confirmA.status, 200);
+      const dlConfirmedA = await api('GET', `/api/tickets/${refA}/download`, { token: tokenA });
+      assert.equal(dlConfirmedA.status, 200);
+      assert.match(dlConfirmedA.data, /CONFIRMED &amp; PAYMENT VERIFIED/);
+      assert.match(dlConfirmedA.data, new RegExp(refA));
+
+      // Customer B STILL blocked by IDOR even after booking A is confirmed
+      assert.equal((await api('GET', `/api/tickets/${refA}/download`, { token: tokenB })).status, 403);
+
+      // Anti-enumeration: Wrong phone for refA returns identical 404 as non-existent booking
+      const wrongPhoneOtp = await api('POST', '/api/tickets/otp/request', { body: { bookingRef: refA, phone: '0399-0000000' } });
+      const missingRefOtp = await api('POST', '/api/tickets/otp/request', { body: { bookingRef: 'ET-000000', phone: '0301-5551111' } });
+      assert.equal(wrongPhoneOtp.status, 404);
+      assert.equal(missingRefOtp.status, 404);
+      assert.equal(wrongPhoneOtp.data.error, missingRefOtp.data.error);
+
+      // Scenario 3: Correct phone OTP grants access to that specific ticket
+      const otpReq1 = await api('POST', '/api/tickets/otp/request', { body: { bookingRef: refA, phone: '+92 301 5551111' } });
+      assert.equal(otpReq1.status, 200);
+      assert.equal(otpReq1.data.otp, undefined, 'OTP must never be leaked in API response');
+      assert.equal(sentSms.length, 1);
+      const firstOtp = sentSms[sentSms.length - 1].otp;
+
+      // Resend cooldown enforced (< 60s)
+      const tooSoon = await api('POST', '/api/tickets/otp/request', { body: { bookingRef: refA, phone: '0301-5551111' } });
+      assert.equal(tooSoon.status, 429);
+
+      const otpVerify1 = await api('POST', '/api/tickets/otp/verify', { body: { bookingRef: refA, phone: '0301-5551111', otp: firstOtp } });
+      assert.equal(otpVerify1.status, 200);
+      assert.ok(otpVerify1.data.accessToken);
+      const otpTokenA = otpVerify1.data.accessToken;
+
+      // OTP token unlocks refA ticket & download, but CANNOT access refB (IDOR guard)
+      const otpViewA = await api('GET', `/api/tickets/${refA}`, { ticketToken: otpTokenA });
+      assert.equal(otpViewA.status, 200);
+      const otpDlA = await api('GET', `/api/tickets/${refA}/download`, { ticketToken: otpTokenA });
+      assert.equal(otpDlA.status, 200);
+      assert.equal((await api('GET', `/api/tickets/${refB}`, { ticketToken: otpTokenA })).status, 403);
+      assert.equal((await api('GET', `/api/tickets/${refB}/download`, { ticketToken: otpTokenA })).status, 403);
+
+      // Scenario 5: Reused OTP must fail immediately
+      const reuseAttempt = await api('POST', '/api/tickets/otp/verify', { body: { bookingRef: refA, phone: '0301-5551111', otp: firstOtp } });
+      assert.equal(reuseAttempt.status, 401);
+
+      // Scenario 4: Advance clock past 60s resend cooldown, request OTP, then advance > 5 minutes -> Expired OTP rejected
+      fakeNow += 65 * 1000;
+      const otpReq2 = await api('POST', '/api/tickets/otp/request', { body: { bookingRef: refA, phone: '0301-5551111' } });
+      assert.equal(otpReq2.status, 200);
+      const expiredOtp = sentSms[sentSms.length - 1].otp;
+
+      fakeNow += 6 * 60 * 1000; // > 5 min TTL
+      const verifyExpired = await api('POST', '/api/tickets/otp/verify', { body: { bookingRef: refA, phone: '0301-5551111', otp: expiredOtp } });
+      assert.equal(verifyExpired.status, 401);
+      assert.match(verifyExpired.data.error, /expired/i);
+
+      // Attempt limit check on booking B (still Pending Verification)
+      const otpReqB = await api('POST', '/api/tickets/otp/request', { body: { bookingRef: refB, phone: '0302-5552222' } });
+      assert.equal(otpReqB.status, 200);
+      for (let i = 0; i < 4; i++) {
+        const badTry = await api('POST', '/api/tickets/otp/verify', { body: { bookingRef: refB, phone: '0302-5552222', otp: '000000' } });
+        assert.equal(badTry.status, 401);
+      }
+      const lockedTry = await api('POST', '/api/tickets/otp/verify', { body: { bookingRef: refB, phone: '0302-5552222', otp: '000000' } });
+      assert.equal(lockedTry.status, 429);
+
+      // Even if OTP-verified on Pending booking B, download remains blocked
+      fakeNow += 65 * 1000;
+      const otpReqB2 = await api('POST', '/api/tickets/otp/request', { body: { bookingRef: refB, phone: '0302-5552222' } });
+      assert.equal(otpReqB2.status, 200);
+      const validOtpB = sentSms[sentSms.length - 1].otp;
+      const verifyB = await api('POST', '/api/tickets/otp/verify', { body: { bookingRef: refB, phone: '0302-5552222', otp: validOtpB } });
+      assert.equal(verifyB.status, 200);
+      assert.equal(verifyB.data.downloadable, false);
+      assert.equal((await api('GET', `/api/tickets/${refB}/download`, { ticketToken: verifyB.data.accessToken })).status, 403);
+
+      // Scenario 8b: Admin updates passenger phone on booking B, invalidating old phone & allowing new phone OTP
+      fakeNow += 65 * 1000;
+      const updPhone = await api('PATCH', `/api/admin/bookings/${refB}/phone`, {
+        token: adm,
+        body: { phone: '0345-8889990', reason: 'Counter CNIC verification update' },
+      });
+      assert.equal(updPhone.status, 200);
+      assert.equal((await api('POST', '/api/tickets/otp/request', { body: { bookingRef: refB, phone: '0302-5552222' } })).status, 404);
+      const newPhoneOtp = await api('POST', '/api/tickets/otp/request', { body: { bookingRef: refB, phone: '0345-8889990' } });
+      assert.equal(newPhoneOtp.status, 200);
+
+      // Scenario 8c: Admin audit logs capture all sensitive access, denials, OTPs, and phone changes
+      const logsRes = await api('GET', '/api/admin/audit-logs?limit=100', { token: adm });
+      assert.equal(logsRes.status, 200);
+      const eventTypes = new Set(logsRes.data.logs.map((l) => l.eventType));
+      for (const expected of [
+        'PUBLIC_REFERENCE_LOOKUP',
+        'OTP_REQUESTED',
+        'OTP_VERIFIED',
+        'OTP_REUSE_BLOCKED',
+        'OTP_EXPIRED',
+        'OTP_LOCKED',
+        'TICKET_ACCESS_DENIED',
+        'TICKET_DOWNLOAD_DENIED',
+        'TICKET_DOWNLOADED',
+        'ADMIN_PHONE_UPDATED',
+      ]) {
+        assert.ok(eventTypes.has(expected), `Audit logs missing expected event ${expected}`);
+      }
+    });
+  });
 }

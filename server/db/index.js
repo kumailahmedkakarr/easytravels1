@@ -13,7 +13,7 @@ function createStore() {
   if (config.dbDriver === 'postgres' || config.dbDriver === 'postgresql') {
     const { createPostgres } = require('./postgres');
     const { createSqlStore } = require('./sql-store');
-    return createSqlStore(createPostgres(config.db));
+    return createSqlStore(createPostgres({ ...config.db, direct: config.directDb }));
   }
   if (config.dbDriver === 'mysql') {
     const { createMysql } = require('./mysql');

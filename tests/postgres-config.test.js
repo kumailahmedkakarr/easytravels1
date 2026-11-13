@@ -1,0 +1,289 @@
+'use strict';
+
+const { test, describe } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+
+const config = require('../server/config');
+const { createPostgres, buildPgPoolConfig, toPgSql } = require('../server/db/postgres');
+const { createSqlStore } = require('../server/db/sql-store');
+const { postgresAlterStatements } = require('../server/db/schema');
+
+/**
+ * In-memory pg.Pool adapter backed by node:sqlite so we can verify:
+ * 1) Pooled DATABASE_URL (port 6543) vs DIRECT_URL (port 5432) routing
+ * 2) $1, $2 parameter binding and unnamed query execution
+ * 3) Full SQL-store PostgreSQL read/write operations (bookings, 2D car long dep_time, admins, audit logs, stats)
+ */
+function makeSqliteBackedPgPoolClass(recorder) {
+  const sharedDb = new DatabaseSync(':memory:');
+
+  function pgSqlToSqlite(sql) {
+    return String(sql).replace(/\$\d+/g, '?');
+  }
+
+  function applySafeAlter(sql) {
+    const trimmed = sql.trim();
+    if (/ALTER TABLE\s+\w+\s+ALTER COLUMN/i.test(trimmed)) {
+      return; // SQLite stores TEXT dynamically; widening VARCHAR is a Postgres-only migration check
+    }
+    if (/ALTER TABLE\s+\w+\s+ADD COLUMN IF NOT EXISTS/i.test(trimmed)) {
+      const noIfNotExists = trimmed.replace(/ADD COLUMN IF NOT EXISTS/i, 'ADD COLUMN');
+      try { sharedDb.exec(noIfNotExists); } catch { /* column already exists */ }
+      return;
+    }
+    sharedDb.exec(trimmed);
+  }
+
+  return class MockPgPool {
+    constructor(poolConfig) {
+      this.poolConfig = poolConfig;
+      this.ended = false;
+      recorder.pools.push({ ...poolConfig, instance: this });
+    }
+
+    async query(sql, params = [], clientName) {
+      if (clientName) throw new Error('MockPgPool unexpected named statement');
+      recorder.queries.push({ port: this.poolConfig.port, sql, params });
+      const trimmed = sql.trim();
+      if (/^(BEGIN|COMMIT|ROLLBACK)$/i.test(trimmed)) {
+        sharedDb.exec(trimmed);
+        return { rows: [], rowCount: 0 };
+      }
+      if (/^ALTER TABLE/i.test(trimmed)) {
+        applySafeAlter(trimmed);
+        return { rows: [], rowCount: 0 };
+      }
+      if (/^CREATE TABLE/i.test(trimmed)) {
+        sharedDb.exec(trimmed.replace(/DOUBLE PRECISION/g, 'REAL'));
+        return { rows: [], rowCount: 0 };
+      }
+      const sqliteSql = pgSqlToSqlite(trimmed);
+      if (/^(SELECT|WITH|PRAGMA)\b/i.test(sqliteSql)) {
+        const rows = sharedDb.prepare(sqliteSql).all(...params);
+        return { rows, rowCount: rows.length };
+      }
+      const res = sharedDb.prepare(sqliteSql).run(...params);
+      return { rows: [], rowCount: Number(res.changes) };
+    }
+
+    async connect() {
+      const self = this;
+      return {
+        async query(sql, params = []) {
+          if (sql && typeof sql === 'object' && sql.name) {
+            throw new Error('PgBouncer Transaction Mode forbids named prepared statements');
+          }
+          return self.query(sql, params);
+        },
+        release() {},
+      };
+    }
+
+    async end() {
+      this.ended = true;
+      recorder.endedPorts.push(this.poolConfig.port);
+    }
+  };
+}
+
+describe('Supabase PostgreSQL DATABASE_URL (6543) & DIRECT_URL (5432) configuration', () => {
+  test('parseDbUrl parses Supabase Transaction pooler (6543) and Session pooler (5432) with TLS enabled', () => {
+    const pooled = config.parseDbUrl(
+      'postgresql://postgres.projref:S3cret%40Pass@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?pgbouncer=true',
+      'DATABASE_URL',
+    );
+    assert.equal(pooled.driver, 'postgres');
+    assert.equal(pooled.host, 'aws-0-ap-south-1.pooler.supabase.com');
+    assert.equal(pooled.port, 6543);
+    assert.equal(pooled.user, 'postgres.projref');
+    assert.equal(pooled.password, 'S3cret@Pass');
+    assert.equal(pooled.name, 'postgres');
+    assert.equal(pooled.pgbouncer, true);
+    assert.equal(pooled.ssl, true);
+
+    const direct = config.parseDbUrl(
+      'postgresql://postgres.projref:S3cret%40Pass@aws-0-ap-south-1.pooler.supabase.com:5432/postgres',
+      'DIRECT_URL',
+    );
+    assert.equal(direct.driver, 'postgres');
+    assert.equal(direct.port, 5432);
+    assert.equal(direct.pgbouncer, false);
+    assert.equal(direct.ssl, true);
+
+    const local = config.parseDbUrl('postgresql://postgres:dev@127.0.0.1:5432/easetraveling', 'DATABASE_URL');
+    assert.equal(local.ssl, false);
+  });
+
+  test('buildPgPoolConfig configures TLS with rejectUnauthorized:false and tunes direct vs runtime pools', () => {
+    const runtimeCfg = buildPgPoolConfig({
+      host: 'aws-0-ap-south-1.pooler.supabase.com',
+      port: 6543,
+      user: 'postgres.projref',
+      password: 'pw',
+      name: 'postgres',
+      ssl: true,
+    }, { isDirect: false });
+    assert.equal(runtimeCfg.port, 6543);
+    assert.deepEqual(runtimeCfg.ssl, { rejectUnauthorized: false });
+
+    const directCfg = buildPgPoolConfig({
+      host: 'aws-0-ap-south-1.pooler.supabase.com',
+      port: 5432,
+      user: 'postgres.projref',
+      password: 'pw',
+      name: 'postgres',
+      ssl: true,
+    }, { isDirect: true });
+    assert.equal(directCfg.port, 5432);
+    assert.equal(directCfg.max, 1);
+    assert.equal(directCfg.allowExitOnIdle, true);
+  });
+
+  test('toPgSql converts ? placeholders to positional $1, $2, ... parameters', () => {
+    assert.equal(
+      toPgSql('SELECT * FROM bookings WHERE id = ? AND phone_key = ?'),
+      'SELECT * FROM bookings WHERE id = $1 AND phone_key = $2',
+    );
+  });
+
+  test('postgresAlterStatements includes non-destructive column widenings for 2D car dep_time and status', () => {
+    const alters = postgresAlterStatements();
+    assert.ok(alters.some((s) => /ALTER TABLE bookings ALTER COLUMN dep_time TYPE VARCHAR\(60\)/.test(s)));
+    assert.ok(alters.some((s) => /ALTER TABLE bookings ALTER COLUMN status TYPE VARCHAR\(40\)/.test(s)));
+    assert.ok(alters.every((s) => !/DROP\s+(TABLE|COLUMN)|TRUNCATE|DELETE/i.test(s)), 'Migrations must remain non-destructive');
+  });
+
+  test('createPostgres routes schema DDL/migrations through DIRECT_URL (5432) and runtime reads/writes through DATABASE_URL (6543)', async () => {
+    const recorder = { pools: [], queries: [], endedPorts: [] };
+    const PoolClass = makeSqliteBackedPgPoolClass(recorder);
+
+    const pgAdapter = createPostgres({
+      host: 'aws-0-ap-south-1.pooler.supabase.com',
+      port: 6543,
+      user: 'postgres.proj',
+      password: 'pw',
+      name: 'postgres',
+      ssl: true,
+      pgbouncer: true,
+      direct: {
+        host: 'aws-0-ap-south-1.pooler.supabase.com',
+        port: 5432,
+        user: 'postgres.proj',
+        password: 'pw',
+        name: 'postgres',
+        ssl: true,
+      },
+    }, { PoolClass });
+
+    const store = createSqlStore(pgAdapter);
+    await store.init();
+
+    // Verify migration pool (5432) ran DDL & ALTERs and closed cleanly
+    assert.ok(recorder.endedPorts.includes(5432), 'DIRECT_URL migration pool must be closed after init');
+    const ddlOn6543 = recorder.queries.filter((q) => q.port === 6543 && /^(CREATE|ALTER)\s+TABLE/i.test(q.sql.trim()));
+    assert.equal(ddlOn6543.length, 0, 'DDL statements must not run on DATABASE_URL (port 6543) when DIRECT_URL is set');
+    const ddlOn5432 = recorder.queries.filter((q) => q.port === 5432 && /^(CREATE|ALTER)\s+TABLE/i.test(q.sql.trim()));
+    assert.ok(ddlOn5432.length > 0, 'DDL & non-destructive ALTER statements must run on DIRECT_URL (port 5432)');
+
+    // Verify /api/health ping reports postgres + pgbouncer metadata
+    const ping = await store.ping();
+    assert.equal(ping.driver, 'postgres');
+    assert.equal(ping.connected, true);
+    assert.equal(ping.pgbouncer, true);
+    assert.equal(ping.directUrlConfigured, true);
+
+    // Verify full transactional write & read via runtime pool (6543) including 27-char car dep_time
+    const bookingId = 'ET-PG9001';
+    const created = await store.createBooking({
+      booking: {
+        id: bookingId,
+        ticketNumber: bookingId,
+        type: 'car',
+        status: 'Pending Verification',
+        operatorId: 'car-1',
+        operatorName: 'Toyota Corolla GLi',
+        from: 'Quetta',
+        to: 'Khuzdar',
+        via: null,
+        date: '2026-12-01',
+        time: 'Departure when fully booked',
+        classLabel: 'Front Seat • 1 Luggage Item / Passenger',
+        currentCity: 'Quetta',
+        seats: ['1'],
+        passengers: [{ name: 'Bilal Ahmad', cnic: '54400-1234567-1', phone: '0300-1234567', email: 'bilal@example.com' }],
+        paymentMethod: 'Bank Al Falah',
+        transactionId: 'BAF-778899',
+        amount: { base: 8500, serviceFee: 0, total: 8500 },
+        paymentVerified: false,
+        createdAt: new Date().toISOString(),
+      },
+      slotKey: 'car:car-1:Quetta:Khuzdar:2026-12-01',
+    });
+    assert.equal(created.id, bookingId);
+
+    const fetched = await store.getBooking(bookingId);
+    assert.equal(fetched.status, 'Pending Verification');
+    assert.equal(fetched.departure_time, 'Departure when fully booked');
+    assert.equal(fetched.paymentVerified, false);
+
+    // Verify runtime queries ran strictly on port 6543
+    const bookingInsertsOn5432 = recorder.queries.filter((q) => q.port === 5432 && /INSERT INTO bookings/i.test(q.sql));
+    assert.equal(bookingInsertsOn5432.length, 0);
+    const bookingInsertsOn6543 = recorder.queries.filter((q) => q.port === 6543 && /INSERT INTO bookings/i.test(q.sql));
+    assert.equal(bookingInsertsOn6543.length, 1);
+
+    // Verify admin verification update, stats aggregation, and cleanup
+    const approved = await store.updateBookingStatus(bookingId, 'Confirmed', new Date().toISOString(), { adminEmail: 'admin@easetraveling.pk' });
+    assert.equal(approved.status, 'Confirmed');
+    assert.equal(approved.paymentVerified, true);
+
+    const stats = await store.stats({
+      todayUtc: new Date().toISOString().slice(0, 10),
+      todayPk: new Date().toISOString().slice(0, 10),
+      days: [new Date().toISOString().slice(0, 10)],
+    });
+    assert.equal(stats.totalRevenue, 8500);
+    assert.equal(stats.totalBookings, 1);
+
+    // Verify sub-admin metadata CRUD persistence on Postgres SQL store
+    await store.createAdmin({
+      id: 'adm-pg-1',
+      name: 'Quetta Terminal Lead',
+      email: 'lead.quetta@easetraveling.pk',
+      passwordHash: 'salt:hash',
+      role: 'sub_admin',
+      company: 'Al Munir',
+      terminal: 'Quetta Terminal',
+      phone: '0300-9998877',
+      createdAt: new Date().toISOString(),
+    });
+    const admins = await store.listAdmins();
+    const foundAdmin = admins.find((a) => a.email === 'lead.quetta@easetraveling.pk');
+    assert.equal(foundAdmin.role, 'sub_admin');
+    assert.equal(foundAdmin.company, 'Al Munir');
+    assert.equal(foundAdmin.terminal, 'Quetta Terminal');
+
+    await store.close();
+    assert.ok(recorder.endedPorts.includes(6543));
+  });
+
+  test('frontend assets never expose DATABASE_URL, DIRECT_URL, or database credentials', () => {
+    const dirsToScan = [path.join(__dirname, '..', 'public'), path.join(__dirname, '..', 'admin')];
+    const files = [];
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (/\.(js|html)$/i.test(entry.name)) files.push(full);
+      }
+    };
+    dirsToScan.forEach(walk);
+    for (const file of files) {
+      const content = fs.readFileSync(file, 'utf8');
+      assert.doesNotMatch(content, /DATABASE_URL|DIRECT_URL|pooler\.supabase\.com|postgresql:\/\//i, `${file} must not reference database connection URLs`);
+    }
+  });
+});

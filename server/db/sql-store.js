@@ -12,7 +12,8 @@ const { phoneKey } = require('../utils/phone');
 
 const COLUMNS = `id, ticket_number, booking_type, status, operator_id, operator_name, from_city, to_city, via, travel_date, dep_time,
   class_label, contact_name, contact_cnic, contact_phone, phone_key, current_city, pickup_lat, pickup_lng,
-  seats, passengers, payment_method, transaction_id, base_amount, service_fee, total_amount, user_id, user_email, created_at, cancelled_at`;
+  seats, passengers, payment_method, transaction_id, base_amount, service_fee, total_amount, user_id, user_email,
+  payment_verified, verified_at, verified_by, created_at, cancelled_at`;
 
 /** Database row -> object the website understands. */
 function mapBooking(r) {
@@ -59,11 +60,17 @@ function mapBooking(r) {
     payment_method: r.payment_method,
     transactionId: r.transaction_id,
     transaction_id: r.transaction_id,
+    contactPhone: r.contact_phone,
+    contact_phone: r.contact_phone,
     amount: { base: r.base_amount, serviceFee: r.service_fee, total: r.total_amount },
     total_amount: r.total_amount,
     userId: r.user_id,
     user_id: r.user_id,
     email: r.user_email || (passengers[0] && passengers[0].email) || 'guest@easetraveling.pk',
+    paymentVerified: r.payment_verified === undefined ? (r.status === 'Confirmed' || r.status === 'Completed') : Boolean(Number(r.payment_verified)),
+    payment_verified: r.payment_verified === undefined ? (r.status === 'Confirmed' || r.status === 'Completed') : Boolean(Number(r.payment_verified)),
+    verifiedAt: r.verified_at || null,
+    verifiedBy: r.verified_by || null,
     createdAt: r.created_at,
     created_at: r.created_at,
     cancelledAt: r.cancelled_at,
@@ -109,6 +116,9 @@ function createSqlStore(db) {
         (b.amount && b.amount.total) || b.total_amount || 0,
         b.userId || b.user_id || null,
         b.email || b.user_email || (lead && lead.email) || null,
+        (b.paymentVerified !== undefined ? Boolean(b.paymentVerified) : (b.status === 'Confirmed' || b.status === 'Completed')) ? 1 : 0,
+        b.verifiedAt || null,
+        b.verifiedBy || null,
         b.createdAt || b.created_at || new Date().toISOString(),
         b.cancelledAt || b.cancelled_at || null,
       ],
@@ -119,32 +129,63 @@ function createSqlStore(db) {
   }
 
   return {
-    init: () => db.init(),
+    async init() {
+      await db.init();
+      // PostgreSQL migrations run on DIRECT_URL inside db.init(); only run inline alters for MySQL/SQLite.
+      if (db.driver === 'postgres') return;
+      // Safely backfill new columns on existing installations without dropping records
+      const alters = [
+        'ALTER TABLE bookings ADD COLUMN payment_verified INT NOT NULL DEFAULT 1',
+        'ALTER TABLE bookings ADD COLUMN verified_at VARCHAR(30) NULL',
+        'ALTER TABLE bookings ADD COLUMN verified_by VARCHAR(120) NULL',
+      ];
+      for (const sql of alters) {
+        try { await db.execute(sql); } catch { /* column already exists */ }
+      }
+    },
     close: () => db.close(),
     async ping() {
-      try { await db.query('SELECT 1 AS ok'); return { driver: 'mysql', connected: true, persistent: true }; } catch { return { driver: 'mysql', connected: false, persistent: true }; }
+      const driver = db.driver || 'mysql';
+      const extra = driver === 'postgres' ? { pgbouncer: Boolean(db.isPooled), directUrlConfigured: Boolean(db.directConfigured) } : {};
+      try { await db.query('SELECT 1 AS ok'); return { driver, connected: true, persistent: true, ...extra }; } catch { return { driver, connected: false, persistent: true, ...extra }; }
     },
 
     // ---------- admins ----------
     async listAdmins() {
       try {
-        const rows = await db.query('SELECT id, name, email FROM admins');
-        return rows.map((r) => ({ id: r.id, name: r.name, email: r.email, role: 'admin', company: 'All', terminal: 'All' }));
+        const rows = await db.query('SELECT id, name, email, role, company, terminal, phone, created_at FROM admins');
+        return rows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          email: r.email,
+          role: r.role || 'admin',
+          company: r.company || 'All',
+          terminal: r.terminal || 'All',
+          phone: r.phone || '',
+          createdAt: r.created_at || null,
+        }));
       } catch { return []; }
     },
     async findAdminById(id) {
       const r = (await db.query('SELECT * FROM admins WHERE id = ?', [id]))[0];
-      return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, role: r.role || 'admin', company: r.company || 'All', terminal: r.terminal || 'All' };
+      return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, role: r.role || 'admin', company: r.company || 'All', terminal: r.terminal || 'All', phone: r.phone || '' };
     },
     async findAdminByEmail(email) {
       const r = (await db.query('SELECT * FROM admins WHERE LOWER(email) = ?', [email.toLowerCase()]))[0];
-      return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, role: r.role || 'admin', company: r.company || 'All', terminal: r.terminal || 'All' };
+      return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, role: r.role || 'admin', company: r.company || 'All', terminal: r.terminal || 'All', phone: r.phone || '' };
     },
-    createAdmin: (a) => db.execute('INSERT INTO admins (id, name, email, password_hash) VALUES (?, ?, ?, ?)', [a.id, a.name, a.email, a.passwordHash]),
+    createAdmin: (a) => db.execute(
+      'INSERT INTO admins (id, name, email, password_hash, role, company, terminal, phone, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [a.id, a.name, a.email, a.passwordHash, a.role || 'super_admin', a.company || 'All', a.terminal || 'All', a.phone || null, a.createdAt || new Date().toISOString()],
+    ),
     updateAdmin: async (id, updateData) => {
       if (updateData.name) await db.execute('UPDATE admins SET name = ? WHERE id = ?', [updateData.name, id]);
       if (updateData.email) await db.execute('UPDATE admins SET email = ? WHERE id = ?', [updateData.email, id]);
       if (updateData.passwordHash) await db.execute('UPDATE admins SET password_hash = ? WHERE id = ?', [updateData.passwordHash, id]);
+      if (updateData.role) await db.execute('UPDATE admins SET role = ? WHERE id = ?', [updateData.role, id]);
+      if (updateData.company) await db.execute('UPDATE admins SET company = ? WHERE id = ?', [updateData.company, id]);
+      if (updateData.terminal) await db.execute('UPDATE admins SET terminal = ? WHERE id = ?', [updateData.terminal, id]);
+      if (updateData.phone !== undefined) await db.execute('UPDATE admins SET phone = ? WHERE id = ?', [updateData.phone || null, id]);
       return true;
     },
     deleteAdmin: (id) => db.execute('DELETE FROM admins WHERE id = ?', [id]),
@@ -269,14 +310,35 @@ function createSqlStore(db) {
       });
     },
 
-    async updateBookingStatus(id, status, whenIso) {
+    async updateBookingStatus(id, status, whenIso, { adminEmail = null } = {}) {
       return db.transaction(async (tx) => {
         const changed = await tx.execute('UPDATE bookings SET status = ? WHERE id = ?', [status, id]);
         if (!changed.affectedRows) return null;
+        if (status === 'Confirmed') {
+          await tx.execute('UPDATE bookings SET payment_verified = 1, verified_at = ?, verified_by = ? WHERE id = ?', [whenIso || new Date().toISOString(), adminEmail, id]);
+        } else if (status === 'Pending Verification' || status === 'Pending' || status === 'Payment Pending' || status === 'Rejected') {
+          await tx.execute('UPDATE bookings SET payment_verified = 0 WHERE id = ?', [id]);
+        }
         if (status === 'Cancelled' || status === 'Rejected') {
           if (whenIso) await tx.execute('UPDATE bookings SET cancelled_at = ? WHERE id = ?', [whenIso, id]);
           await tx.execute('DELETE FROM booking_seats WHERE booking_id = ?', [id]);
         }
+        return mapBooking((await tx.query('SELECT * FROM bookings WHERE id = ?', [id]))[0]);
+      });
+    },
+
+    async updateBookingPhone(id, { phone, passengerIndex = 0 }) {
+      return db.transaction(async (tx) => {
+        const row = (await tx.query('SELECT * FROM bookings WHERE id = ?', [id]))[0];
+        if (!row) return null;
+        const passengers = JSON.parse(row.passengers || '[]');
+        const idx = Number(passengerIndex) || 0;
+        if (passengers[idx]) passengers[idx].phone = phone;
+        const leadPhone = idx === 0 ? phone : (row.contact_phone || (passengers[0] && passengers[0].phone) || phone);
+        await tx.execute(
+          'UPDATE bookings SET passengers = ?, contact_phone = ?, phone_key = ? WHERE id = ?',
+          [JSON.stringify(passengers), leadPhone, phoneKey(leadPhone), id],
+        );
         return mapBooking((await tx.query('SELECT * FROM bookings WHERE id = ?', [id]))[0]);
       });
     },
@@ -293,12 +355,125 @@ function createSqlStore(db) {
       return (await db.query(`SELECT * FROM bookings ORDER BY created_at DESC LIMIT ${Number(limit) || 200}`)).map(mapBooking);
     },
 
+    // ---------- ticket OTPs & security audit logs ----------
+    async invalidateActiveOtps(bookingId, phoneKeyValue, whenIso) {
+      if (phoneKeyValue) {
+        await db.execute(
+          'UPDATE ticket_otps SET invalidated_at = ? WHERE booking_id = ? AND phone_key = ? AND used_at IS NULL AND invalidated_at IS NULL',
+          [whenIso, bookingId, phoneKeyValue],
+        );
+      } else {
+        await db.execute(
+          'UPDATE ticket_otps SET invalidated_at = ? WHERE booking_id = ? AND used_at IS NULL AND invalidated_at IS NULL',
+          [whenIso, bookingId],
+        );
+      }
+    },
+
+    async createOtpChallenge(rec) {
+      await db.execute(
+        `INSERT INTO ticket_otps (id, booking_id, phone_key, otp_hash, otp_salt, expires_at, attempts, max_attempts, used_at, invalidated_at, created_at_ms, created_at, request_ip)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          rec.id,
+          rec.bookingId,
+          rec.phoneKey,
+          rec.otpHash,
+          rec.otpSalt,
+          rec.expiresAt,
+          rec.attempts || 0,
+          rec.maxAttempts || 5,
+          rec.usedAt || null,
+          rec.invalidatedAt || null,
+          rec.createdAtMs,
+          rec.createdAt,
+          rec.requestIp || null,
+        ],
+      );
+      return rec;
+    },
+
+    async getLatestOtpChallenge(bookingId, phoneKeyValue) {
+      const rows = await db.query(
+        'SELECT * FROM ticket_otps WHERE booking_id = ? AND phone_key = ? ORDER BY created_at_ms DESC LIMIT 1',
+        [bookingId, phoneKeyValue],
+      );
+      const r = rows[0];
+      if (!r) return null;
+      return {
+        id: r.id,
+        bookingId: r.booking_id,
+        phoneKey: r.phone_key,
+        otpHash: r.otp_hash,
+        otpSalt: r.otp_salt,
+        expiresAt: Number(r.expires_at),
+        attempts: Number(r.attempts),
+        maxAttempts: Number(r.max_attempts),
+        usedAt: r.used_at || null,
+        invalidatedAt: r.invalidated_at || null,
+        createdAtMs: Number(r.created_at_ms),
+        createdAt: r.created_at,
+        requestIp: r.request_ip || null,
+      };
+    },
+
+    async countRecentOtpRequests(bookingId, sinceMs) {
+      return count('SELECT COUNT(*) AS n FROM ticket_otps WHERE booking_id = ? AND created_at_ms >= ?', [bookingId, sinceMs]);
+    },
+
+    async incrementOtpAttempts(id, { invalidate = false, whenIso = null } = {}) {
+      await db.execute('UPDATE ticket_otps SET attempts = attempts + 1 WHERE id = ?', [id]);
+      if (invalidate) {
+        await db.execute('UPDATE ticket_otps SET invalidated_at = ? WHERE id = ? AND invalidated_at IS NULL', [whenIso || new Date().toISOString(), id]);
+      }
+      return true;
+    },
+
+    async consumeOtpChallenge(id, whenIso) {
+      const res = await db.execute(
+        'UPDATE ticket_otps SET used_at = ? WHERE id = ? AND used_at IS NULL AND invalidated_at IS NULL',
+        [whenIso, id],
+      );
+      return Number(res.affectedRows || 0) === 1;
+    },
+
+    async addAuditLog(entry) {
+      await db.execute(
+        'INSERT INTO security_audit_logs (id, event_type, actor_type, actor_id, booking_id, ip_address, details, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          entry.id,
+          entry.eventType,
+          entry.actorType,
+          entry.actorId || null,
+          entry.bookingId || null,
+          entry.ipAddress || null,
+          entry.details ? JSON.stringify(entry.details) : null,
+          entry.createdAt,
+        ],
+      );
+      return entry;
+    },
+
+    async listAuditLogs(limit = 200) {
+      const rows = await db.query(`SELECT * FROM security_audit_logs ORDER BY created_at DESC LIMIT ${Number(limit) || 200}`);
+      return rows.map((r) => ({
+        id: r.id,
+        eventType: r.event_type,
+        actorType: r.actor_type,
+        actorId: r.actor_id,
+        bookingId: r.booking_id,
+        ipAddress: r.ip_address,
+        details: r.details ? JSON.parse(r.details) : null,
+        createdAt: r.created_at,
+      }));
+    },
+
     countBookings: () => count('SELECT COUNT(*) AS n FROM bookings'),
 
     async stats({ todayUtc, todayPk, days }) {
       const revenue = (await db.query("SELECT COALESCE(SUM(total_amount), 0) AS n FROM bookings WHERE status = 'Confirmed'"))[0].n;
       const rows = await db.query(
-        "SELECT SUBSTR(created_at, 1, 10) AS d, COUNT(*) AS n, COALESCE(SUM(total_amount), 0) AS revenue FROM bookings WHERE status = 'Confirmed' AND SUBSTR(created_at, 1, 10) >= ? GROUP BY d",
+        "SELECT SUBSTR(created_at, 1, 10) AS d, COUNT(*) AS n, COALESCE(SUM(total_amount), 0) AS revenue FROM bookings WHERE status = 'Confirmed' AND SUBSTR(created_at, 1, 10) >= ? GROUP BY SUBSTR(created_at, 1, 10)",
         [days[0]],
       );
       const byDay = new Map(rows.map((r) => [r.d, r]));

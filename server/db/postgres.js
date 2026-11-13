@@ -1,10 +1,13 @@
 'use strict';
 
 /**
- * PostgreSQL connection (used when connecting to pgAdmin / PostgreSQL databases).
- * Works with local pgAdmin PostgreSQL instances or cloud providers (Neon, Supabase, Render, Aiven, AWS RDS).
+ * PostgreSQL connection (Supabase / cloud PostgreSQL / local pgAdmin).
+ * - Runtime queries & transactions use `DATABASE_URL` (e.g. Supabase Transaction-mode pooler port 6543).
+ *   Statements are intentionally unnamed (`client.query(sql, params)` with no `name:`) for PgBouncer/Supavisor compatibility.
+ * - Schema creation & non-destructive migrations use `DIRECT_URL` (e.g. Session-mode pooler port 5432) when configured,
+ *   then close the migration pool immediately after initialization.
  */
-const { schemaStatements } = require('./schema');
+const { schemaStatements, postgresAlterStatements } = require('./schema');
 const { DuplicateKeyError } = require('./errors');
 const logger = require('../utils/logger');
 
@@ -15,7 +18,23 @@ function toPgSql(sql) {
   return sql.replace(/\?/g, () => `$${++idx}`);
 }
 
-function createPostgres(cfg) {
+function buildPgPoolConfig(connCfg, { isDirect = false } = {}) {
+  const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  return {
+    host: connCfg.host,
+    port: Number(connCfg.port) || 5432,
+    user: connCfg.user,
+    password: String(connCfg.password || ''),
+    database: connCfg.name || 'postgres',
+    max: isDirect ? 1 : (isServerless ? 3 : 10),
+    connectionTimeoutMillis: 15000,
+    idleTimeoutMillis: isDirect ? 5000 : (isServerless ? 10000 : 30000),
+    allowExitOnIdle: isDirect || isServerless,
+    ssl: connCfg.ssl ? { rejectUnauthorized: false } : false,
+  };
+}
+
+function createPostgres(cfg, { PoolClass = null } = {}) {
   let pool;
 
   const bind = (target) => ({
@@ -42,39 +61,52 @@ function createPostgres(cfg) {
   const api = bind(() => pool);
 
   return {
+    driver: 'postgres',
+    isPooled: Boolean(cfg.pgbouncer || Number(cfg.port) === 6543),
+    directConfigured: Boolean(cfg.direct),
     ...api,
 
-    /** Connects and creates tables if they do not exist yet. */
+    /** Runs safe schema creation & non-destructive migrations via DIRECT_URL (if set) and initializes the runtime pool. */
     async init() {
-      const { Pool } = require('pg');
+      const PgPool = PoolClass || require('pg').Pool;
 
-      const poolConfig = {
-        host: cfg.host,
-        port: cfg.port || 5432,
-        user: cfg.user,
-        password: String(cfg.password || ''),
-        database: cfg.name || 'postgres',
-        max: process.env.VERCEL ? 3 : 10,
-        connectionTimeoutMillis: 15000,
-        idleTimeoutMillis: 30000,
-        ssl: cfg.ssl ? { rejectUnauthorized: false } : false,
-      };
+      pool = new PgPool(buildPgPoolConfig(cfg, { isDirect: false }));
 
-      pool = new Pool(poolConfig);
+      const migrationPool = cfg.direct
+        ? new PgPool(buildPgPoolConfig(cfg.direct, { isDirect: true }))
+        : pool;
 
-      // Verify connection
-      const client = await pool.connect();
+      const migrationClient = await migrationPool.connect();
       try {
+        await migrationClient.query('SELECT 1 AS ok');
         const statements = schemaStatements({ forPostgres: true });
         for (const statement of statements) {
           if (statement.trim()) {
-            await client.query(statement);
+            await migrationClient.query(statement);
           }
         }
-        logger.info(`PostgreSQL connected (${cfg.host}:${cfg.port || 5432}/${cfg.name})`);
+        for (const alterSql of postgresAlterStatements()) {
+          await migrationClient.query(alterSql);
+        }
       } finally {
-        client.release();
+        migrationClient.release();
+        if (cfg.direct && migrationPool !== pool && typeof migrationPool.end === 'function') {
+          await migrationPool.end().catch(() => {});
+        }
       }
+
+      // Verify runtime pooled connectivity (e.g. port 6543 Transaction pooler)
+      if (cfg.direct) {
+        const runtimeClient = await pool.connect();
+        try {
+          await runtimeClient.query('SELECT 1 AS ok');
+        } finally {
+          runtimeClient.release();
+        }
+      }
+
+      const directSummary = cfg.direct ? `, migrations ${cfg.direct.host}:${cfg.direct.port}/${cfg.direct.name || cfg.name}` : '';
+      logger.info(`PostgreSQL connected (runtime ${cfg.host}:${cfg.port || 5432}/${cfg.name}${directSummary})`);
     },
 
     async transaction(fn) {
@@ -98,4 +130,4 @@ function createPostgres(cfg) {
   };
 }
 
-module.exports = { createPostgres };
+module.exports = { createPostgres, buildPgPoolConfig, toPgSql };

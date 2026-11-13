@@ -200,10 +200,15 @@ function createBookingService(store) {
       return cancelled;
     },
 
-    async updateStatus(id, newStatus) {
+    async updateStatus(id, newStatus, admin = null) {
       const validStatuses = ['Pending', 'Payment Pending', 'Pending Verification', 'Confirmed', 'Rejected', 'Cancelled', 'Completed'];
       if (!validStatuses.includes(newStatus)) throw badRequest(`Invalid status: ${newStatus}`);
-      const updated = await store.updateBookingStatus(String(id || '').trim().toUpperCase(), newStatus, new Date().toISOString());
+      const updated = await store.updateBookingStatus(
+        String(id || '').trim().toUpperCase(),
+        newStatus,
+        new Date().toISOString(),
+        { adminEmail: admin ? admin.email : null },
+      );
       if (!updated) throw notFound('Booking not found');
       return updated;
     },

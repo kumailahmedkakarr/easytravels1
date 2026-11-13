@@ -2,13 +2,16 @@
 
 const crypto = require('crypto');
 const config = require('../config');
-const { badRequest, unauthorized, notFound, conflict } = require('../utils/errors');
+const { badRequest, unauthorized, notFound, conflict, forbidden } = require('../utils/errors');
+const { phoneKey, maskPhone } = require('../utils/phone');
+const { isCustomerOwner, canDownloadTicket, sanitizePublicBookingSummary, isValidPkPhone } = require('../utils/ticket-security');
 
 // In-memory cache & fallback store
 const users = [];
 const seatLocks = new Map(); // key: `${scheduleId}|${seatId}` -> { userId, expiresAt }
 const portalBookings = [];
 let currentStore = null;
+let currentTicketAccess = null;
 
 // Helper token generator/verifier for customers
 const b64 = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
@@ -27,7 +30,7 @@ function verifyCustomerToken(token) {
   if (good.length !== given.length || !crypto.timingSafeEqual(good, given)) return null;
   try {
     const payload = JSON.parse(Buffer.from(body, 'base64url').toString());
-    return payload.exp > Date.now() ? payload : null;
+    return payload.role === 'customer' && payload.exp > Date.now() ? payload : null;
   } catch {
     return null;
   }
@@ -39,6 +42,28 @@ function getAuthUser(ctx) {
   const payload = verifyCustomerToken(header.slice(7));
   if (!payload) return null;
   return users.find((u) => u.id === payload.sub) || payload;
+}
+
+async function resolveAuthUser(ctx) {
+  const header = ctx.req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) return null;
+  const payload = verifyCustomerToken(header.slice(7));
+  if (!payload) return null;
+  let user = users.find((u) => u.id === payload.sub);
+  if (!user && currentStore && typeof currentStore.findUserById === 'function') {
+    try {
+      user = await currentStore.findUserById(payload.sub);
+      if (user && !users.some((u) => u.id === user.id)) users.push(user);
+    } catch {
+      user = null;
+    }
+  }
+  return user || { id: payload.sub, email: payload.email, name: payload.name, role: 'customer' };
+}
+
+function getMemBooking(id) {
+  const clean = String(id || '').trim().toUpperCase();
+  return portalBookings.find((b) => String(b.id || '').toUpperCase() === clean || String(b.booking_ref || '').toUpperCase() === clean) || null;
 }
 
 // 2D Cars dataset - Toyota Corolla GLi, Toyota Corolla Grande, Toyota Fielder (4 passengers)
@@ -553,6 +578,13 @@ const controller = {
       }
     }
 
+    const authUser = await resolveAuthUser(ctx);
+    const leadPhone = String((passengers[0] && passengers[0].phone) || (authUser && authUser.phone) || '').trim();
+    if (leadPhone && !isValidPkPhone(leadPhone)) {
+      throw badRequest('Please enter a valid Pakistani mobile number (e.g. 0300-1234567)');
+    }
+    const finalLeadPhone = leadPhone || '0300-1234567';
+
     const chosenPayment = paymentMethod || 'EasyPaisa';
     const schedule = SCHEDULES.find((s) => s.schedule_id === scheduleId) || SCHEDULES[0];
     const unitPrice = schedule.ticket_price || 4000;
@@ -560,7 +592,6 @@ const controller = {
 
     const bookingRef = `ET-${crypto.randomInt(100000, 999999)}`;
     const ticketNumber = `TKT-${new Date().getFullYear()}-${crypto.randomInt(10000, 99999)}`;
-    const authUser = getAuthUser(ctx);
     const nowIso = new Date().toISOString();
     const dateStr = travelDate && /^\d{4}-\d{2}-\d{2}$/.test(travelDate) ? travelDate : nowIso.slice(0, 10);
 
@@ -573,6 +604,8 @@ const controller = {
       booking_type: 'bus',
       status: 'Pending Verification',
       booking_status: 'Pending Verification',
+      paymentVerified: false,
+      payment_verified: false,
       operatorId: schedule.operator || 'Al Munir',
       operatorName: schedule.operator || 'Al Munir Royal Coach',
       from: schedule.from_city,
@@ -589,10 +622,12 @@ const controller = {
       current_city: schedule.from_city,
       pickup: null,
       seats: passengers.map((p) => p.seatId),
+      contactPhone: finalLeadPhone,
+      phoneKey: phoneKey(finalLeadPhone),
       passengers: passengers.map((p) => ({
         name: p.name.trim(),
         cnic: p.cnic.trim(),
-        phone: p.phone || (authUser ? authUser.phone : '0300-1234567'),
+        phone: String(p.phone || finalLeadPhone).trim(),
         email: p.email || (authUser ? authUser.email : 'guest@easytravel.pk'),
       })),
       paymentMethod: chosenPayment,
@@ -647,6 +682,8 @@ const controller = {
         totalAmount,
         status: 'Pending Verification',
         booking_status: 'Pending Verification',
+        paymentVerified: false,
+        downloadable: false,
         seats: passengers.map((p) => p.seatId),
         departureTime: schedule.departure_time,
         travelDate: dateStr,
@@ -774,7 +811,13 @@ const controller = {
       }
     }
 
-    const authUser = getAuthUser(ctx);
+    const authUser = await resolveAuthUser(ctx);
+    const suppliedPhone = String(passengerPhone || (Array.isArray(passengers) && passengers[0] && passengers[0].phone) || (authUser && authUser.phone) || '').trim();
+    if (suppliedPhone && !isValidPkPhone(suppliedPhone)) {
+      throw badRequest('Please enter a valid Pakistani mobile number (e.g. 0300-1234567)');
+    }
+    const finalCarPhone = suppliedPhone || '0300-1234567';
+
     let passengerList = [];
     if (Array.isArray(passengers) && passengers.length > 0) {
       passengerList = passengers;
@@ -784,7 +827,7 @@ const controller = {
         seatLabel: s === 1 ? 'Front Seat' : `Back Seat ${s - 1}`,
         name: passengerName || (authUser ? authUser.name : (idx === 0 ? 'Lead Passenger' : `Passenger ${idx + 1}`)),
         cnic: passengerCnic || (authUser ? authUser.cnic : '12345-1234567-1'),
-        phone: passengerPhone || (authUser ? authUser.phone : '0300-1234567'),
+        phone: finalCarPhone,
       }));
     }
 
@@ -801,6 +844,8 @@ const controller = {
       booking_type: 'car',
       status: 'Pending Verification',
       booking_status: 'Pending Verification',
+      paymentVerified: false,
+      payment_verified: false,
       carId: car.car_id,
       carModel: carModelName,
       operatorId: car.car_id,
@@ -820,6 +865,8 @@ const controller = {
       current_city: 'Quetta',
       pickup: null,
       seats: seatList,
+      contactPhone: finalCarPhone,
+      phoneKey: phoneKey(finalCarPhone),
       passengers: passengerList,
       paymentMethod: paymentMethod || 'EasyPaisa',
       payment_method: paymentMethod || 'EasyPaisa',
@@ -863,6 +910,8 @@ const controller = {
         totalAmount: totalFare,
         status: 'Pending Verification',
         booking_status: 'Pending Verification',
+        paymentVerified: false,
+        downloadable: false,
         seats: seatList,
         carModel: carModelName,
         route: selectedRoute,
@@ -877,15 +926,16 @@ const controller = {
     };
   },
 
-  // GET /api/bookings/find?reference=&email=
+  // GET /api/bookings/find?reference=
+  // Public reference lookup MUST NEVER expose private passenger details or allow ticket downloads.
   async findBookings(ctx) {
-    const { reference, email } = ctx.query;
-    if (!reference && !email) {
-      throw badRequest('Please enter a booking reference, ticket number, or email');
+    const { reference } = ctx.query;
+    const refClean = String(reference || '').trim().toUpperCase();
+    if (!refClean) {
+      throw badRequest('Please enter a valid booking reference number.');
     }
 
-    const refClean = String(reference || '').trim().toUpperCase();
-    const emailClean = String(email || '').trim().toLowerCase();
+    const authUser = await resolveAuthUser(ctx);
 
     let all = portalBookings;
     if (currentStore && currentStore.listBookings) {
@@ -898,23 +948,24 @@ const controller = {
 
     const matches = all.filter((b) => {
       const bRef = String(b.booking_ref || b.id || '').toUpperCase();
-      const bTicket = String(b.ticket_number || b.ticketNumber || '').toUpperCase();
-      const bEmail = String(b.email || b.user_email || '').toLowerCase();
-      const matchRef = refClean && (bRef === refClean || bTicket === refClean);
-      const matchEmail = emailClean && bEmail === emailClean;
-      return matchRef || matchEmail;
+      return bRef === refClean;
     });
 
     if (matches.length === 0) {
-      throw notFound('No booking found matching your details. Please verify your reference or email.');
+      throw notFound('No booking found matching your reference number.');
     }
 
-    return matches;
+    return matches.map((b) => {
+      if (authUser && isCustomerOwner(b, authUser)) {
+        return { ...b, downloadable: canDownloadTicket(b) };
+      }
+      return sanitizePublicBookingSummary(b);
+    });
   },
 
-  // GET /api/bookings/mine
+  // GET /api/bookings/mine (Method A: Customer Login)
   async mineBookings(ctx) {
-    const authUser = getAuthUser(ctx);
+    const authUser = await resolveAuthUser(ctx);
     if (!authUser) {
       throw unauthorized('Please sign in to view your bookings');
     }
@@ -928,16 +979,22 @@ const controller = {
       }
     }
 
-    const userEmail = (authUser.email || '').toLowerCase();
-    return all.filter((b) => {
-      const bUserId = b.user_id || b.userId;
-      const bEmail = (b.email || b.user_email || '').toLowerCase();
-      return bUserId === authUser.id || (userEmail && bEmail === userEmail);
-    });
+    return all
+      .filter((b) => isCustomerOwner(b, authUser))
+      .map((b) => ({
+        ...b,
+        downloadable: canDownloadTicket(b),
+      }));
   },
 
   // POST /api/bookings/cancel
   async cancelTicket(ctx) {
+    const authUser = await resolveAuthUser(ctx);
+    const ticketToken = currentTicketAccess ? currentTicketAccess.extractTicketToken(ctx) : null;
+    if (!authUser && !ticketToken) {
+      throw unauthorized('Authentication or OTP verification is required to cancel a booking');
+    }
+
     const { ticketNumber, reason } = ctx.body || {};
     if (!ticketNumber) throw badRequest('ticketNumber is required');
 
@@ -948,6 +1005,15 @@ const controller = {
     }
 
     if (!booking) throw notFound('Booking not found');
+
+    if (ticketToken && currentTicketAccess) {
+      const payload = currentTicketAccess.verifyTicketAccessToken(ticketToken);
+      if (!payload || payload.bookingId !== booking.id) {
+        throw forbidden('You are not authorized to cancel this booking');
+      }
+    } else if (!isCustomerOwner(booking, authUser)) {
+      throw forbidden('You are not authorized to cancel another passenger\'s booking');
+    }
 
     if (booking.ticket_status === 'Cancelled' || booking.status === 'Cancelled' || booking.booking_status === 'Cancelled') {
       throw badRequest('This ticket has already been cancelled');
@@ -1070,13 +1136,40 @@ const controller = {
       }
     }
 
-    if (!user) throw unauthorized('Incorrect email or password');
+    if (!user) {
+      if (currentTicketAccess) {
+        await currentTicketAccess.recordAudit({
+          eventType: 'AUTH_LOGIN_FAILED',
+          actorType: 'customer',
+          actorId: emailClean,
+          details: { reason: 'user_not_found' },
+        });
+      }
+      throw unauthorized('Incorrect email or password');
+    }
 
     const [salt, hash] = user.passwordHash.split(':');
     const candidate = crypto.scryptSync(password, salt, 64);
     const expected = Buffer.from(hash, 'hex');
     if (candidate.length !== expected.length || !crypto.timingSafeEqual(candidate, expected)) {
+      if (currentTicketAccess) {
+        await currentTicketAccess.recordAudit({
+          eventType: 'AUTH_LOGIN_FAILED',
+          actorType: 'customer',
+          actorId: emailClean,
+          details: { reason: 'bad_password' },
+        });
+      }
       throw unauthorized('Incorrect email or password');
+    }
+
+    if (currentTicketAccess) {
+      await currentTicketAccess.recordAudit({
+        eventType: 'AUTH_LOGIN_SUCCESS',
+        actorType: 'customer',
+        actorId: emailClean,
+        details: { userId: user.id },
+      });
     }
 
     const token = issueCustomerToken(user);
@@ -1093,14 +1186,19 @@ const controller = {
     };
   },
 
+  resolveAuthUser,
+  getMemBooking,
   SCHEDULES,
   CARS,
   POPULAR_ROUTES,
 };
 
-function createPortalController(storeInstance) {
+function createPortalController(storeInstance, _bookingService, ticketAccessInstance = null) {
   if (storeInstance) {
     controller.setStore(storeInstance);
+  }
+  if (ticketAccessInstance) {
+    currentTicketAccess = ticketAccessInstance;
   }
   return controller;
 }
