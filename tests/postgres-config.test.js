@@ -128,6 +128,8 @@ describe('Supabase PostgreSQL DATABASE_URL (6543) & DIRECT_URL (5432) configurat
     }, { isDirect: false });
     assert.equal(runtimeCfg.port, 6543);
     assert.deepEqual(runtimeCfg.ssl, { rejectUnauthorized: false });
+    assert.ok(runtimeCfg.connectionTimeoutMillis > 0 && runtimeCfg.connectionTimeoutMillis <= 8000);
+    assert.ok(runtimeCfg.query_timeout > 0 && runtimeCfg.query_timeout <= 8000);
 
     const directCfg = buildPgPoolConfig({
       host: 'aws-0-ap-south-1.pooler.supabase.com',
@@ -140,6 +142,38 @@ describe('Supabase PostgreSQL DATABASE_URL (6543) & DIRECT_URL (5432) configurat
     assert.equal(directCfg.port, 5432);
     assert.equal(directCfg.max, 1);
     assert.equal(directCfg.allowExitOnIdle, true);
+    assert.ok(directCfg.connectionTimeoutMillis <= 8000);
+  });
+
+  test('serverless/production init skips DIRECT_URL DDL migrations and only verifies runtime pool (6543)', async () => {
+    const recorder = { pools: [], queries: [], endedPorts: [] };
+    const PoolClass = makeSqliteBackedPgPoolClass(recorder);
+    const pgAdapter = createPostgres({
+      host: 'aws-0-ap-south-1.pooler.supabase.com',
+      port: 6543,
+      user: 'postgres.proj',
+      password: 'pw',
+      name: 'postgres',
+      ssl: true,
+      pgbouncer: true,
+      direct: {
+        host: 'aws-0-ap-south-1.pooler.supabase.com',
+        port: 5432,
+        user: 'postgres.proj',
+        password: 'pw',
+        name: 'postgres',
+        ssl: true,
+      },
+    }, { PoolClass, autoMigrate: false });
+
+    await pgAdapter.init();
+    assert.equal(recorder.pools.filter((p) => p.port === 5432).length, 0, 'Must NOT open DIRECT_URL (5432) when autoMigrate is false');
+    assert.equal(recorder.pools.filter((p) => p.port === 6543).length, 1, 'Must open runtime pool (6543)');
+    const ddlQueries = recorder.queries.filter((q) => /^(CREATE|ALTER)\s+/i.test(q.sql.trim()));
+    assert.equal(ddlQueries.length, 0, 'Must NOT execute DDL migrations when autoMigrate is false');
+    const pingQueries = recorder.queries.filter((q) => q.port === 6543 && /SELECT 1 AS ok/i.test(q.sql));
+    assert.equal(pingQueries.length, 1);
+    await pgAdapter.close();
   });
 
   test('toPgSql converts ? placeholders to positional $1, $2, ... parameters', () => {

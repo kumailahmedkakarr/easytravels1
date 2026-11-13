@@ -1,9 +1,11 @@
 'use strict';
 
 const http = require('http');
+const crypto = require('crypto');
 const config = require('./config');
 const logger = require('./utils/logger');
 const { createStore } = require('./db');
+const { DatabaseUnavailableError } = require('./db/errors');
 const { seedDemoBookings } = require('./services/seed');
 const { createAdminAuthService } = require('./services/admin-auth.service');
 const { createBookingService } = require('./services/booking.service');
@@ -27,60 +29,160 @@ function sendJson(res, status, body) {
   res.end(payload);
 }
 
-/** Builds the HTTP server. Tests can pass custom `store`, `smsSender`, and `now`. */
-async function createApp({ store = createStore(), smsSender = null, now = () => Date.now() } = {}) {
-  try {
-    await store.init(); // memory mode: loads the file. MySQL mode: connects and creates database + tables if missing
-  } catch (err) {
-    if (config.dbDriver === 'mysql' || config.dbDriver === 'postgres' || config.dbDriver === 'postgresql') {
-      logger.error(`${config.dbDriver} connection failed (${err.message}). Falling back to memory store so the app remains running.`);
-      const { createMemoryStore } = require('./db/memory-store');
-      store = createMemoryStore({ file: config.dataFile });
-      await store.init();
-    } else {
-      throw err;
-    }
-  }
+function withInitTimeout(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new DatabaseUnavailableError(`${label} timed out after ${ms}ms`, { code: 'ETIMEDOUT' }));
+    }, ms);
+    if (typeof timer.unref === 'function') timer.unref();
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 
-  const adminAuth = createAdminAuthService(store);
-  await adminAuth.ensureAdmin(config.adminEmail, config.adminPassword);
-  if (config.seedDemo) await seedDemoBookings(store);
+function getRequestId(req) {
+  const raw = req && req.headers && (req.headers['x-vercel-id'] || req.headers['x-request-id']);
+  const clean = String(raw || '').replace(/[^A-Za-z0-9_.:-]/g, '').slice(0, 32);
+  return clean || crypto.randomBytes(4).toString('hex');
+}
 
-  const bookingService = createBookingService(store);
-  const adminService = createAdminService(store);
+/** Builds the HTTP server. Tests can pass custom `store`, `smsSender`, `now`, and `lazyDb`. */
+async function createApp({
+  store = null,
+  smsSender = null,
+  now = () => Date.now(),
+  lazyDb = config.serverless,
+} = {}) {
+  const activeStore = store || createStore();
+  const adminAuth = createAdminAuthService(activeStore);
+  const bookingService = createBookingService(activeStore);
+  const adminService = createAdminService(activeStore);
   const smsService = createSmsService({ customSender: smsSender });
   const ticketAccess = createTicketAccessService({
-    store,
+    store: activeStore,
     smsService,
     portalLookup: portalController.getMemBooking,
     now,
   });
   const auth = createAuthMiddleware(adminAuth);
-  const router = buildApiRouter({ adminAuth, bookingService, adminService, store, auth, ticketAccess });
+  const router = buildApiRouter({ adminAuth, bookingService, adminService, store: activeStore, auth, ticketAccess });
+
+  let dbReady = false;
+  let dbInitPromise = null;
+
+  async function ensureDbReady(reqId = 'startup') {
+    if (dbReady) return;
+    if (dbInitPromise) return dbInitPromise;
+
+    dbInitPromise = (async () => {
+      const started = Date.now();
+      const tStore = Date.now();
+      await withInitTimeout(activeStore.init(), 10000, 'Database initialization');
+      const storeMs = Date.now() - tStore;
+
+      const tAdmin = Date.now();
+      await withInitTimeout(adminAuth.ensureAdmin(config.adminEmail, config.adminPassword), 6000, 'Admin initialization');
+      const adminMs = Date.now() - tAdmin;
+
+      if (config.seedDemo) {
+        await withInitTimeout(seedDemoBookings(activeStore), 5000, 'Demo seed');
+      }
+
+      dbReady = true;
+      logger.info(`[${reqId}] DB ready (driver=${config.dbDriver}, storeMs=${storeMs}, adminMs=${adminMs}, totalMs=${Date.now() - started})`);
+    })().catch((err) => {
+      dbReady = false;
+      logger.error(`[${reqId}] DB init failed`, {
+        driver: config.dbDriver,
+        code: (err && err.code) || null,
+        name: (err && err.name) || 'Error',
+        message: err && err.message ? String(err.message).slice(0, 180) : 'Unknown error',
+      });
+      if (err instanceof DatabaseUnavailableError) throw err;
+      if (config.dbDriver === 'postgres' || config.dbDriver === 'postgresql' || config.dbDriver === 'mysql') {
+        throw new DatabaseUnavailableError(err && err.message ? err.message : 'Database initialization failed', {
+          code: (err && err.code) || 'DB_INIT_FAILED',
+        });
+      }
+      throw err;
+    }).finally(() => {
+      dbInitPromise = null;
+    });
+
+    return dbInitPromise;
+  }
+
+  if (!lazyDb) {
+    await ensureDbReady('startup');
+  }
 
   const handler = async (req, res) => {
     const started = Date.now();
-    const url = new URL(req.url, 'http://localhost');
+    const reqId = getRequestId(req);
+    const url = new URL(req.url || '/', 'http://localhost');
+    res.setHeader('X-Request-Id', reqId);
     applySecurityHeaders(res);
-    res.on('finish', () => logger.debug(`${req.method} ${url.pathname} ${res.statusCode} ${Date.now() - started}ms`));
+
+    res.on('finish', () => {
+      const durationMs = Date.now() - started;
+      const line = `[${reqId}] ${req.method} ${url.pathname} ${res.statusCode} ${durationMs}ms`;
+      if (res.statusCode >= 500 || durationMs >= 1500 || config.serverless) {
+        logger.info(line);
+      } else {
+        logger.debug(line);
+      }
+    });
 
     try {
       if (handleCors(req, res)) return;
 
+      // Serve homepage and static assets directly with zero database calls
       if (!url.pathname.startsWith('/api/')) {
         if (serveStatic(req, res, url.pathname)) return;
-        return sendJson(res, 404, { error: 'Not found' });
+        return sendJson(res, 404, { error: 'Not found', requestId: reqId });
       }
 
       const { handlers, params, pathExists } = router.match(req.method, url.pathname);
       if (!handlers) {
-        return sendJson(res, pathExists ? 405 : 404, { error: pathExists ? 'Method not allowed' : 'Endpoint not found' });
+        return sendJson(res, pathExists ? 405 : 404, {
+          error: pathExists ? 'Method not allowed' : 'Endpoint not found',
+          requestId: reqId,
+        });
       }
 
-      const ctx = { req, res, params, query: Object.fromEntries(url.searchParams), body: await readJsonBody(req), admin: null };
+      if (url.pathname === '/api/health') {
+        try {
+          await ensureDbReady(reqId);
+        } catch (err) {
+          return sendJson(res, 503, {
+            status: 'database-error',
+            uptime: Math.round(process.uptime()),
+            requestId: reqId,
+            durationMs: Date.now() - started,
+            database: {
+              driver: config.dbDriver,
+              connected: false,
+              persistent: config.dbDriver !== 'memory',
+              errorCode: (err && err.code) || 'DB_UNAVAILABLE',
+            },
+          });
+        }
+      } else {
+        await ensureDbReady(reqId);
+      }
+
+      const ctx = {
+        req,
+        res,
+        reqId,
+        params,
+        query: Object.fromEntries(url.searchParams),
+        body: await readJsonBody(req),
+        admin: null,
+      };
       let result;
-      for (const handler of handlers) {
-        result = await handler(ctx);
+      for (const routeHandler of handlers) {
+        result = await routeHandler(ctx);
         if (result !== undefined) break;
       }
       if (result && result.__handled) return;
@@ -89,21 +191,42 @@ async function createApp({ store = createStore(), smsSender = null, now = () => 
       return sendJson(res, 200, result);
     } catch (err) {
       if (err instanceof HttpError) {
-        return sendJson(res, err.status, { error: err.message, ...(err.details ? { details: err.details } : {}) });
+        return sendJson(res, err.status, {
+          error: err.message,
+          requestId: reqId,
+          ...(err.details ? { details: err.details } : {}),
+        });
       }
-      logger.error('Unhandled API error', {
+      if (err instanceof DatabaseUnavailableError) {
+        logger.error(`[${reqId}] Database unavailable`, {
+          path: url.pathname,
+          method: req.method,
+          code: err.code || null,
+          durationMs: Date.now() - started,
+        });
+        return sendJson(res, 503, {
+          error: 'Database service is temporarily unavailable. Please try again shortly.',
+          code: 'DB_UNAVAILABLE',
+          requestId: reqId,
+        });
+      }
+      logger.error(`[${reqId}] Unhandled API error`, {
         path: url.pathname,
         method: req.method,
         name: err && err.name ? err.name : 'Error',
         code: err && err.code ? err.code : null,
+        durationMs: Date.now() - started,
         message: err && err.message ? String(err.message).slice(0, 180) : 'Unknown error',
       });
-      return sendJson(res, 500, { error: 'Unable to complete your request right now. Please try again shortly.' });
+      return sendJson(res, 500, {
+        error: 'Unable to complete your request right now. Please try again shortly.',
+        requestId: reqId,
+      });
     }
   };
 
   const server = http.createServer(handler);
-  return { server, store, handler, ticketAccess };
+  return { server, store: activeStore, handler, ticketAccess, ensureDbReady };
 }
 
 module.exports = { createApp };

@@ -1,26 +1,36 @@
 'use strict';
 
 /**
- * Vercel entry point. Vercel runs this file as a "serverless function" for every request
- * that is not a plain file in /public (the API and the secret admin page).
- * The app is created once per warm instance and reused.
+ * Vercel entry point.
+ * `createApp({ lazyDb: true })` builds the HTTP router and static file handler immediately
+ * without awaiting database initialization, so the homepage (`GET /`) and static assets
+ * render instantly even during cold starts. Database connections initialize lazily on `/api/*`.
  */
 let ready;
 
 module.exports = async (req, res) => {
+  const started = Date.now();
   try {
-    // loaded inside try/catch so a missing setting shows a clear message instead of a blank crash
-    ready = ready || require('../server/app').createApp().then((app) => app.handler);
+    if (!ready) {
+      const bootStart = Date.now();
+      ready = require('../server/app')
+        .createApp({ lazyDb: true })
+        .then((app) => {
+          console.log(`${new Date().toISOString()} INFO  Serverless handler ready (${Date.now() - bootStart}ms)`);
+          return app.handler;
+        });
+    }
     const handler = await ready;
     return await handler(req, res);
   } catch (err) {
-    ready = null; // try again from scratch on the next request
-    console.error('Startup failed:', err);
-    res.statusCode = 500;
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.end(JSON.stringify({
-      error: 'The server could not start. Open Vercel > your project > Logs, and check your Environment Variables.',
-      hint: String((err && err.message) || err).slice(0, 200),
-    }));
+    ready = null; // allow recovery on next request
+    console.error(`${new Date().toISOString()} ERROR Serverless startup failed (${Date.now() - started}ms):`, err && err.message ? err.message : err);
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify({
+        error: 'The server could not start. Check Vercel Logs and Environment Variables.',
+      }));
+    }
   }
 };

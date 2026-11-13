@@ -43,15 +43,23 @@ function readToken(token) {
   } catch { return null; }
 }
 
-const DUMMY_HASH = hashPassword('not-a-real-password'); // keeps timing similar when the email does not exist
+let dummyHashCache = null;
+function getDummyHash() {
+  if (!dummyHashCache) dummyHashCache = hashPassword('not-a-real-password'); // keeps timing similar when email does not exist
+  return dummyHashCache;
+}
+
 function createAdminAuthService(store) {
+  let ensured = false;
+  let ensurePromise = null;
+
   return {
     findById: (id) => store.findAdminById(id),
 
     async login(body) {
       const email = String(body.email || '').trim();
       const admin = email ? await store.findAdminByEmail(email) : null;
-      const ok = verifyPassword(String(body.password || ''), admin ? admin.passwordHash : DUMMY_HASH);
+      const ok = verifyPassword(String(body.password || ''), admin ? admin.passwordHash : getDummyHash());
       if (!admin || !ok) throw unauthorized('Incorrect email or password');
       const role = admin.role || (admin.email.toLowerCase() === config.adminEmail.toLowerCase() ? 'super_admin' : 'sub_admin');
       const company = admin.company || 'All';
@@ -72,74 +80,88 @@ function createAdminAuthService(store) {
 
     /** The .env file is the source of truth: changing ADMIN_PASSWORD changes the login. */
     async ensureAdmin(email, password) {
-      const row = await store.findAdminByEmail(email);
-      if (!row) {
-        try {
-          await store.createAdmin({
-            id: uid(),
-            name: 'Super Admin',
-            email,
-            passwordHash: hashPassword(password),
-            role: 'super_admin',
-            company: 'All',
-            terminal: 'All',
-            phone: '0300-0000000',
-            createdAt: new Date().toISOString(),
-          });
-        } catch (err) {
-          if (!(err instanceof DuplicateKeyError)) throw err;
-        }
-      } else {
-        if (!verifyPassword(password, row.passwordHash)) {
-          await store.setAdminPassword(row.id, hashPassword(password));
-        }
-        if (!row.role || row.role !== 'super_admin') {
-          if (store.updateAdmin) await store.updateAdmin(row.id, { role: 'super_admin', company: 'All', terminal: 'All' });
-        }
-      }
+      if (ensured) return;
+      if (ensurePromise) return ensurePromise;
 
-      // Seed initial sub-admins for company terminals so they can be tested immediately
-      const defaultSubAdmins = [
-        {
-          name: 'Bilal Khan (Al Munir Quetta Terminal Manager)',
-          email: 'almunir.quetta@easetraveling.pk',
-          password: 'Terminal@123',
-          role: 'sub_admin',
-          company: 'Al Munir',
-          terminal: 'Saryab Road Terminal, Quetta',
-          phone: '0300-1234567',
-        },
-        {
-          name: 'Tariq Mahmood (Shandar Daiwoo Karachi Terminal Manager)',
-          email: 'shandar.karachi@easetraveling.pk',
-          password: 'Terminal@123',
-          role: 'sub_admin',
-          company: 'Shandar Daiwoo',
-          terminal: 'Saddar Terminal, Karachi',
-          phone: '0321-7654321',
-        },
-      ];
-
-      for (const sub of defaultSubAdmins) {
-        const existing = await store.findAdminByEmail(sub.email);
-        if (!existing) {
+      ensurePromise = (async () => {
+        const row = await store.findAdminByEmail(email);
+        if (!row) {
           try {
             await store.createAdmin({
               id: uid(),
-              name: sub.name,
-              email: sub.email,
-              passwordHash: hashPassword(sub.password),
-              role: sub.role,
-              company: sub.company,
-              terminal: sub.terminal,
-              phone: sub.phone,
+              name: 'Super Admin',
+              email,
+              passwordHash: hashPassword(password),
+              role: 'super_admin',
+              company: 'All',
+              terminal: 'All',
+              phone: '0300-0000000',
               createdAt: new Date().toISOString(),
             });
           } catch (err) {
             if (!(err instanceof DuplicateKeyError)) throw err;
           }
+        } else {
+          if (!verifyPassword(password, row.passwordHash)) {
+            await store.setAdminPassword(row.id, hashPassword(password));
+          }
+          if (!row.role || row.role !== 'super_admin') {
+            if (store.updateAdmin) await store.updateAdmin(row.id, { role: 'super_admin', company: 'All', terminal: 'All' });
+          }
         }
-      }
+
+        // Seed initial sub-admins only if missing (single listAdmins check avoids extra roundtrips & hashing)
+        const defaultSubAdmins = [
+          {
+            name: 'Bilal Khan (Al Munir Quetta Terminal Manager)',
+            email: 'almunir.quetta@easetraveling.pk',
+            password: 'Terminal@123',
+            role: 'sub_admin',
+            company: 'Al Munir',
+            terminal: 'Saryab Road Terminal, Quetta',
+            phone: '0300-1234567',
+          },
+          {
+            name: 'Tariq Mahmood (Shandar Daiwoo Karachi Terminal Manager)',
+            email: 'shandar.karachi@easetraveling.pk',
+            password: 'Terminal@123',
+            role: 'sub_admin',
+            company: 'Shandar Daiwoo',
+            terminal: 'Saddar Terminal, Karachi',
+            phone: '0321-7654321',
+          },
+        ];
+
+        const existingList = store.listAdmins ? await store.listAdmins() : [];
+        const existingEmails = new Set(existingList.map((a) => String(a.email || '').toLowerCase()));
+
+        for (const sub of defaultSubAdmins) {
+          if (existingEmails.has(sub.email.toLowerCase())) continue;
+          const existing = await store.findAdminByEmail(sub.email);
+          if (!existing) {
+            try {
+              await store.createAdmin({
+                id: uid(),
+                name: sub.name,
+                email: sub.email,
+                passwordHash: hashPassword(sub.password),
+                role: sub.role,
+                company: sub.company,
+                terminal: sub.terminal,
+                phone: sub.phone,
+                createdAt: new Date().toISOString(),
+              });
+            } catch (err) {
+              if (!(err instanceof DuplicateKeyError)) throw err;
+            }
+          }
+        }
+        ensured = true;
+      })().finally(() => {
+        ensurePromise = null;
+      });
+
+      return ensurePromise;
     },
 
     async listAdmins() {

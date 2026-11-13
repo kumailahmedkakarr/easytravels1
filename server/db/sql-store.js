@@ -270,7 +270,29 @@ function createSqlStore(db) {
     async ping() {
       const driver = db.driver || 'mysql';
       const extra = driver === 'postgres' ? { pgbouncer: Boolean(db.isPooled), directUrlConfigured: Boolean(db.directConfigured) } : {};
-      try { await db.query('SELECT 1 AS ok'); return { driver, connected: true, persistent: true, ...extra }; } catch { return { driver, connected: false, persistent: true, ...extra }; }
+      const started = Date.now();
+      let timer;
+      try {
+        await Promise.race([
+          db.query('SELECT 1 AS ok'),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(Object.assign(new Error('Database ping timed out'), { code: 'ETIMEDOUT' })), 4500);
+            if (typeof timer.unref === 'function') timer.unref();
+          }),
+        ]);
+        return { driver, connected: true, persistent: true, latencyMs: Date.now() - started, ...extra };
+      } catch (err) {
+        return {
+          driver,
+          connected: false,
+          persistent: true,
+          latencyMs: Date.now() - started,
+          errorCode: (err && err.code) || 'DB_ERROR',
+          ...extra,
+        };
+      } finally {
+        clearTimeout(timer);
+      }
     },
 
     // ---------- admins ----------

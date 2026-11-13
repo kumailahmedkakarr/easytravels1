@@ -35,11 +35,14 @@ async function verifyPostgres() {
     }
   }
 
-  const pgAdapter = createPostgres({ ...config.db, direct: config.directDb });
+  const pgAdapter = createPostgres(
+    { ...config.db, direct: config.directDb },
+    { autoMigrate: process.env.RUN_DB_MIGRATIONS === 'true' },
+  );
   const store = createSqlStore(pgAdapter);
   try {
     await store.init();
-    results.schemaInit = true;
+    results.schemaInit = process.env.RUN_DB_MIGRATIONS === 'true' ? 'migrated' : 'skipped-existing-schema';
 
     const ping = await store.ping();
     results.runtimeConnect = Boolean(ping.connected);

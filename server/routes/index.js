@@ -25,9 +25,18 @@ function buildApiRouter({ adminAuth, bookingService, adminService, store, auth, 
   const api = new Router();
 
   // Open /api/health in the browser to see if the database is connected.
-  api.get('/health', async () => {
+  api.get('/health', async (ctx) => {
     const database = await store.ping();
-    return { status: database.connected ? 'ok' : 'database-error', uptime: Math.round(process.uptime()), database };
+    const ok = Boolean(database && database.connected);
+    return {
+      status: ok ? 200 : 503,
+      body: {
+        status: ok ? 'ok' : 'database-error',
+        uptime: Math.round(process.uptime()),
+        ...(ctx && ctx.reqId ? { requestId: ctx.reqId } : {}),
+        database,
+      },
+    };
   });
   api.get('/meta', busCtl.meta);
 
