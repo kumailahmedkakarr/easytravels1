@@ -30,9 +30,10 @@ if (!/^[A-Za-z0-9_-]{6,60}$/.test(adminPath)) throw new Error('ADMIN_PATH must b
 
 /** Parse a database connection URL (postgresql://... or mysql://...) cleanly for runtime or migrations. */
 function parseDbUrl(link, envName = 'DATABASE_URL') {
-  if (!link) return null;
+  const clean = String(link || '').trim().replace(/^["']|["']$/g, '');
+  if (!clean) return null;
   try {
-    const u = new URL(link);
+    const u = new URL(clean);
     const isPg = u.protocol === 'postgres:' || u.protocol === 'postgresql:';
     const isMysql = u.protocol === 'mysql:';
     if (!isPg && !isMysql) {
@@ -44,22 +45,23 @@ function parseDbUrl(link, envName = 'DATABASE_URL') {
     let ssl = false;
     if (sslParam === 'false' || sslMode === 'disable') {
       ssl = false;
-    } else if (sslParam === 'true' || ['require', 'required', 'verify-ca', 'verify-full', 'prefer'].includes(sslMode)) {
+    } else if (sslParam === 'true' || ['require', 'required', 'verify-ca', 'verify-full', 'prefer', 'no-verify'].includes(sslMode)) {
       ssl = true;
     } else if (isPg && !isLocalHost) {
       // Managed PostgreSQL hosts (including Supabase poolers) require TLS by default even without ?sslmode=require.
       ssl = true;
     }
 
+    const port = Number(u.port) || (isPg ? 5432 : 3306);
     return {
       driver: isPg ? 'postgres' : 'mysql',
       host: u.hostname,
-      port: Number(u.port) || (isPg ? 5432 : 3306),
+      port,
       user: decodeURIComponent(u.username),
       password: decodeURIComponent(u.password),
       name: u.pathname.replace(/^\//, '') || undefined,
       ssl,
-      pgbouncer: u.searchParams.get('pgbouncer') === 'true',
+      pgbouncer: u.searchParams.get('pgbouncer') === 'true' || (isPg && port === 6543),
     };
   } catch {
     throw new Error(`${envName} is not a valid link (expected postgresql://... or mysql://...)`);

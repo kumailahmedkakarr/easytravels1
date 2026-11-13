@@ -69,43 +69,58 @@ function createPostgres(cfg, { PoolClass = null } = {}) {
     /** Runs safe schema creation & non-destructive migrations via DIRECT_URL (if set) and initializes the runtime pool. */
     async init() {
       const PgPool = PoolClass || require('pg').Pool;
+      const attachErrorHandler = (p, label) => {
+        if (p && typeof p.on === 'function') {
+          p.on('error', (err) => logger.warn(`PostgreSQL ${label} pool idle error:`, err && err.message ? err.message : err));
+        }
+      };
 
       pool = new PgPool(buildPgPoolConfig(cfg, { isDirect: false }));
+      attachErrorHandler(pool, 'runtime');
 
       const migrationPool = cfg.direct
         ? new PgPool(buildPgPoolConfig(cfg.direct, { isDirect: true }))
         : pool;
+      if (migrationPool !== pool) attachErrorHandler(migrationPool, 'migration');
 
-      const migrationClient = await migrationPool.connect();
       try {
-        await migrationClient.query('SELECT 1 AS ok');
-        const statements = schemaStatements({ forPostgres: true, includeIndexes: false });
-        for (const statement of statements) {
-          if (statement.trim()) {
-            await migrationClient.query(statement);
+        const migrationClient = await migrationPool.connect();
+        try {
+          await migrationClient.query('SELECT 1 AS ok');
+          const statements = schemaStatements({ forPostgres: true, includeIndexes: false });
+          for (const statement of statements) {
+            if (statement.trim()) {
+              await migrationClient.query(statement);
+            }
+          }
+          for (const alterSql of postgresAlterStatements()) {
+            await migrationClient.query(alterSql);
+          }
+          for (const indexSql of partialUniqueIndexes()) {
+            await migrationClient.query(indexSql);
+          }
+        } finally {
+          migrationClient.release();
+          if (cfg.direct && migrationPool !== pool && typeof migrationPool.end === 'function') {
+            await migrationPool.end().catch(() => {});
           }
         }
-        for (const alterSql of postgresAlterStatements()) {
-          await migrationClient.query(alterSql);
-        }
-        for (const indexSql of partialUniqueIndexes()) {
-          await migrationClient.query(indexSql);
-        }
-      } finally {
-        migrationClient.release();
-        if (cfg.direct && migrationPool !== pool && typeof migrationPool.end === 'function') {
-          await migrationPool.end().catch(() => {});
-        }
-      }
 
-      // Verify runtime pooled connectivity (e.g. port 6543 Transaction pooler)
-      if (cfg.direct) {
-        const runtimeClient = await pool.connect();
-        try {
-          await runtimeClient.query('SELECT 1 AS ok');
-        } finally {
-          runtimeClient.release();
+        // Verify runtime pooled connectivity (e.g. port 6543 Transaction pooler)
+        if (cfg.direct) {
+          const runtimeClient = await pool.connect();
+          try {
+            await runtimeClient.query('SELECT 1 AS ok');
+          } finally {
+            runtimeClient.release();
+          }
         }
+      } catch (err) {
+        if (pool && typeof pool.end === 'function') {
+          await pool.end().catch(() => {});
+        }
+        pool = undefined;
+        throw err;
       }
 
       const directSummary = cfg.direct ? `, migrations ${cfg.direct.host}:${cfg.direct.port}/${cfg.direct.name || cfg.name}` : '';
