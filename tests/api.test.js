@@ -417,10 +417,24 @@ for (const [driverName, make] of drivers) {
         scheduleId: 'unknown-schedule-xyz',
         travelDate: date,
         paymentMethod: 'EasyPaisa',
+        transactionId: 'EP-VALID-1001',
         passengers: [{ seatId: '2A-U', name: 'Sanaullah Tareen', cnic: '54400-9988776-1', phone: '0300-4445566' }],
       },
     });
     assert.equal(badSched.status, 404);
+
+    const missingTx = await api('POST', '/api/bookings/bus', {
+      token: regU1.data.token,
+      body: {
+        scheduleId: 'sch-101',
+        travelDate: date,
+        paymentMethod: 'EasyPaisa',
+        transactionId: '',
+        passengers: [{ seatId: '4A-L', name: 'Sanaullah Tareen', cnic: '54400-9988776-1', phone: '0300-4445566' }],
+      },
+    });
+    assert.equal(missingTx.status, 400);
+    assert.match(missingTx.data.error, /transaction reference/i);
 
     // 5. User 1 submits booking with Idempotency-Key -> 201 Pending Verification, paymentVerified: false
     const idempKey = `idem-${Date.now()}`;

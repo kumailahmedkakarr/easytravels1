@@ -91,8 +91,14 @@ async function createApp({ store = createStore(), smsSender = null, now = () => 
       if (err instanceof HttpError) {
         return sendJson(res, err.status, { error: err.message, ...(err.details ? { details: err.details } : {}) });
       }
-      logger.error(err);
-      return sendJson(res, 500, { error: 'Something went wrong on our side' });
+      logger.error('Unhandled API error', {
+        path: url.pathname,
+        method: req.method,
+        name: err && err.name ? err.name : 'Error',
+        code: err && err.code ? err.code : null,
+        message: err && err.message ? String(err.message).slice(0, 180) : 'Unknown error',
+      });
+      return sendJson(res, 500, { error: 'Unable to complete your request right now. Please try again shortly.' });
     }
   };
 

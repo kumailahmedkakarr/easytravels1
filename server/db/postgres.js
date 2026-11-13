@@ -121,7 +121,16 @@ function createPostgres(cfg, { PoolClass = null } = {}) {
             }
           }
           for (const alterSql of postgresAlterStatements()) {
-            await migrationClient.query(alterSql);
+            try {
+              await migrationClient.query(alterSql);
+            } catch (alterErr) {
+              const code = String((alterErr && alterErr.code) || '');
+              if (code === '0A000' || code === '42701') {
+                logger.warn(`Skipped optional schema alter (${code}): ${alterSql}`);
+              } else {
+                throw alterErr;
+              }
+            }
           }
           for (const indexSql of partialUniqueIndexes()) {
             await migrationClient.query(indexSql);

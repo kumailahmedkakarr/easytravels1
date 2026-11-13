@@ -201,6 +201,45 @@ function createSqlStore(db) {
         ],
       );
     }
+
+    // Persist normalized payment row inside the same transaction when not already created by PG trigger 0002
+    const existingPayment = await q.query('SELECT id FROM payments WHERE booking_id = ? LIMIT 1', [clamp(b.id, 20)]);
+    if (!existingPayment.length) {
+      let resolvedProfileId = null;
+      const uidVal = clamp(b.userId || b.user_id || null, 64);
+      if (uidVal) {
+        try {
+          const prof = (await q.query('SELECT id FROM customer_profiles WHERE user_id = ? LIMIT 1', [uidVal]))[0];
+          if (prof && prof.id) resolvedProfileId = prof.id;
+        } catch {
+          resolvedProfileId = null;
+        }
+      }
+      const statusText = String(b.status || b.booking_status || 'Pending Verification');
+      const payStatus = statusText === 'Rejected'
+        ? 'Rejected'
+        : (statusText === 'Cancelled'
+          ? 'Cancelled'
+          : ((statusText === 'Confirmed' || statusText === 'Completed') && isVerified ? 'Verified' : 'Pending Verification'));
+      await q.execute(
+        `INSERT INTO payments (id, booking_id, customer_profile_id, method, transaction_ref, amount, currency, status, verified_at, verified_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          clamp(`pay-${b.id}`, 36),
+          clamp(b.id, 20),
+          resolvedProfileId,
+          clamp(b.paymentMethod || b.payment_method || 'EasyPaisa', 40) || 'EasyPaisa',
+          clamp(b.transactionId || b.transaction_id || null, 80),
+          totalAmount,
+          'PKR',
+          clamp(payStatus, 30),
+          isVerified ? clamp(b.verifiedAt || createdAt, 30) : null,
+          isVerified ? clamp(b.verifiedBy || null, 120) : null,
+          createdAt,
+          createdAt,
+        ],
+      );
+    }
   }
 
   return {
@@ -572,11 +611,14 @@ function createSqlStore(db) {
         if (!changed.affectedRows) return null;
         if (status === 'Confirmed') {
           await tx.execute('UPDATE bookings SET payment_verified = 1, verified_at = ?, verified_by = ? WHERE id = ?', [nowIso, adminEmail, id]);
+          await tx.execute("UPDATE payments SET status = 'Verified', verified_at = ?, verified_by = ?, updated_at = ? WHERE booking_id = ?", [nowIso, adminEmail, nowIso, id]);
         } else if (status === 'Pending Verification' || status === 'Pending' || status === 'Payment Pending' || status === 'Rejected') {
           await tx.execute('UPDATE bookings SET payment_verified = 0 WHERE id = ?', [id]);
+          await tx.execute('UPDATE payments SET status = ?, verified_at = NULL, verified_by = NULL, updated_at = ? WHERE booking_id = ?', [status, nowIso, id]);
         }
         if (status === 'Cancelled' || status === 'Rejected') {
           await tx.execute('UPDATE bookings SET cancelled_at = COALESCE(cancelled_at, ?) WHERE id = ?', [nowIso, id]);
+          await tx.execute('UPDATE payments SET status = ?, updated_at = ? WHERE booking_id = ?', [status, nowIso, id]);
           await tx.execute(
             'UPDATE booking_seats SET is_active = 0, released_at = COALESCE(released_at, ?) WHERE booking_id = ? AND is_active = 1',
             [nowIso, id],

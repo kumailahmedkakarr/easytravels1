@@ -308,11 +308,17 @@ describe('Supabase PostgreSQL DATABASE_URL (6543) & DIRECT_URL (5432) configurat
     assert.equal(foundAdmin.company, 'Al Munir');
     assert.equal(foundAdmin.terminal, 'Quetta Terminal');
 
-    // Verify normalized passengers rows were persisted inside the same transaction
+    // Verify normalized passengers and payments rows were persisted inside the same transaction
     const passengerRows = await pgAdapter.query('SELECT * FROM passengers WHERE booking_id = ?', [bookingId]);
     assert.equal(passengerRows.length, 1);
     assert.equal(passengerRows[0].full_name, 'Bilal Ahmad');
     assert.equal(passengerRows[0].seat_number, '1');
+
+    const paymentRows = await pgAdapter.query('SELECT * FROM payments WHERE booking_id = ?', [bookingId]);
+    assert.equal(paymentRows.length, 1);
+    assert.equal(paymentRows[0].transaction_ref, 'BAF-778899');
+    assert.equal(paymentRows[0].status, 'Verified'); // was confirmed above in test
+    assert.ok(paymentRows[0].verified_at);
 
     // Verify Idempotency-Key prevents duplicate bookings on retry
     const busIdempKey = 'idem-pg-bus-101';
@@ -345,6 +351,12 @@ describe('Supabase PostgreSQL DATABASE_URL (6543) & DIRECT_URL (5432) configurat
     });
     assert.match(busFirst.id, /^ET-\d{6}$/);
     assert.match(busFirst.ticketNumber, /^TKT-\d{4}-\d{6}$/);
+
+    const busPayRows = await pgAdapter.query('SELECT * FROM payments WHERE booking_id = ?', [busFirst.id]);
+    assert.equal(busPayRows.length, 1);
+    assert.equal(busPayRows[0].status, 'Pending Verification');
+    assert.equal(busPayRows[0].verified_at, null);
+    assert.equal(busPayRows[0].transaction_ref, 'EP-PG-101');
 
     const busReplay = await store.createBooking({
       booking: {
@@ -400,6 +412,32 @@ describe('Supabase PostgreSQL DATABASE_URL (6543) & DIRECT_URL (5432) configurat
 
     await store.close();
     assert.ok(recorder.endedPorts.includes(6543));
+
+    // Verify postgres init() ignores SQLSTATE 0A000 (cannot alter column used in RLS policy) safely
+    const rlsRecorder = { pools: [], queries: [], endedPorts: [] };
+    const BasePool = makeSqliteBackedPgPoolClass(rlsRecorder);
+    class PolicyThrowingPool extends BasePool {
+      async query(sql, params = [], clientName) {
+        if (/ALTER TABLE bookings ALTER COLUMN status TYPE/i.test(sql)) {
+          const err = new Error('cannot alter type of a column used in a policy definition');
+          err.code = '0A000';
+          throw err;
+        }
+        return super.query(sql, params, clientName);
+      }
+    }
+    const rlsPg = createPostgres({
+      host: 'aws-0-ap-south-1.pooler.supabase.com',
+      port: 6543,
+      user: 'postgres.proj',
+      password: 'pw',
+      name: 'postgres',
+      ssl: true,
+      pgbouncer: true,
+    }, { PoolClass: PolicyThrowingPool });
+    await rlsPg.init();
+    assert.equal((await rlsPg.query('SELECT 1 AS ok')).length, 1);
+    await rlsPg.close();
   });
 
   test('frontend assets never expose DATABASE_URL, DIRECT_URL, or database credentials', () => {

@@ -26,30 +26,44 @@ ALTER TABLE bookings ADD COLUMN IF NOT EXISTS verified_by VARCHAR(120) NULL;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS is_archived INT NOT NULL DEFAULT 0;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS archived_at VARCHAR(30) NULL;
 
-ALTER TABLE bookings ALTER COLUMN ticket_number TYPE VARCHAR(40);
-ALTER TABLE bookings ALTER COLUMN status TYPE VARCHAR(40);
-ALTER TABLE bookings ALTER COLUMN operator_id TYPE VARCHAR(60);
-ALTER TABLE bookings ALTER COLUMN operator_name TYPE VARCHAR(100);
-ALTER TABLE bookings ALTER COLUMN from_city TYPE VARCHAR(60);
-ALTER TABLE bookings ALTER COLUMN to_city TYPE VARCHAR(60);
-ALTER TABLE bookings ALTER COLUMN via TYPE VARCHAR(60);
-ALTER TABLE bookings ALTER COLUMN dep_time TYPE VARCHAR(60);
-ALTER TABLE bookings ALTER COLUMN contact_name TYPE VARCHAR(100);
-ALTER TABLE bookings ALTER COLUMN contact_cnic TYPE VARCHAR(25);
-ALTER TABLE bookings ALTER COLUMN contact_phone TYPE VARCHAR(30);
-ALTER TABLE bookings ALTER COLUMN phone_key TYPE VARCHAR(25);
-ALTER TABLE bookings ALTER COLUMN current_city TYPE VARCHAR(80);
-ALTER TABLE bookings ALTER COLUMN payment_method TYPE VARCHAR(40);
-ALTER TABLE bookings ALTER COLUMN user_id TYPE VARCHAR(64);
-ALTER TABLE bookings ALTER COLUMN customer_profile_id TYPE VARCHAR(64);
-
-ALTER TABLE users ALTER COLUMN id TYPE VARCHAR(64);
-ALTER TABLE customer_profiles ALTER COLUMN id TYPE VARCHAR(64);
-ALTER TABLE customer_profiles ALTER COLUMN user_id TYPE VARCHAR(64);
-ALTER TABLE seat_locks ALTER COLUMN user_id TYPE VARCHAR(64);
-ALTER TABLE payments ALTER COLUMN customer_profile_id TYPE VARCHAR(64);
-ALTER TABLE tickets ALTER COLUMN customer_profile_id TYPE VARCHAR(64);
-ALTER TABLE tickets ALTER COLUMN ticket_number TYPE VARCHAR(40);
+DO $$
+DECLARE
+  stmt TEXT;
+  alter_stmts TEXT[] := ARRAY[
+    'ALTER TABLE bookings ALTER COLUMN ticket_number TYPE VARCHAR(40)',
+    'ALTER TABLE bookings ALTER COLUMN status TYPE VARCHAR(40)',
+    'ALTER TABLE bookings ALTER COLUMN operator_id TYPE VARCHAR(60)',
+    'ALTER TABLE bookings ALTER COLUMN operator_name TYPE VARCHAR(100)',
+    'ALTER TABLE bookings ALTER COLUMN from_city TYPE VARCHAR(60)',
+    'ALTER TABLE bookings ALTER COLUMN to_city TYPE VARCHAR(60)',
+    'ALTER TABLE bookings ALTER COLUMN via TYPE VARCHAR(60)',
+    'ALTER TABLE bookings ALTER COLUMN dep_time TYPE VARCHAR(60)',
+    'ALTER TABLE bookings ALTER COLUMN contact_name TYPE VARCHAR(100)',
+    'ALTER TABLE bookings ALTER COLUMN contact_cnic TYPE VARCHAR(25)',
+    'ALTER TABLE bookings ALTER COLUMN contact_phone TYPE VARCHAR(30)',
+    'ALTER TABLE bookings ALTER COLUMN phone_key TYPE VARCHAR(25)',
+    'ALTER TABLE bookings ALTER COLUMN current_city TYPE VARCHAR(80)',
+    'ALTER TABLE bookings ALTER COLUMN payment_method TYPE VARCHAR(40)',
+    'ALTER TABLE bookings ALTER COLUMN user_id TYPE VARCHAR(64)',
+    'ALTER TABLE bookings ALTER COLUMN customer_profile_id TYPE VARCHAR(64)',
+    'ALTER TABLE users ALTER COLUMN id TYPE VARCHAR(64)',
+    'ALTER TABLE customer_profiles ALTER COLUMN id TYPE VARCHAR(64)',
+    'ALTER TABLE customer_profiles ALTER COLUMN user_id TYPE VARCHAR(64)',
+    'ALTER TABLE seat_locks ALTER COLUMN user_id TYPE VARCHAR(64)',
+    'ALTER TABLE payments ALTER COLUMN customer_profile_id TYPE VARCHAR(64)',
+    'ALTER TABLE tickets ALTER COLUMN customer_profile_id TYPE VARCHAR(64)',
+    'ALTER TABLE tickets ALTER COLUMN ticket_number TYPE VARCHAR(40)'
+  ];
+BEGIN
+  FOREACH stmt IN ARRAY alter_stmts LOOP
+    BEGIN
+      EXECUTE stmt;
+    EXCEPTION
+      WHEN feature_not_supported THEN
+        RAISE NOTICE 'Skipped policy-referenced alter (%): %', stmt, SQLERRM;
+    END;
+  END LOOP;
+END $$;
 
 ALTER TABLE booking_seats ADD COLUMN IF NOT EXISTS is_active INT NOT NULL DEFAULT 1;
 ALTER TABLE booking_seats ADD COLUMN IF NOT EXISTS released_at VARCHAR(30) NULL;

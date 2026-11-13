@@ -587,6 +587,14 @@ function formatPrice(amount) {
   return 'PKR ' + num.toLocaleString('en-PK');
 }
 
+function todayPkClient() {
+  try {
+    return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+  } catch {
+    return new Date().toISOString().split('T')[0];
+  }
+}
+
 function formatDate(isoOrDateStr) {
   if (!isoOrDateStr) return '';
   const date = new Date(isoOrDateStr);
@@ -610,8 +618,17 @@ const Notify = {
     if (typeof msg !== 'string') {
       msg = msg.message || msg.error || String(msg);
     }
-    if (msg.includes('<!DOCTYPE') || msg.includes('<html') || msg.includes('<?php')) {
-      return state.lang === 'ur' ? 'سروس سے رابطے میں عارضی مسئلہ ہے۔' : 'Service synchronization paused. Please try again.';
+    const lower = msg.toLowerCase();
+    if (
+      msg.includes('<!DOCTYPE')
+      || msg.includes('<html')
+      || msg.includes('<?php')
+      || /econnrefused|sqlstate|syntax error at or near|pgbouncer|socket hang up|stack/i.test(lower)
+      || lower.includes('something went wrong on our side')
+    ) {
+      return state.lang === 'ur'
+        ? 'اس وقت درخواست مکمل نہیں ہو سکی۔ براہ کرم تھوڑی دیر بعد دوبارہ کوشش کریں۔'
+        : 'Unable to complete your booking request right now. Please try again shortly.';
     }
     return msg.trim().slice(0, 180);
   },
@@ -728,10 +745,17 @@ async function apiCall(endpoint, method = 'GET', body = null, requireAuth = fals
     const data = contentType.includes('application/json') ? await res.json().catch(() => ({})) : await res.text().catch(() => '');
 
     if (!res.ok) {
-      const errorMsg = (data && data.error) ? data.error : (typeof data === 'string' && data && !data.includes('<html') ? data : `Request error (${res.status})`);
+      let rawMsg = (data && data.error) ? data.error : (typeof data === 'string' && data && !data.includes('<html') ? data : '');
+      if (!rawMsg) {
+        if (res.status === 401) rawMsg = state.lang === 'ur' ? 'براہ کرم لاگ ان کریں' : 'Login required to proceed.';
+        else if (res.status === 503) rawMsg = state.lang === 'ur' ? 'ڈیٹابیس عارضی طور پر دستیاب نہیں ہے۔ براہ کرم چند سیکنڈ بعد دوبارہ کوشش کریں۔' : 'Database temporarily unavailable. Please try again shortly.';
+        else rawMsg = `Request failed (${res.status}). Please try again.`;
+      }
+      const errorMsg = Notify.sanitize(rawMsg);
       if (!silent) showToast(errorMsg, 'error');
       const err = new Error(errorMsg);
       err.status = res.status;
+      err.details = data && typeof data === 'object' && data.details ? data.details : null;
       err.alreadyNotified = !silent;
       throw err;
     }
@@ -894,7 +918,7 @@ function handleLogout() {
 // ============================================================================
 function restoreLastSearch() {
   const searchDateInput = document.getElementById('search-date');
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayPkClient();
   if (searchDateInput) {
     searchDateInput.min = today;
     if (!searchDateInput.value) searchDateInput.value = today;
@@ -1020,7 +1044,7 @@ window.selectPopularRoute = function(from, to, category, time) {
   if (toEl) toEl.value = to;
   if (catEl && category) catEl.value = category;
   if (timeEl && time) timeEl.value = time;
-  if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().split('T')[0];
+  if (dateEl && !dateEl.value) dateEl.value = todayPkClient();
 
   navigateTo('search');
 };
@@ -1035,7 +1059,7 @@ async function executeSearchFromInputs() {
 
   const from = document.getElementById('search-from')?.value || 'Quetta';
   const to = document.getElementById('search-to')?.value || 'Karachi';
-  const date = document.getElementById('search-date')?.value || new Date().toISOString().split('T')[0];
+  const date = document.getElementById('search-date')?.value || todayPkClient();
   const category = document.getElementById('search-category')?.value || 'Any';
   const time = document.getElementById('search-time')?.value || 'Any';
 
@@ -1067,7 +1091,7 @@ async function executeSearchFromInputs() {
 
 function initRidesFilterDefaults() {
   const ridesDate = document.getElementById('rides-date');
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayPkClient();
   if (ridesDate) {
     ridesDate.min = today;
     if (!ridesDate.value) ridesDate.value = today;
@@ -1078,7 +1102,7 @@ async function loadUpcomingRides() {
   const tripsContainer = document.getElementById('upcoming-trips-list');
   if (!tripsContainer) return;
 
-  const date = document.getElementById('rides-date')?.value || new Date().toISOString().split('T')[0];
+  const date = document.getElementById('rides-date')?.value || todayPkClient();
   const category = document.getElementById('rides-type')?.value || 'Any';
   const time = document.getElementById('rides-time')?.value || 'Any';
 
@@ -1170,7 +1194,7 @@ async function loadSeatSelection(scheduleId) {
   if (!gridContainer) return;
 
   gridContainer.innerHTML = '<div class="spinner"></div>';
-  const selectedDate = document.getElementById('search-date')?.value || document.getElementById('rides-date')?.value || new Date().toISOString().split('T')[0];
+  const selectedDate = document.getElementById('search-date')?.value || document.getElementById('rides-date')?.value || todayPkClient();
 
   try {
     const data = await apiCall(`/api/trips/${encodeURIComponent(scheduleId)}/seats?date=${encodeURIComponent(selectedDate)}`);
@@ -1277,10 +1301,22 @@ window.handleSeatClick = async function(seatId) {
     }
     if (state.token) {
       try {
-        await apiCall(`/api/trips/${scheduleId}/seats/${seatId}/lock`, 'POST', {}, false, true);
+        await apiCall(
+          `/api/trips/${encodeURIComponent(scheduleId)}/seats/${encodeURIComponent(seatId)}/lock`,
+          'POST',
+          { date: state.currentSchedule ? state.currentSchedule.travel_date : todayPkClient() },
+          false,
+          true,
+        );
       } catch (e) {
         if (e.status === 409) {
-          showToast(e.message, 'error');
+          showToast(e.message || 'Selected seat is no longer available.', 'error');
+          loadSeatSelection(scheduleId);
+          return;
+        }
+        if (e.status === 401) {
+          showToast(state.lang === 'ur' ? 'براہ کرم دوبارہ لاگ ان کریں' : 'Login required to hold seats.', 'error');
+          openAuthModal('login');
           return;
         }
       }
@@ -1405,6 +1441,58 @@ function renderPassengerForm() {
     const cnicInput = document.getElementById(`pass-cnic-${idx}`);
     if (cnicInput) attachCNICMask(cnicInput);
   });
+
+  const errBanner = document.getElementById('bus-checkout-error');
+  if (errBanner) {
+    errBanner.style.display = 'none';
+    errBanner.textContent = '';
+  }
+}
+
+function showBusCheckoutError(message) {
+  const clean = Notify.sanitize(message);
+  const errBanner = document.getElementById('bus-checkout-error');
+  if (errBanner) {
+    errBanner.textContent = clean;
+    errBanner.style.display = 'block';
+  }
+  showToast(clean, 'error');
+}
+
+function formatBusSubmitError(err) {
+  if (!err || !err.status) {
+    return state.lang === 'ur'
+      ? 'نیٹ ورک خرابی: سرور سے رابطہ نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔'
+      : 'Network error while submitting booking. Please try again.';
+  }
+  if (err.status === 401) {
+    return state.lang === 'ur' ? 'بکنگ جمع کرانے کے لیے لاگ ان درکار ہے۔' : 'Login required. Please sign in and retry.';
+  }
+  if (err.status === 409) {
+    const unavail = err.details && Array.isArray(err.details.unavailable) ? err.details.unavailable : null;
+    if (unavail && unavail.length) {
+      return state.lang === 'ur'
+        ? `منتخب سیٹ (${unavail.join(', ')}) اب دستیاب نہیں ہے۔ براہ کرم دوسری سیٹ منتخب کریں۔`
+        : `Selected seat (${unavail.join(', ')}) is no longer available. Please choose another seat.`;
+    }
+    if (/transaction/i.test(err.message || '')) {
+      return state.lang === 'ur'
+        ? 'یہ ٹرانزیکشن ریفرنس پہلے ہی استعمال ہو چکا ہے۔ براہ کرم درست رسید نمبر درج کریں۔'
+        : 'Payment reference already used for another booking. Please verify your receipt ID.';
+    }
+    return err.message || 'Selected seat is no longer available.';
+  }
+  if (err.status === 400 || err.status === 404) {
+    return err.message || (state.lang === 'ur' ? 'بکنگ کی معلومات درست نہیں ہیں۔' : 'Booking validation failed. Please review your details.');
+  }
+  if (err.status === 503) {
+    return state.lang === 'ur'
+      ? 'ڈیٹابیس عارضی طور پر مصروف ہے۔ چند سیکنڈ بعد دوبارہ کوشش کریں۔'
+      : 'Database temporarily unavailable. Please try again in a few seconds.';
+  }
+  return state.lang === 'ur'
+    ? 'بکنگ محفوظ کرنے میں عارضی مسئلہ آیا ہے۔ براہ کرم چند لمحوں بعد دوبارہ کوشش کریں۔'
+    : 'Unable to submit booking right now. Please try again in a moment.';
 }
 
 async function handlePassengerPaymentSubmit(e) {
@@ -1416,10 +1504,27 @@ async function handlePassengerPaymentSubmit(e) {
     return;
   }
 
+  const errBanner = document.getElementById('bus-checkout-error');
+  if (errBanner) {
+    errBanner.style.display = 'none';
+    errBanner.textContent = '';
+  }
+
   const passengers = [];
   const cnicRegex = /^[0-9]{5}-[0-9]{7}-[0-9]$/;
-  const leadPhone = document.getElementById('pass-phone-0')?.value.trim() || '0300-1234567';
-  const leadEmail = document.getElementById('pass-email-0')?.value.trim() || (state.user ? state.user.email : 'guest@easytravel.pk');
+  const phoneRegex = /^(\+?92|0)?3\d{2}-?\d{7}$/;
+  const leadPhone = document.getElementById('pass-phone-0')?.value.trim() || '';
+  const leadEmail = document.getElementById('pass-email-0')?.value.trim() || (state.user ? state.user.email : 'guest@easetraveling.pk');
+
+  if (!phoneRegex.test(leadPhone.replace(/\s+/g, ''))) {
+    showBusCheckoutError(
+      state.lang === 'ur'
+        ? 'درست پاکستانی موبائل نمبر درج کریں (مثلاً 0300-1234567)'
+        : 'Please enter a valid Pakistani mobile number (e.g. 0300-1234567)',
+    );
+    document.getElementById('pass-phone-0')?.focus();
+    return;
+  }
 
   for (let i = 0; i < seats.length; i++) {
     const nameInput = document.getElementById(`pass-name-${i}`);
@@ -1428,11 +1533,13 @@ async function handlePassengerPaymentSubmit(e) {
     const cnic = cnicInput ? cnicInput.value.trim() : '';
 
     if (name.length < 2) {
-      showToast(state.lang === 'ur' ? `مسافر ${i + 1} کا صحیح نام درج کریں` : `Enter valid name for Passenger ${i + 1}`, 'error');
+      showBusCheckoutError(state.lang === 'ur' ? `مسافر ${i + 1} کا صحیح نام درج کریں` : `Enter valid name for Passenger ${i + 1}`);
+      nameInput?.focus();
       return;
     }
     if (!cnicRegex.test(cnic)) {
-      showToast(state.lang === 'ur' ? `مسافر ${i + 1} کا شناختی کارڈ غلط ہے (12345-1234567-1)` : `Invalid CNIC for Passenger ${i + 1} (12345-1234567-1)`, 'error');
+      showBusCheckoutError(state.lang === 'ur' ? `مسافر ${i + 1} کا شناختی کارڈ غلط ہے (12345-1234567-1)` : `Invalid CNIC for Passenger ${i + 1} (12345-1234567-1)`);
+      cnicInput?.focus();
       return;
     }
     passengers.push({ seatId: seats[i], name, cnic, phone: leadPhone, email: leadEmail });
@@ -1440,8 +1547,13 @@ async function handlePassengerPaymentSubmit(e) {
 
   const paymentMethod = document.querySelector('input[name="payment_method"]:checked')?.value || 'EasyPaisa';
   const transactionId = document.getElementById('pay-trans-id')?.value.trim();
-  if (!transactionId) {
-    showToast(state.lang === 'ur' ? 'براہ کرم ٹرانزیکشن ریفرنس درج کریں' : 'Please enter your Transaction Reference ID', 'error');
+  if (!transactionId || transactionId.length < 4) {
+    showBusCheckoutError(
+      state.lang === 'ur'
+        ? 'براہ کرم درست ٹرانزیکشن ریفرنس آئی ڈی درج کریں (کم از کم 4 حروف)'
+        : 'Please enter a valid payment Transaction Reference ID (min 4 characters)',
+    );
+    document.getElementById('pay-trans-id')?.focus();
     return;
   }
 
@@ -1467,7 +1579,7 @@ async function handlePassengerPaymentSubmit(e) {
         idempotencyKey: state.busIdempotencyKey,
       },
       false,
-      false,
+      true,
       { 'Idempotency-Key': state.busIdempotencyKey },
     );
 
@@ -1483,8 +1595,19 @@ async function handlePassengerPaymentSubmit(e) {
     );
     navigateTo('ticket');
   } catch (err) {
-    if (err && err.status === 409) {
+    const safeMsg = formatBusSubmitError(err);
+    showBusCheckoutError(safeMsg);
+    if (err && err.status === 401) {
+      openAuthModal('login');
+    } else if (err && err.status === 409) {
       state.busIdempotencyKey = null;
+      const unavail = err.details && Array.isArray(err.details.unavailable) ? err.details.unavailable : null;
+      if (unavail && unavail.length) {
+        const dropSet = new Set(unavail.map((s) => String(s).toUpperCase()));
+        state.selectedSeats = state.selectedSeats.filter((s) => !dropSet.has(String(s).toUpperCase()));
+      } else if (/transaction/i.test(err.message || '')) {
+        document.getElementById('pay-trans-id')?.focus();
+      }
     }
   } finally {
     if (submitBtn) submitBtn.disabled = false;
@@ -1577,7 +1700,7 @@ function renderTicketView() {
 // ============================================================================
 function initCarFilterDefaults() {
   const startEl = document.getElementById('car-start-date');
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayPkClient();
   if (startEl) {
     startEl.min = today;
     if (!startEl.value) startEl.value = today;
@@ -1597,7 +1720,7 @@ async function loadCars() {
   container.innerHTML = '<div class="spinner"></div>';
 
   const route = document.getElementById('car-route-filter')?.value || 'Quetta - Khuzdar';
-  const date = document.getElementById('car-start-date')?.value || new Date().toISOString().split('T')[0];
+  const date = document.getElementById('car-start-date')?.value || todayPkClient();
 
   try {
     const cars = await apiCall('/api/cars', 'GET', null, false, true);
@@ -1675,7 +1798,7 @@ window.openCarModal = async function(carId) {
     const routeFilter = document.getElementById('car-route-filter')?.value || 'Quetta - Khuzdar';
     document.getElementById('car-book-route').value = routeFilter;
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayPkClient();
     const dateVal = document.getElementById('car-start-date')?.value || today;
     const startInput = document.getElementById('car-book-start');
     startInput.min = today;
@@ -1700,7 +1823,7 @@ window.openCarModal = async function(carId) {
 async function refreshCarModalBookedSeats() {
   const carId = document.getElementById('car-modal-id')?.value;
   const route = document.getElementById('car-book-route')?.value || 'Quetta - Khuzdar';
-  const date = document.getElementById('car-book-start')?.value || new Date().toISOString().split('T')[0];
+  const date = document.getElementById('car-book-start')?.value || todayPkClient();
   if (!carId) return;
 
   try {
@@ -2270,6 +2393,14 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('passenger-payment-form')?.addEventListener('submit', handlePassengerPaymentSubmit);
+  document.querySelectorAll('input[name="payment_method"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      document.querySelectorAll('.payment-method-card').forEach((card) => {
+        const inp = card.querySelector('input[name="payment_method"]');
+        card.classList.toggle('selected', Boolean(inp && inp.checked));
+      });
+    });
+  });
 
   // 2D Car section & modal listeners
   document.getElementById('car-filter-form')?.addEventListener('submit', (e) => { e.preventDefault(); loadCars(); });

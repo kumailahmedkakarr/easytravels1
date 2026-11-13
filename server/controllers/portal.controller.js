@@ -55,12 +55,17 @@ async function resolveAuthUser(ctx) {
   if (!user && currentStore && typeof currentStore.findUserById === 'function') {
     try {
       user = await currentStore.findUserById(payload.sub);
+      if (!user && payload.email && typeof currentStore.findUserByEmail === 'function') {
+        user = await currentStore.findUserByEmail(payload.email);
+      }
       if (user && !users.some((u) => u.id === user.id)) users.push(user);
     } catch {
       user = null;
     }
   }
-  return user || { id: payload.sub, email: payload.email, name: payload.name, role: 'customer' };
+  if (user) return user;
+  const safeId = String(payload.sub || '').length <= 36 ? payload.sub : `usr-${crypto.createHash('sha256').update(String(payload.sub)).digest('hex').slice(0, 24)}`;
+  return { id: safeId, email: payload.email, name: payload.name, role: 'customer' };
 }
 
 function getMemBooking(id) {
@@ -273,7 +278,7 @@ async function buildSeatMap(schedule, currentUserId, travelDate) {
   const now = Date.now();
   const isSleeper = schedule.category === 'Sleeper';
   const is2x1 = schedule.seat_layout === '2x1';
-  const dateKey = travelDate || new Date().toISOString().slice(0, 10);
+  const dateKey = travelDate || todayPk();
   const slotKey = `bus_${schedule.schedule_id}_${dateKey}`;
 
   // Read locks from store or map
@@ -467,7 +472,7 @@ const controller = {
   // GET /api/trips/:scheduleId/seats
   async tripSeats(ctx) {
     const scheduleId = ctx.params.scheduleId;
-    const travelDate = ctx.query && ctx.query.date ? ctx.query.date : new Date().toISOString().slice(0, 10);
+    const travelDate = ctx.query && ctx.query.date ? ctx.query.date : todayPk();
     let schedule = SCHEDULES.find((s) => s.schedule_id === scheduleId);
     if (!schedule) {
       schedule = {
@@ -711,12 +716,15 @@ const controller = {
       throw badRequest('Unsupported bus payment method. Accepted methods: EasyPaisa or Bank Alfalah.');
     }
 
-    let cleanTxId = null;
-    if (transactionId !== undefined && transactionId !== null && String(transactionId).trim() !== '') {
-      cleanTxId = String(transactionId).trim();
-      if (cleanTxId.length > 80) {
-        throw badRequest('transactionId must be 80 characters or fewer');
-      }
+    const cleanTxId = String(transactionId == null ? '' : transactionId).trim();
+    if (!cleanTxId) {
+      throw badRequest('Payment transaction reference ID is required for verification');
+    }
+    if (cleanTxId.length < 4 || cleanTxId.length > 80) {
+      throw badRequest('Payment transaction reference ID must be between 4 and 80 characters');
+    }
+    if (!/^[A-Za-z0-9._\-\/ ]+$/.test(cleanTxId)) {
+      throw badRequest('Payment transaction reference ID contains invalid characters');
     }
 
     const headerIdemp = ctx.req && ctx.req.headers ? ctx.req.headers['idempotency-key'] : null;
@@ -902,7 +910,7 @@ const controller = {
   async carBookedSeats(ctx) {
     const { carId, route, date } = ctx.query || {};
     const car = CARS.find((c) => c.car_id === carId || c.model === carId) || CARS[0];
-    const travelDate = date || new Date().toISOString().slice(0, 10);
+    const travelDate = date || todayPk();
     const selectedRoute = (route || 'Khuzdar').toLowerCase();
     const isSukkur = selectedRoute.includes('sukkur');
     const slotKey = `car_${car.car_id}_${isSukkur ? 'sukkur' : 'khuzdar'}_${travelDate}`;
@@ -967,7 +975,7 @@ const controller = {
     const rawRoute = route || (to ? `${from || 'Quetta'} - ${to}` : 'Quetta - Khuzdar');
     const isSukkur = rawRoute.toLowerCase().includes('sukkur');
     const selectedRoute = isSukkur ? 'Quetta ⇄ Sukkur' : 'Quetta ⇄ Khuzdar';
-    const date = travelDate || startDate || new Date().toISOString().slice(0, 10);
+    const date = travelDate || startDate || todayPk();
 
     // Determine seat numbers: 1 is Front Seat, 2, 3, 4 are Back Seats
     let seatList = [];
