@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS admins (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS users (
-  id VARCHAR(36) NOT NULL PRIMARY KEY,
+  id VARCHAR(64) NOT NULL PRIMARY KEY,
   name VARCHAR(100) NOT NULL,
   email VARCHAR(120) NOT NULL UNIQUE,
   password_hash VARCHAR(200) NOT NULL,
@@ -36,8 +36,8 @@ CREATE TABLE IF NOT EXISTS users (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS customer_profiles (
-  id VARCHAR(36) NOT NULL PRIMARY KEY,
-  user_id VARCHAR(36) NOT NULL UNIQUE,
+  id VARCHAR(64) NOT NULL PRIMARY KEY,
+  user_id VARCHAR(64) NOT NULL UNIQUE,
   full_name VARCHAR(100) NOT NULL,
   email VARCHAR(120) NOT NULL UNIQUE,
   phone VARCHAR(25) NOT NULL,
@@ -164,26 +164,28 @@ CREATE TABLE IF NOT EXISTS popular_routes (
 
 CREATE TABLE IF NOT EXISTS bookings (
   id VARCHAR(20) NOT NULL PRIMARY KEY,
-  ticket_number VARCHAR(30) NULL,
+  ticket_number VARCHAR(40) NULL,
   booking_type VARCHAR(10) NOT NULL,
   status VARCHAR(40) NOT NULL DEFAULT 'Confirmed',
-  operator_id VARCHAR(40) NOT NULL,
-  operator_name VARCHAR(80) NOT NULL,
+  operator_id VARCHAR(60) NOT NULL,
+  operator_name VARCHAR(100) NOT NULL,
   route_id VARCHAR(36) NULL,
   vehicle_id VARCHAR(36) NULL,
   schedule_id VARCHAR(36) NULL,
-  customer_profile_id VARCHAR(36) NULL,
-  from_city VARCHAR(40) NOT NULL,
-  to_city VARCHAR(40) NOT NULL,
-  via VARCHAR(40) NULL,
+  slot_key VARCHAR(150) NULL,
+  idempotency_key VARCHAR(80) NULL,
+  customer_profile_id VARCHAR(64) NULL,
+  from_city VARCHAR(60) NOT NULL,
+  to_city VARCHAR(60) NOT NULL,
+  via VARCHAR(60) NULL,
   travel_date CHAR(10) NOT NULL,
   dep_time VARCHAR(60) NULL,
   class_label VARCHAR(80) NULL,
-  contact_name VARCHAR(80) NOT NULL,
-  contact_cnic VARCHAR(20) NOT NULL,
-  contact_phone VARCHAR(20) NOT NULL,
-  phone_key VARCHAR(20) NOT NULL,
-  current_city VARCHAR(60) NOT NULL,
+  contact_name VARCHAR(100) NOT NULL,
+  contact_cnic VARCHAR(25) NOT NULL,
+  contact_phone VARCHAR(30) NOT NULL,
+  phone_key VARCHAR(25) NOT NULL,
+  current_city VARCHAR(80) NOT NULL,
   pickup_lat DOUBLE NULL,
   pickup_lng DOUBLE NULL,
   seats TEXT NOT NULL,
@@ -193,7 +195,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   base_amount INT NOT NULL,
   service_fee INT NOT NULL,
   total_amount INT NOT NULL,
-  user_id VARCHAR(36) NULL,
+  user_id VARCHAR(64) NULL,
   user_email VARCHAR(120) NULL,
   payment_verified INT NOT NULL DEFAULT 1,
   verified_at VARCHAR(30) NULL,
@@ -251,14 +253,14 @@ CREATE TABLE IF NOT EXISTS seat_locks (
   lock_key VARCHAR(150) NOT NULL PRIMARY KEY,
   schedule_id VARCHAR(36) NOT NULL,
   seat_id VARCHAR(20) NOT NULL,
-  user_id VARCHAR(36) NOT NULL,
+  user_id VARCHAR(64) NOT NULL,
   expires_at BIGINT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS payments (
   id VARCHAR(36) NOT NULL PRIMARY KEY,
   booking_id VARCHAR(20) NOT NULL UNIQUE,
-  customer_profile_id VARCHAR(36) NULL,
+  customer_profile_id VARCHAR(64) NULL,
   method VARCHAR(40) NOT NULL,
   transaction_ref VARCHAR(80) NULL,
   amount INT NOT NULL,
@@ -274,8 +276,8 @@ CREATE TABLE IF NOT EXISTS payments (
 CREATE TABLE IF NOT EXISTS tickets (
   id VARCHAR(36) NOT NULL PRIMARY KEY,
   booking_id VARCHAR(20) NOT NULL UNIQUE,
-  ticket_number VARCHAR(30) NOT NULL UNIQUE,
-  customer_profile_id VARCHAR(36) NULL,
+  ticket_number VARCHAR(40) NOT NULL UNIQUE,
+  customer_profile_id VARCHAR(64) NULL,
   passenger_name VARCHAR(100) NOT NULL,
   route_summary VARCHAR(120) NOT NULL,
   travel_date CHAR(10) NOT NULL,

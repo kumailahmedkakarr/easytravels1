@@ -308,6 +308,96 @@ describe('Supabase PostgreSQL DATABASE_URL (6543) & DIRECT_URL (5432) configurat
     assert.equal(foundAdmin.company, 'Al Munir');
     assert.equal(foundAdmin.terminal, 'Quetta Terminal');
 
+    // Verify normalized passengers rows were persisted inside the same transaction
+    const passengerRows = await pgAdapter.query('SELECT * FROM passengers WHERE booking_id = ?', [bookingId]);
+    assert.equal(passengerRows.length, 1);
+    assert.equal(passengerRows[0].full_name, 'Bilal Ahmad');
+    assert.equal(passengerRows[0].seat_number, '1');
+
+    // Verify Idempotency-Key prevents duplicate bookings on retry
+    const busIdempKey = 'idem-pg-bus-101';
+    const busFirst = await store.createBooking({
+      booking: {
+        type: 'bus',
+        status: 'Pending Verification',
+        operatorId: 'Al Munir Royal Coach',
+        operatorName: 'Al Munir Royal Coach',
+        scheduleId: 'sch-101',
+        idempotencyKey: busIdempKey,
+        from: 'Quetta',
+        to: 'Karachi',
+        via: 'Khuzdar',
+        date: '2026-12-01',
+        time: '07:30 AM',
+        classLabel: 'Sleeper Bus · 2x1',
+        currentCity: 'Quetta',
+        seats: ['2A-U'],
+        passengers: [{ name: 'Amina Bibi', cnic: '54400-5555555-2', phone: '0300-5554433', email: 'amina@example.com' }],
+        paymentMethod: 'EasyPaisa',
+        transactionId: 'EP-PG-101',
+        amount: { base: 4500, serviceFee: 0, total: 4500 },
+        paymentVerified: false,
+        createdAt: new Date().toISOString(),
+      },
+      slotKey: 'bus_sch-101_2026-12-01',
+      scheduleId: 'sch-101',
+      idempotencyKey: busIdempKey,
+    });
+    assert.match(busFirst.id, /^ET-\d{6}$/);
+    assert.match(busFirst.ticketNumber, /^TKT-\d{4}-\d{6}$/);
+
+    const busReplay = await store.createBooking({
+      booking: {
+        type: 'bus',
+        status: 'Pending Verification',
+        operatorId: 'Al Munir Royal Coach',
+        operatorName: 'Al Munir Royal Coach',
+        scheduleId: 'sch-101',
+        idempotencyKey: busIdempKey,
+        from: 'Quetta',
+        to: 'Karachi',
+        date: '2026-12-01',
+        seats: ['2A-U'],
+        passengers: [{ name: 'Amina Bibi', cnic: '54400-5555555-2', phone: '0300-5554433', email: 'amina@example.com' }],
+        paymentMethod: 'EasyPaisa',
+        transactionId: 'EP-PG-101',
+        amount: { base: 4500, serviceFee: 0, total: 4500 },
+        paymentVerified: false,
+      },
+      slotKey: 'bus_sch-101_2026-12-01',
+      scheduleId: 'sch-101',
+      idempotencyKey: busIdempKey,
+    });
+    assert.equal(busReplay.id, busFirst.id);
+    assert.equal(busReplay._idempotentReplay, true);
+
+    // Verify failed transaction (duplicate transactionId on different seat) rolls back and leaves seat 3C-U unreserved
+    await assert.rejects(
+      () => store.createBooking({
+        booking: {
+          type: 'bus',
+          status: 'Pending Verification',
+          operatorId: 'Al Munir Royal Coach',
+          operatorName: 'Al Munir Royal Coach',
+          scheduleId: 'sch-101',
+          from: 'Quetta',
+          to: 'Karachi',
+          date: '2026-12-01',
+          seats: ['3C-U'],
+          passengers: [{ name: 'Other Person', cnic: '54400-6666666-1', phone: '0301-1119999' }],
+          paymentMethod: 'EasyPaisa',
+          transactionId: 'EP-PG-101',
+          amount: { base: 4500, serviceFee: 0, total: 4500 },
+          paymentVerified: false,
+        },
+        slotKey: 'bus_sch-101_2026-12-01',
+        scheduleId: 'sch-101',
+      }),
+      (err) => err.status === 409,
+    );
+    const takenAfterFail = await store.takenSeats('bus_sch-101_2026-12-01');
+    assert.deepEqual(takenAfterFail, ['2A-U']);
+
     await store.close();
     assert.ok(recorder.endedPorts.includes(6543));
   });

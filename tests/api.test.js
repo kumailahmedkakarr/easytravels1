@@ -310,6 +310,224 @@ for (const [driverName, make] of drivers) {
     assert.ok(Array.isArray(publicCars.data) && !publicCars.data.some((c) => c.car_id === 'car-3'));
     await api('PUT', '/api/admin/cars/car-3', { token, body: { available: true } });
   });
+
+  test('POST /api/bookings/bus complete flow, validation, lock ownership, concurrency, and idempotency', async () => {
+    const date = todayPk();
+
+    // 1. Search trips & fetch seat map
+    const search = await api('GET', '/api/trips/search?from=Quetta&to=Karachi');
+    assert.equal(search.status, 200);
+    assert.ok(Array.isArray(search.data) && search.data.some((s) => s.schedule_id === 'sch-101'));
+
+    const seatsBefore = await api('GET', `/api/trips/sch-101/seats?date=${date}`);
+    assert.equal(seatsBefore.status, 200);
+    assert.ok(seatsBefore.data.seats.some((s) => s.seat_id === '2A-U' && s.seat_status === 'Available'));
+
+    // 2. Register two customers
+    const regU1 = await api('POST', '/api/auth/register', {
+      body: {
+        name: 'Sanaullah Tareen',
+        email: `u1_${Date.now()}@example.com`,
+        password: 'Password@123',
+        phone: '0300-4445566',
+        cnic: '54400-9988776-1',
+        currentAddress: 'Quetta',
+      },
+    });
+    const regU2 = await api('POST', '/api/auth/register', {
+      body: {
+        name: 'Hamza Baloch',
+        email: `u2_${Date.now()}@example.com`,
+        password: 'Password@123',
+        phone: '0300-7776655',
+        cnic: '54400-8877665-3',
+        currentAddress: 'Karachi',
+      },
+    });
+    assert.equal(regU1.status, 201);
+    assert.equal(regU2.status, 201);
+
+    // 3. User 1 locks 2A-U; User 2 cannot lock or steal 2A-U
+    const lock1 = await api('POST', `/api/trips/sch-101/seats/2A-U/lock?date=${date}`, { token: regU1.data.token });
+    assert.equal(lock1.status, 200);
+
+    const lock2Attempt = await api('POST', `/api/trips/sch-101/seats/2A-U/lock?date=${date}`, { token: regU2.data.token });
+    assert.equal(lock2Attempt.status, 409);
+
+    const stealAttempt = await api('POST', '/api/bookings/bus', {
+      token: regU2.data.token,
+      body: {
+        scheduleId: 'sch-101',
+        travelDate: date,
+        paymentMethod: 'EasyPaisa',
+        transactionId: `EP-STEAL-${Date.now()}`,
+        passengers: [{ seatId: '2A-U', name: 'Hamza Baloch', cnic: '54400-8877665-3', phone: '0300-7776655' }],
+      },
+    });
+    assert.equal(stealAttempt.status, 409);
+
+    // 4. Input validation returns clean 400 / 404 (never 500 TypeError)
+    const missingSeat = await api('POST', '/api/bookings/bus', {
+      token: regU1.data.token,
+      body: {
+        scheduleId: 'sch-101',
+        travelDate: date,
+        paymentMethod: 'EasyPaisa',
+        passengers: [{ name: 'Sanaullah Tareen', cnic: '54400-9988776-1', phone: '0300-4445566' }],
+      },
+    });
+    assert.equal(missingSeat.status, 400);
+
+    const badSeat = await api('POST', '/api/bookings/bus', {
+      token: regU1.data.token,
+      body: {
+        scheduleId: 'sch-101',
+        travelDate: date,
+        paymentMethod: 'EasyPaisa',
+        passengers: [{ seatId: '99Z', name: 'Sanaullah Tareen', cnic: '54400-9988776-1', phone: '0300-4445566' }],
+      },
+    });
+    assert.equal(badSeat.status, 400);
+
+    const pastDate = await api('POST', '/api/bookings/bus', {
+      token: regU1.data.token,
+      body: {
+        scheduleId: 'sch-101',
+        travelDate: '2020-01-01',
+        paymentMethod: 'EasyPaisa',
+        passengers: [{ seatId: '4A-L', name: 'Sanaullah Tareen', cnic: '54400-9988776-1', phone: '0300-4445566' }],
+      },
+    });
+    assert.equal(pastDate.status, 400);
+
+    const cashRejected = await api('POST', '/api/bookings/bus', {
+      token: regU1.data.token,
+      body: {
+        scheduleId: 'sch-101',
+        travelDate: date,
+        paymentMethod: 'cash',
+        passengers: [{ seatId: '4A-L', name: 'Sanaullah Tareen', cnic: '54400-9988776-1', phone: '0300-4445566' }],
+      },
+    });
+    assert.equal(cashRejected.status, 400);
+
+    const badSched = await api('POST', '/api/bookings/bus', {
+      token: regU1.data.token,
+      body: {
+        scheduleId: 'unknown-schedule-xyz',
+        travelDate: date,
+        paymentMethod: 'EasyPaisa',
+        passengers: [{ seatId: '2A-U', name: 'Sanaullah Tareen', cnic: '54400-9988776-1', phone: '0300-4445566' }],
+      },
+    });
+    assert.equal(badSched.status, 404);
+
+    // 5. User 1 submits booking with Idempotency-Key -> 201 Pending Verification, paymentVerified: false
+    const idempKey = `idem-${Date.now()}`;
+    const txId = `EP-FLOW-${Date.now()}`;
+    const bookRes1 = await fetch(`${base}/api/bookings/bus`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${regU1.data.token}`,
+        'Idempotency-Key': idempKey,
+      },
+      body: JSON.stringify({
+        scheduleId: 'sch-101',
+        travelDate: date,
+        paymentMethod: 'EasyPaisa',
+        transactionId: txId,
+        passengers: [{ seatId: '2A-U', name: 'Sanaullah Tareen', cnic: '54400-9988776-1', phone: '0300-4445566' }],
+      }),
+    });
+    const bookData1 = await bookRes1.json();
+    assert.equal(bookRes1.status, 201);
+    assert.equal(bookData1.status, 'Pending Verification');
+    assert.equal(bookData1.paymentVerified, false);
+    assert.equal(bookData1.downloadable, false);
+    assert.match(bookData1.bookingRef, /^ET-\d{6}$/);
+    assert.match(bookData1.ticketNumber, /^TKT-\d{4}-\d{6}$/);
+
+    // 6. Retry with same Idempotency-Key returns same booking cleanly (200 replay, no duplicate)
+    const bookResRetry = await fetch(`${base}/api/bookings/bus`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${regU1.data.token}`,
+        'Idempotency-Key': idempKey,
+      },
+      body: JSON.stringify({
+        scheduleId: 'sch-101',
+        travelDate: date,
+        paymentMethod: 'EasyPaisa',
+        transactionId: txId,
+        passengers: [{ seatId: '2A-U', name: 'Sanaullah Tareen', cnic: '54400-9988776-1', phone: '0300-4445566' }],
+      }),
+    });
+    const bookDataRetry = await bookResRetry.json();
+    assert.equal(bookResRetry.status, 200);
+    assert.equal(bookDataRetry.idempotentReplay, true);
+    assert.equal(bookDataRetry.bookingRef, bookData1.bookingRef);
+    assert.equal(bookDataRetry.ticketNumber, bookData1.ticketNumber);
+
+    // 7. Reusing same transactionId for DIFFERENT seat returns 409 & does NOT reserve seat 4B-U
+    const dupTx = await api('POST', '/api/bookings/bus', {
+      token: regU2.data.token,
+      body: {
+        scheduleId: 'sch-101',
+        travelDate: date,
+        paymentMethod: 'EasyPaisa',
+        transactionId: txId,
+        passengers: [{ seatId: '4B-U', name: 'Hamza Baloch', cnic: '54400-8877665-3', phone: '0300-7776655' }],
+      },
+    });
+    assert.equal(dupTx.status, 409);
+
+    // Failed booking above must NOT leave 4B-U reserved -> User 2 can still book 4B-U
+    const bookAfterFailed = await api('POST', '/api/bookings/bus', {
+      token: regU2.data.token,
+      body: {
+        scheduleId: 'sch-101',
+        travelDate: date,
+        paymentMethod: 'Bank Alfalah',
+        transactionId: `BAF-OK-${Date.now()}`,
+        passengers: [{ seatId: '4B-U', name: 'Hamza Baloch', cnic: '54400-8877665-3', phone: '0300-7776655' }],
+      },
+    });
+    assert.equal(bookAfterFailed.status, 201);
+
+    // 8. Duplicate seat attempt returns 409 & verify seat map + /api/bookings/mine
+    const dupSeat = await api('POST', '/api/bookings/bus', {
+      token: regU2.data.token,
+      body: {
+        scheduleId: 'sch-101',
+        travelDate: date,
+        paymentMethod: 'EasyPaisa',
+        transactionId: `EP-DUP-${Date.now()}`,
+        passengers: [{ seatId: '2A-U', name: 'Hamza Baloch', cnic: '54400-8877665-3', phone: '0300-7776655' }],
+      },
+    });
+    assert.equal(dupSeat.status, 409);
+
+    const mine1 = await api('GET', '/api/bookings/mine', { token: regU1.data.token });
+    assert.equal(mine1.status, 200);
+    assert.equal(mine1.data.filter((b) => b.booking_ref === bookData1.bookingRef).length, 1);
+
+    const seatsAfter = await api('GET', `/api/trips/sch-101/seats?date=${date}`);
+    assert.equal(seatsAfter.data.seats.find((s) => s.seat_id === '2A-U').seat_status, 'Booked');
+
+    // 9. Simultaneous / parallel booking attempts for same seat 5C-U -> exactly 1 succeeds (201), rest fail (409)
+    const concurrent = await Promise.all([1, 2, 3, 4].map((idx) => api('POST', '/api/bookings/bus', {
+      body: {
+        scheduleId: 'sch-101',
+        travelDate: date,
+        paymentMethod: 'EasyPaisa',
+        transactionId: `EP-RACE-${Date.now()}-${idx}`,
+        passengers: [{ seatId: '5C-U', name: `Passenger ${idx}`, cnic: `54400-111111${idx}-1`, phone: `0300-123456${idx}` }],
+      },
+    })));
+    assert.deepEqual(concurrent.map((r) => r.status).sort(), [201, 409, 409, 409]);
+  });
   });
 
   describe(`${driverName} — Secure Ticket Access (Login + Phone OTP)`, () => {

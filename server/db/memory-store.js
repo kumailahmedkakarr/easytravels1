@@ -87,6 +87,11 @@ function createMemoryStore({ file = null } = {}) {
     // ---------- seat locks ----------
     async lockSeat({ lockKey, scheduleId, seatId, userId, expiresAt }) {
       if (!data.seatLocks) data.seatLocks = {};
+      const now = Date.now();
+      const existing = data.seatLocks[lockKey];
+      if (existing && existing.expiresAt > now && String(existing.userId) !== String(userId)) {
+        return false;
+      }
       data.seatLocks[lockKey] = { scheduleId, seatId, userId, expiresAt };
       save();
       return true;
@@ -118,8 +123,59 @@ function createMemoryStore({ file = null } = {}) {
     // ---------- bookings ----------
     async takenSeats(slotKey) { return Object.keys(data.slots[slotKey] || {}); },
 
-    /** Checks the seats and saves the booking in one step (JavaScript runs one request at a time, so no clash is possible). */
-    async createBooking({ booking, slotKey, baseline = [] }) {
+    /** Checks idempotency, seat locks, transaction IDs, and seats atomically. */
+    async createBooking({ booking, slotKey, baseline = [], scheduleId = null, requesterUserId = null, idempotencyKey = null }) {
+      const crypto = require('crypto');
+      const { phoneKey } = require('../utils/phone');
+      const cleanIdempKey = (idempotencyKey || booking.idempotencyKey || booking.idempotency_key || '').trim();
+      const cleanTxId = (booking.transactionId || booking.transaction_id || '').trim();
+      const leadPhone = booking.contactPhone || (booking.passengers && booking.passengers[0] && booking.passengers[0].phone) || '';
+      const reqPhoneKey = phoneKey(leadPhone);
+      const reqSeats = (booking.seats || []).map((x) => String(x).trim().toUpperCase()).sort();
+
+      const markReplay = (existing) => {
+        const { slotKey: _omit, ...out } = clone(existing);
+        Object.defineProperty(out, '_idempotentReplay', { value: true, enumerable: false, configurable: true });
+        return out;
+      };
+
+      if (cleanIdempKey) {
+        const hit = data.bookings.find(
+          (b) => b.idempotencyKey && b.idempotencyKey.toLowerCase() === cleanIdempKey.toLowerCase(),
+        );
+        if (hit) return markReplay(hit);
+      }
+
+      if (cleanTxId) {
+        const txHit = data.bookings.find(
+          (b) => b.transactionId && b.transactionId.trim().toLowerCase() === cleanTxId.toLowerCase() && b.status !== 'Rejected',
+        );
+        if (txHit) {
+          const hitSeats = (txHit.seats || []).map((x) => String(x).trim().toUpperCase()).sort();
+          const sameSlot = txHit.slotKey === slotKey;
+          const sameSeats = hitSeats.length === reqSeats.length && hitSeats.every((v, i) => v === reqSeats[i]);
+          const sameOwner = (reqPhoneKey && txHit.phoneKey === reqPhoneKey)
+            || (booking.userId && txHit.userId && String(booking.userId) === String(txHit.userId));
+          if (sameSlot && sameSeats && sameOwner) return markReplay(txHit);
+          throw conflict('This transaction ID has already been used for another booking');
+        }
+      }
+
+      if (scheduleId && data.seatLocks) {
+        const now = Date.now();
+        const heldByOther = (booking.seats || []).filter((seat) => {
+          const lock = Object.values(data.seatLocks).find(
+            (l) => l.scheduleId === scheduleId
+              && String(l.seatId).toUpperCase() === String(seat).trim().toUpperCase()
+              && l.expiresAt > now,
+          );
+          return lock && (!requesterUserId || String(lock.userId) !== String(requesterUserId));
+        });
+        if (heldByOther.length) {
+          throw conflict('One or more selected seats are currently held by another passenger', { unavailable: heldByOther });
+        }
+      }
+
       const slot = data.slots[slotKey] || {};
       const taken = new Set([...baseline.map(String), ...Object.keys(slot)]);
       const clash = booking.seats.filter((s) => taken.has(String(s)));
@@ -127,14 +183,25 @@ function createMemoryStore({ file = null } = {}) {
 
       let id = booking.id;
       if (!id) do { id = bookingRef(); } while (data.bookings.some((b) => b.id === id));
-      const { phoneKey } = require('../utils/phone');
-      const leadPhone = booking.contactPhone || (booking.passengers && booking.passengers[0] && booking.passengers[0].phone) || '';
+
+      let ticketNumber = booking.ticketNumber || booking.ticket_number;
+      if (!ticketNumber && (booking.type === 'bus' || !booking.id)) {
+        do {
+          ticketNumber = `TKT-${new Date().getFullYear()}-${crypto.randomInt(100000, 1000000)}`;
+        } while (data.bookings.some((b) => String(b.ticketNumber || '').toUpperCase() === ticketNumber.toUpperCase()));
+      }
+
       const saved = {
         ...clone(booking),
         id,
+        booking_ref: id,
+        ticketNumber: ticketNumber || id,
+        ticket_number: ticketNumber || id,
+        scheduleId: scheduleId || booking.scheduleId || null,
+        idempotencyKey: cleanIdempKey || null,
         slotKey,
         contactPhone: leadPhone,
-        phoneKey: phoneKey(leadPhone),
+        phoneKey: reqPhoneKey,
         paymentVerified: booking.paymentVerified !== undefined
           ? Boolean(booking.paymentVerified)
           : booking.status === 'Confirmed' || booking.status === 'Completed',

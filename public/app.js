@@ -504,6 +504,7 @@ const state = {
   currentSchedule: null,
   seatMap: null,
   selectedSeats: [],
+  busIdempotencyKey: null,
   countdownInterval: null,
   countdownSeconds: 600,
   lastBooking: null,
@@ -1288,6 +1289,7 @@ window.handleSeatClick = async function(seatId) {
     if (!state.countdownInterval) startSeatCountdown();
   }
 
+  state.busIdempotencyKey = null;
   if (state.seatMap) renderBusGrid(state.seatMap);
   updateSeatSummary();
 };
@@ -1446,17 +1448,32 @@ async function handlePassengerPaymentSubmit(e) {
   const submitBtn = document.getElementById('btn-submit-booking');
   if (submitBtn) submitBtn.disabled = true;
 
+  if (!state.busIdempotencyKey) {
+    state.busIdempotencyKey = (window.crypto && typeof window.crypto.randomUUID === 'function')
+      ? `bus-${window.crypto.randomUUID()}`
+      : `bus-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+
   try {
-    const res = await apiCall('/api/bookings/bus', 'POST', {
-      scheduleId: sched.schedule_id,
-      travelDate: sched.travel_date,
-      passengers,
-      paymentMethod,
-      transactionId,
-    });
+    const res = await apiCall(
+      '/api/bookings/bus',
+      'POST',
+      {
+        scheduleId: sched.schedule_id,
+        travelDate: sched.travel_date,
+        passengers,
+        paymentMethod,
+        transactionId,
+        idempotencyKey: state.busIdempotencyKey,
+      },
+      false,
+      false,
+      { 'Idempotency-Key': state.busIdempotencyKey },
+    );
 
     clearSeatTimer();
     state.selectedSeats = [];
+    state.busIdempotencyKey = null;
     state.lastBooking = { ...res, passengers, paymentMethod, transactionId, schedule: sched };
     localStorage.setItem('et_active_booking', JSON.stringify(state.lastBooking));
 
@@ -1465,6 +1482,10 @@ async function handlePassengerPaymentSubmit(e) {
       'success'
     );
     navigateTo('ticket');
+  } catch (err) {
+    if (err && err.status === 409) {
+      state.busIdempotencyKey = null;
+    }
   } finally {
     if (submitBtn) submitBtn.disabled = false;
   }

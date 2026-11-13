@@ -8,10 +8,37 @@
  *   then close the migration pool immediately after initialization.
  */
 const { schemaStatements, postgresAlterStatements, partialUniqueIndexes } = require('./schema');
-const { DuplicateKeyError } = require('./errors');
+const {
+  DuplicateKeyError,
+  SerializationFailureError,
+  DatabaseConstraintError,
+  DatabaseUnavailableError,
+} = require('./errors');
 const logger = require('../utils/logger');
 
-const wrap = (err) => (err && (err.code === '23505' || err.code === 'ER_DUP_ENTRY') ? new DuplicateKeyError(err.message) : err);
+function wrap(err) {
+  if (!err) return err;
+  const code = String(err.code || '');
+  const meta = {
+    code: code || null,
+    constraint: err.constraint || null,
+    table: err.table || null,
+    column: err.column || null,
+  };
+  if (code === '23505' || code === 'ER_DUP_ENTRY') {
+    return new DuplicateKeyError(err.message, meta);
+  }
+  if (code === '40001' || code === '40P01') {
+    return new SerializationFailureError(err.message, meta);
+  }
+  if (code === '22001' || code === '22P02' || code === '23502' || code === '23503' || code === '23514') {
+    return new DatabaseConstraintError(err.message, meta);
+  }
+  if (/^08/.test(code) || code === '57P01' || code === '57P02' || code === '57P03' || code === 'ECONNRESET' || code === 'ECONNREFUSED' || code === 'ETIMEDOUT') {
+    return new DatabaseUnavailableError(err.message, meta);
+  }
+  return err;
+}
 
 function toPgSql(sql) {
   let idx = 0;

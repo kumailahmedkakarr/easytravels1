@@ -2,9 +2,11 @@
 
 const crypto = require('crypto');
 const config = require('../config');
-const { badRequest, unauthorized, notFound, conflict, forbidden } = require('../utils/errors');
+const { HttpError, badRequest, unauthorized, notFound, conflict, forbidden } = require('../utils/errors');
 const { phoneKey, maskPhone } = require('../utils/phone');
+const { isPast, todayPk } = require('../utils/dates');
 const { isCustomerOwner, canDownloadTicket, sanitizePublicBookingSummary, isValidPkPhone } = require('../utils/ticket-security');
+const logger = require('../utils/logger');
 
 // In-memory cache & fallback store
 const users = [];
@@ -383,6 +385,7 @@ async function buildSeatMap(schedule, currentUserId, travelDate) {
 const controller = {
   setStore(storeInstance) {
     currentStore = storeInstance;
+    seatLocks.clear();
     if (storeInstance && storeInstance.findUserByEmail) {
       storeInstance.findUserByEmail(demoUser.email).then((existing) => {
         if (!existing && storeInstance.createUser) {
@@ -505,7 +508,8 @@ const controller = {
       throw unauthorized('Please sign in to select seats');
     }
     const { scheduleId, seatId } = ctx.params;
-    const lockKey = `${scheduleId}|${seatId}`;
+    const cleanSeatId = String(seatId || '').trim().toUpperCase();
+    const lockKey = `${scheduleId}|${cleanSeatId}`;
     const now = Date.now();
     const existing = seatLocks.get(lockKey);
 
@@ -513,20 +517,49 @@ const controller = {
       throw conflict('This seat is currently held by another passenger. Please choose another seat.');
     }
 
+    const travelDateRaw = (ctx.query && ctx.query.date) || (ctx.body && ctx.body.date) || '';
+    const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(String(travelDateRaw).trim()) ? String(travelDateRaw).trim() : todayPk();
+    const slotKey = `bus_${scheduleId}_${dateKey}`;
+
+    if (currentStore && currentStore.takenSeats) {
+      try {
+        const booked = (await currentStore.takenSeats(slotKey)).map((s) => String(s).trim().toUpperCase());
+        if (booked.includes(cleanSeatId)) {
+          throw conflict('This seat has already been booked for this departure.');
+        }
+      } catch (err) {
+        if (err instanceof HttpError) throw err;
+      }
+    }
+
+    if (currentStore && currentStore.getSeatLocks) {
+      try {
+        const storeLocks = await currentStore.getSeatLocks(scheduleId);
+        const clash = storeLocks.find(
+          (l) => String(l.seatId).toUpperCase() === cleanSeatId && l.expiresAt > now && String(l.userId) !== String(authUser.id),
+        );
+        if (clash) {
+          throw conflict('This seat is currently held by another passenger. Please choose another seat.');
+        }
+      } catch (err) {
+        if (err instanceof HttpError) throw err;
+      }
+    }
+
     const expiresAt = now + 10 * 60 * 1000; // 10 minutes
     seatLocks.set(lockKey, { userId: authUser.id, expiresAt });
 
     if (currentStore && currentStore.lockSeat) {
-      try {
-        await currentStore.lockSeat({ lockKey, scheduleId, seatId, userId: authUser.id, expiresAt });
-      } catch {
-        // ignore
+      const ok = await currentStore.lockSeat({ lockKey, scheduleId, seatId: cleanSeatId, userId: authUser.id, expiresAt });
+      if (!ok) {
+        seatLocks.delete(lockKey);
+        throw conflict('This seat is currently held by another passenger. Please choose another seat.');
       }
     }
 
     return {
       success: true,
-      seatId,
+      seatId: cleanSeatId,
       lockedUntil: expiresAt,
       message: 'Seat locked for 10 minutes',
     };
@@ -539,7 +572,8 @@ const controller = {
       throw unauthorized('Authentication required');
     }
     const { scheduleId, seatId } = ctx.params;
-    const lockKey = `${scheduleId}|${seatId}`;
+    const cleanSeatId = String(seatId || '').trim().toUpperCase();
+    const lockKey = `${scheduleId}|${cleanSeatId}`;
     const existing = seatLocks.get(lockKey);
     if (existing && existing.userId === authUser.id) {
       seatLocks.delete(lockKey);
@@ -553,13 +587,66 @@ const controller = {
       }
     }
 
-    return { success: true, seatId, message: 'Seat lock released' };
+    return { success: true, seatId: cleanSeatId, message: 'Seat lock released' };
   },
 
   // POST /api/bookings/bus
   async bookBus(ctx) {
-    const { scheduleId, passengers, paymentMethod, transactionId, travelDate } = ctx.body || {};
+    const body = ctx.body && typeof ctx.body === 'object' ? ctx.body : {};
+    const { passengers, paymentMethod, transactionId, travelDate } = body;
+    const scheduleId = String(body.scheduleId || '').trim();
     if (!scheduleId) throw badRequest('scheduleId is required');
+
+    let schedule = SCHEDULES.find((s) => s.schedule_id === scheduleId);
+    if (!schedule && currentStore && typeof currentStore.getSchedule === 'function') {
+      try {
+        schedule = await currentStore.getSchedule(scheduleId);
+      } catch {
+        schedule = null;
+      }
+    }
+    if (!schedule && /^sch-\d{4}$/i.test(scheduleId)) {
+      schedule = { ...SCHEDULES[0], schedule_id: scheduleId };
+    }
+    if (!schedule) {
+      throw notFound('Selected bus schedule was not found');
+    }
+
+    // Build valid seat layout set for this schedule
+    const validSeats = new Set();
+    const isSleeper = schedule.category === 'Sleeper';
+    const is2x1 = schedule.seat_layout === '2x1';
+    const rowsCount = isSleeper ? 6 : 8;
+    const cols = is2x1 ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D'];
+    for (let r = 1; r <= rowsCount; r++) {
+      for (const col of cols) {
+        if (isSleeper) {
+          validSeats.add(`${r}${col}-L`);
+          validSeats.add(`${r}${col}-U`);
+        } else {
+          validSeats.add(`${r}${col}`);
+        }
+      }
+    }
+
+    let dateStr;
+    if (travelDate === undefined || travelDate === null || String(travelDate).trim() === '') {
+      dateStr = todayPk();
+    } else {
+      dateStr = String(travelDate).trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        throw badRequest('Invalid travelDate format. Expected YYYY-MM-DD.');
+      }
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      if (dt.getUTCFullYear() !== y || dt.getUTCMonth() + 1 !== m || dt.getUTCDate() !== d) {
+        throw badRequest('Invalid calendar date for travelDate.');
+      }
+      if (isPast(dateStr)) {
+        throw badRequest('Travel date cannot be in the past.');
+      }
+    }
+
     if (!Array.isArray(passengers) || passengers.length === 0) {
       throw badRequest('Please provide at least one passenger');
     }
@@ -568,44 +655,104 @@ const controller = {
     }
 
     const cnicRegex = /^[0-9]{5}-[0-9]{7}-[0-9]$/;
+    const seenSeats = new Set();
+    const normalizedPassengers = [];
     for (let i = 0; i < passengers.length; i++) {
       const p = passengers[i];
-      if (!p.name || p.name.trim().length < 2) {
-        throw badRequest(`Passenger ${i + 1} name must be at least 2 characters`);
+      if (!p || typeof p !== 'object') {
+        throw badRequest(`Passenger ${i + 1} details are missing or invalid`);
       }
-      if (!p.cnic || !cnicRegex.test(p.cnic.trim())) {
+      const name = String(p.name || '').trim();
+      if (name.length < 2 || name.length > 80) {
+        throw badRequest(`Passenger ${i + 1} name must be between 2 and 80 characters`);
+      }
+      const cnic = String(p.cnic || '').trim();
+      if (!cnicRegex.test(cnic)) {
         throw badRequest(`Passenger ${i + 1} CNIC is invalid. Required format: 12345-1234567-1`);
       }
+      const rawSeat = p.seatId || p.seat_id || p.seat || (Array.isArray(body.seats) ? body.seats[i] : '');
+      const seatId = String(rawSeat || '').trim().toUpperCase();
+      if (!seatId) {
+        throw badRequest(`Passenger ${i + 1} seatId is required`);
+      }
+      if (!validSeats.has(seatId)) {
+        throw badRequest(`Seat "${seatId}" is invalid for this bus (${schedule.category} ${schedule.seat_layout})`);
+      }
+      if (seenSeats.has(seatId)) {
+        throw badRequest(`Duplicate seat "${seatId}" selected in the same booking`);
+      }
+      seenSeats.add(seatId);
+      normalizedPassengers.push({
+        seatId,
+        name,
+        cnic,
+        phone: p.phone ? String(p.phone).trim() : '',
+        email: p.email ? String(p.email).trim() : '',
+      });
     }
 
     const authUser = await resolveAuthUser(ctx);
-    const leadPhone = String((passengers[0] && passengers[0].phone) || (authUser && authUser.phone) || '').trim();
+    const leadPhone = String((normalizedPassengers[0] && normalizedPassengers[0].phone) || (authUser && authUser.phone) || '').trim();
     if (leadPhone && !isValidPkPhone(leadPhone)) {
       throw badRequest('Please enter a valid Pakistani mobile number (e.g. 0300-1234567)');
     }
     const finalLeadPhone = leadPhone || '0300-1234567';
 
-    const chosenPayment = paymentMethod || 'EasyPaisa';
-    const schedule = SCHEDULES.find((s) => s.schedule_id === scheduleId) || SCHEDULES[0];
-    const unitPrice = schedule.ticket_price || 4000;
-    const totalAmount = unitPrice * passengers.length;
+    const rawPay = String(paymentMethod == null ? 'EasyPaisa' : paymentMethod).trim();
+    const payLower = rawPay.toLowerCase();
+    let chosenPayment;
+    if (!rawPay || payLower === 'easypaisa') {
+      chosenPayment = 'EasyPaisa';
+    } else if (payLower === 'bank alfalah' || payLower === 'bank' || payLower === 'bank transfer' || payLower === 'bank_transfer') {
+      chosenPayment = 'Bank Alfalah';
+    } else if (payLower === 'cash') {
+      throw badRequest('Cash payment is not available for bus bookings. Please use EasyPaisa or Bank Alfalah.');
+    } else {
+      throw badRequest('Unsupported bus payment method. Accepted methods: EasyPaisa or Bank Alfalah.');
+    }
 
-    const bookingRef = `ET-${crypto.randomInt(100000, 999999)}`;
-    const ticketNumber = `TKT-${new Date().getFullYear()}-${crypto.randomInt(10000, 99999)}`;
+    let cleanTxId = null;
+    if (transactionId !== undefined && transactionId !== null && String(transactionId).trim() !== '') {
+      cleanTxId = String(transactionId).trim();
+      if (cleanTxId.length > 80) {
+        throw badRequest('transactionId must be 80 characters or fewer');
+      }
+    }
+
+    const headerIdemp = ctx.req && ctx.req.headers ? ctx.req.headers['idempotency-key'] : null;
+    const rawIdemp = headerIdemp || body.idempotencyKey || '';
+    const cleanIdempKey = String(rawIdemp || '').trim() || null;
+    if (cleanIdempKey && cleanIdempKey.length > 80) {
+      throw badRequest('Idempotency-Key must be 80 characters or fewer');
+    }
+
+    const nowMs = Date.now();
+    const requesterId = authUser ? String(authUser.id) : null;
+    const heldByOther = normalizedPassengers
+      .map((p) => p.seatId)
+      .filter((seatId) => {
+        const lock = seatLocks.get(`${schedule.schedule_id}|${seatId}`);
+        return lock && lock.expiresAt > nowMs && (!requesterId || String(lock.userId) !== requesterId);
+      });
+    if (heldByOther.length) {
+      throw conflict('One or more selected seats are currently held by another passenger', { unavailable: heldByOther });
+    }
+
+    const unitPrice = Number(schedule.ticket_price) || 4000;
+    const totalAmount = unitPrice * normalizedPassengers.length;
     const nowIso = new Date().toISOString();
-    const dateStr = travelDate && /^\d{4}-\d{2}-\d{2}$/.test(travelDate) ? travelDate : nowIso.slice(0, 10);
+    const normalizedSeats = normalizedPassengers.map((p) => p.seatId);
+    const slotKey = `bus_${schedule.schedule_id}_${dateStr}`;
 
     const bookingRecord = {
-      id: bookingRef,
-      booking_ref: bookingRef,
-      ticketNumber,
-      ticket_number: ticketNumber,
       type: 'bus',
       booking_type: 'bus',
       status: 'Pending Verification',
       booking_status: 'Pending Verification',
       paymentVerified: false,
       payment_verified: false,
+      scheduleId: schedule.schedule_id,
+      idempotencyKey: cleanIdempKey,
       operatorId: schedule.operator || 'Al Munir',
       operatorName: schedule.operator || 'Al Munir Royal Coach',
       from: schedule.from_city,
@@ -621,34 +768,34 @@ const controller = {
       currentCity: schedule.from_city,
       current_city: schedule.from_city,
       pickup: null,
-      seats: passengers.map((p) => p.seatId),
+      seats: normalizedSeats,
       contactPhone: finalLeadPhone,
       phoneKey: phoneKey(finalLeadPhone),
-      passengers: passengers.map((p) => ({
-        name: p.name.trim(),
-        cnic: p.cnic.trim(),
-        phone: String(p.phone || finalLeadPhone).trim(),
+      passengers: normalizedPassengers.map((p) => ({
+        name: p.name,
+        cnic: p.cnic,
+        phone: p.phone || finalLeadPhone,
         email: p.email || (authUser ? authUser.email : 'guest@easytravel.pk'),
       })),
       paymentMethod: chosenPayment,
       payment_method: chosenPayment,
-      transactionId: transactionId || null,
-      transaction_id: transactionId || null,
+      transactionId: cleanTxId,
+      transaction_id: cleanTxId,
       amount: { base: totalAmount, serviceFee: 0, total: totalAmount },
       base_amount: totalAmount,
       service_fee: 0,
       total_amount: totalAmount,
       userId: authUser ? authUser.id : null,
       user_id: authUser ? authUser.id : null,
-      email: authUser ? authUser.email : (passengers[0].email || 'guest@easytravel.pk'),
-      user_email: authUser ? authUser.email : (passengers[0].email || 'guest@easytravel.pk'),
+      email: authUser ? authUser.email : (normalizedPassengers[0].email || 'guest@easytravel.pk'),
+      user_email: authUser ? authUser.email : (normalizedPassengers[0].email || 'guest@easytravel.pk'),
       createdAt: nowIso,
       created_at: nowIso,
       ticket_status: 'Pending Verification',
       minutes_to_departure: 720,
-      items: passengers.map((p) => ({
-        passenger_name: p.name.trim(),
-        cnic: p.cnic.trim(),
+      items: normalizedPassengers.map((p) => ({
+        passenger_name: p.name,
+        cnic: p.cnic,
         seat_number: p.seatId,
         seat_type: p.seatId.includes('-U') ? 'Upper Berth' : (p.seatId.includes('-L') ? 'Lower Berth' : 'Seater'),
         source_city: schedule.from_city,
@@ -658,39 +805,95 @@ const controller = {
       })),
     };
 
-    if (currentStore && currentStore.createBooking) {
-      const slotKey = `bus_${schedule.schedule_id}_${dateStr}`;
-      await currentStore.createBooking({ booking: bookingRecord, slotKey });
-    } else {
-      portalBookings.unshift(bookingRecord);
+    let savedBooking;
+    try {
+      if (currentStore && currentStore.createBooking) {
+        savedBooking = await currentStore.createBooking({
+          booking: bookingRecord,
+          slotKey,
+          scheduleId: schedule.schedule_id,
+          requesterUserId: requesterId,
+          idempotencyKey: cleanIdempKey,
+        });
+      } else {
+        // Direct in-memory fallback when no store is attached
+        if (cleanIdempKey) {
+          const hit = portalBookings.find((b) => b.idempotencyKey && b.idempotencyKey.toLowerCase() === cleanIdempKey.toLowerCase());
+          if (hit) {
+            savedBooking = { ...hit };
+            Object.defineProperty(savedBooking, '_idempotentReplay', { value: true, enumerable: false, configurable: true });
+          }
+        }
+        if (!savedBooking) {
+          const taken = new Set();
+          for (const b of portalBookings) {
+            if (b.type === 'bus' && b.status !== 'Cancelled' && b.status !== 'Rejected' && b.date === dateStr && (b.scheduleId === schedule.schedule_id)) {
+              (b.seats || []).forEach((s) => taken.add(String(s).toUpperCase()));
+            }
+          }
+          const clash = normalizedSeats.filter((s) => taken.has(s));
+          if (clash.length) {
+            throw conflict('Some seats were just booked by someone else', { unavailable: clash });
+          }
+          let ref;
+          do {
+            ref = `ET-${crypto.randomInt(100000, 1000000)}`;
+          } while (portalBookings.some((b) => b.id === ref));
+          let tkt;
+          do {
+            tkt = `TKT-${new Date().getFullYear()}-${crypto.randomInt(100000, 1000000)}`;
+          } while (portalBookings.some((b) => b.ticketNumber === tkt));
+          savedBooking = { ...bookingRecord, id: ref, booking_ref: ref, ticketNumber: tkt, ticket_number: tkt };
+          portalBookings.unshift(savedBooking);
+        }
+      }
+    } catch (err) {
+      logger.error('POST /api/bookings/bus failed', {
+        scheduleId: schedule.schedule_id,
+        travelDate: dateStr,
+        seatCount: normalizedSeats.length,
+        status: err && err.status ? err.status : 500,
+        code: err && err.code ? err.code : null,
+        constraint: err && err.constraint ? err.constraint : null,
+        table: err && err.table ? err.table : null,
+        column: err && err.column ? err.column : null,
+      });
+      if (err instanceof HttpError) throw err;
+      throw new HttpError(500, 'Unable to save bus booking right now. Please try again shortly.');
     }
 
-    // Release locks for this user
-    passengers.forEach((p) => {
-      const lockKey = `${scheduleId}|${p.seatId}`;
+    // Release locks for this user now that seats are committed
+    normalizedSeats.forEach((seatId) => {
+      const lockKey = `${schedule.schedule_id}|${seatId}`;
       seatLocks.delete(lockKey);
       if (currentStore && currentStore.unlockSeat) {
         currentStore.unlockSeat(lockKey, authUser ? authUser.id : null).catch(() => {});
       }
     });
 
+    const finalRef = savedBooking.id || savedBooking.booking_ref;
+    const finalTicketNumber = savedBooking.ticketNumber || savedBooking.ticket_number || finalRef;
+    const finalStatus = savedBooking.status || 'Pending Verification';
+    const isVerified = finalStatus === 'Confirmed' || finalStatus === 'Completed' ? Boolean(savedBooking.paymentVerified) : false;
+
     return {
-      status: 201,
+      status: savedBooking._idempotentReplay ? 200 : 201,
       body: {
-        bookingRef,
-        ticketNumber,
+        bookingRef: finalRef,
+        ticketNumber: finalTicketNumber,
         totalAmount,
-        status: 'Pending Verification',
-        booking_status: 'Pending Verification',
-        paymentVerified: false,
-        downloadable: false,
-        seats: passengers.map((p) => p.seatId),
+        status: finalStatus,
+        booking_status: finalStatus,
+        paymentVerified: isVerified,
+        downloadable: canDownloadTicket(savedBooking),
+        idempotentReplay: Boolean(savedBooking._idempotentReplay),
+        seats: savedBooking.seats || normalizedSeats,
         departureTime: schedule.departure_time,
         travelDate: dateStr,
         sourceCity: schedule.from_city,
         destinationCity: schedule.to_city,
         paymentMethod: chosenPayment,
-        transactionId: transactionId || null,
+        transactionId: cleanTxId,
       },
     };
   },
@@ -1083,7 +1286,7 @@ const controller = {
     const salt = crypto.randomBytes(16).toString('hex');
     const hash = `${salt}:${crypto.scryptSync(password, salt, 64).toString('hex')}`;
     const user = {
-      id: `usr-${crypto.randomUUID()}`,
+      id: `usr-${crypto.randomBytes(12).toString('hex')}`,
       name: name.trim(),
       email: emailClean,
       passwordHash: hash,

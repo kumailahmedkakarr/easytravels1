@@ -5,15 +5,48 @@
  * `db` is one of the adapters in db/mysql.js or db/sqlite.js and only needs query / execute / transaction.
  * All SQL of the project is in this one file.
  */
-const { DuplicateKeyError } = require('./errors');
-const { conflict } = require('../utils/errors');
-const { bookingRef } = require('../utils/ids');
+const crypto = require('crypto');
+const {
+  DuplicateKeyError,
+  SerializationFailureError,
+  DatabaseConstraintError,
+  DatabaseUnavailableError,
+} = require('./errors');
+const { HttpError, conflict, badRequest } = require('../utils/errors');
+const { bookingRef, uid } = require('../utils/ids');
 const { phoneKey } = require('../utils/phone');
+const logger = require('../utils/logger');
 
-const COLUMNS = `id, ticket_number, booking_type, status, operator_id, operator_name, from_city, to_city, via, travel_date, dep_time,
-  class_label, contact_name, contact_cnic, contact_phone, phone_key, current_city, pickup_lat, pickup_lng,
-  seats, passengers, payment_method, transaction_id, base_amount, service_fee, total_amount, user_id, user_email,
-  payment_verified, verified_at, verified_by, created_at, cancelled_at`;
+const clamp = (v, max) => (v == null ? null : String(v).trim().slice(0, max));
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const ticketRef = () => `TKT-${new Date().getFullYear()}-${crypto.randomInt(100000, 1000000)}`;
+
+function safeLogDbError(stage, err) {
+  logger.error(`SQL store failure during ${stage}:`, {
+    name: err && err.name ? err.name : 'Error',
+    code: err && err.code ? err.code : null,
+    constraint: err && err.constraint ? err.constraint : null,
+    table: err && err.table ? err.table : null,
+    column: err && err.column ? err.column : null,
+  });
+}
+
+function sameSeatSet(a, b) {
+  const s1 = [...(Array.isArray(a) ? a : [])].map((x) => String(x).trim().toUpperCase()).sort();
+  const s2 = [...(Array.isArray(b) ? b : [])].map((x) => String(x).trim().toUpperCase()).sort();
+  return s1.length > 0 && s1.length === s2.length && s1.every((v, i) => v === s2[i]);
+}
+
+function markIdempotentReplay(booking) {
+  if (!booking) return booking;
+  Object.defineProperty(booking, '_idempotentReplay', { value: true, enumerable: false, configurable: true });
+  return booking;
+}
+
+const COLUMNS = `id, ticket_number, booking_type, status, operator_id, operator_name, schedule_id, slot_key, idempotency_key,
+  from_city, to_city, via, travel_date, dep_time, class_label, contact_name, contact_cnic, contact_phone, phone_key,
+  current_city, pickup_lat, pickup_lng, seats, passengers, payment_method, transaction_id, base_amount, service_fee,
+  total_amount, user_id, user_email, payment_verified, verified_at, verified_by, is_archived, created_at, cancelled_at`;
 
 /** Database row -> object the website understands. */
 function mapBooking(r) {
@@ -44,10 +77,12 @@ function mapBooking(r) {
     booking_status: r.status,
     operatorId: r.operator_id,
     operatorName: r.operator_name,
+    scheduleId: r.schedule_id || null,
     from: r.from_city,
     to: r.to_city,
     via: r.via,
     date: r.travel_date,
+    travel_date: r.travel_date,
     time: r.dep_time,
     departure_time: r.dep_time,
     classLabel: r.class_label,
@@ -63,6 +98,7 @@ function mapBooking(r) {
     contactPhone: r.contact_phone,
     contact_phone: r.contact_phone,
     amount: { base: r.base_amount, serviceFee: r.service_fee, total: r.total_amount },
+    totalAmount: r.total_amount,
     total_amount: r.total_amount,
     userId: r.user_id,
     user_id: r.user_id,
@@ -84,47 +120,86 @@ function createSqlStore(db) {
   const count = async (sql, params = []) => num((await db.query(sql, params))[0].n);
 
   async function insertBooking(q, b, slotKey) {
-    const lead = (b.passengers && b.passengers[0]) || { name: 'Customer', cnic: '00000-0000000-0', phone: '0300-0000000' };
+    const passengersList = Array.isArray(b.passengers) ? b.passengers : [];
+    const lead = passengersList[0] || { name: 'Customer', cnic: '00000-0000000-0', phone: '0300-0000000' };
+    const leadPhone = clamp(lead.phone || b.contactPhone || '0300-0000000', 30) || '0300-0000000';
+    const seatsList = Array.isArray(b.seats) ? b.seats : [];
+    const createdAt = clamp(b.createdAt || b.created_at || new Date().toISOString(), 30);
+    const totalAmount = Math.round(Number((b.amount && b.amount.total) ?? b.total_amount ?? b.totalAmount ?? 0) || 0);
+    const baseAmount = Math.round(Number((b.amount && b.amount.base) ?? b.base_amount ?? totalAmount) || 0);
+    const serviceFee = Math.round(Number((b.amount && b.amount.serviceFee) ?? b.service_fee ?? 0) || 0);
+    const isVerified = (b.paymentVerified !== undefined ? Boolean(b.paymentVerified) : (b.status === 'Confirmed' || b.status === 'Completed')) ? 1 : 0;
+
     await q.execute(
       `INSERT INTO bookings (${COLUMNS}) VALUES (${COLUMNS.split(',').map(() => '?').join(', ')})`,
       [
-        b.id,
-        b.ticketNumber || b.ticket_number || b.id,
-        b.type || b.booking_type || 'bus',
-        b.status || b.booking_status || 'Confirmed',
-        b.operatorId || 'op-default',
-        b.operatorName || 'EaseTraveling',
-        b.from || b.from_city || 'Quetta',
-        b.to || b.to_city || 'Karachi',
-        b.via || null,
-        b.date || (b.createdAt ? b.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10)),
-        b.time || b.departure_time || null,
-        b.classLabel || null,
-        lead.name,
-        lead.cnic,
-        lead.phone || '0300-0000000',
-        phoneKey(lead.phone || '0300-0000000'),
-        b.currentCity || b.from || 'Quetta',
+        clamp(b.id, 20),
+        clamp(b.ticketNumber || b.ticket_number || b.id, 40),
+        clamp(b.type || b.booking_type || 'bus', 10),
+        clamp(b.status || b.booking_status || 'Pending Verification', 40),
+        clamp(b.operatorId || 'op-default', 60),
+        clamp(b.operatorName || 'EaseTraveling', 100),
+        clamp(b.scheduleId || b.schedule_id || null, 36),
+        clamp(slotKey || null, 150),
+        clamp(b.idempotencyKey || b.idempotency_key || null, 80),
+        clamp(b.from || b.from_city || 'Quetta', 60),
+        clamp(b.to || b.to_city || 'Karachi', 60),
+        clamp(b.via || null, 60),
+        clamp(b.date || (createdAt ? createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10)), 10),
+        clamp(b.time || b.departure_time || null, 60),
+        clamp(b.classLabel || null, 80),
+        clamp(lead.name || 'Customer', 100),
+        clamp(lead.cnic || '00000-0000000-0', 25),
+        leadPhone,
+        clamp(phoneKey(leadPhone), 25),
+        clamp(b.currentCity || b.from || 'Quetta', 80),
         b.pickup ? b.pickup.lat : null,
         b.pickup ? b.pickup.lng : null,
-        JSON.stringify(b.seats || []),
-        JSON.stringify(b.passengers || []),
-        b.paymentMethod || b.payment_method || 'Cash',
-        b.transactionId || b.transaction_id || null,
-        (b.amount && b.amount.base) || b.total_amount || 0,
-        (b.amount && b.amount.serviceFee) || 0,
-        (b.amount && b.amount.total) || b.total_amount || 0,
-        b.userId || b.user_id || null,
-        b.email || b.user_email || (lead && lead.email) || null,
-        (b.paymentVerified !== undefined ? Boolean(b.paymentVerified) : (b.status === 'Confirmed' || b.status === 'Completed')) ? 1 : 0,
-        b.verifiedAt || null,
-        b.verifiedBy || null,
-        b.createdAt || b.created_at || new Date().toISOString(),
-        b.cancelledAt || b.cancelled_at || null,
+        JSON.stringify(seatsList),
+        JSON.stringify(passengersList),
+        clamp(b.paymentMethod || b.payment_method || 'EasyPaisa', 40),
+        clamp(b.transactionId || b.transaction_id || null, 80),
+        baseAmount,
+        serviceFee,
+        totalAmount,
+        clamp(b.userId || b.user_id || null, 64),
+        clamp(b.email || b.user_email || (lead && lead.email) || null, 120),
+        isVerified,
+        clamp(b.verifiedAt || null, 30),
+        clamp(b.verifiedBy || null, 120),
+        0,
+        createdAt,
+        clamp(b.cancelledAt || b.cancelled_at || null, 30),
       ],
     );
-    for (const seat of (b.seats || [])) {
-      await q.execute('INSERT INTO booking_seats (slot_key, seat, booking_id, is_active) VALUES (?, ?, ?, 1)', [slotKey, String(seat), b.id]);
+
+    const perSeatFare = Math.round(totalAmount / Math.max(1, seatsList.length));
+    for (let i = 0; i < seatsList.length; i++) {
+      const seatStr = clamp(seatsList[i], 20);
+      await q.execute('INSERT INTO booking_seats (slot_key, seat, booking_id, is_active) VALUES (?, ?, ?, 1)', [clamp(slotKey, 150), seatStr, clamp(b.id, 20)]);
+
+      const p = passengersList[i] || lead;
+      const pPhone = clamp((p && p.phone) || leadPhone, 25) || leadPhone;
+      const seatType = seatStr.includes('-U') ? 'Upper Berth' : (seatStr.includes('-L') ? 'Lower Berth' : 'Seater');
+      await q.execute(
+        `INSERT INTO passengers (id, booking_id, passenger_index, full_name, cnic, phone, phone_key, email, seat_number, seat_type, fare_amount, is_lead, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          uid(),
+          clamp(b.id, 20),
+          i,
+          clamp((p && p.name) || lead.name || 'Customer', 100),
+          clamp((p && p.cnic) || lead.cnic || '00000-0000000-0', 20),
+          pPhone,
+          clamp(phoneKey(pPhone), 20),
+          clamp((p && p.email) || b.email || null, 120),
+          seatStr,
+          clamp(seatType, 30),
+          perSeatFare,
+          i === 0 ? 1 : 0,
+          createdAt,
+        ],
+      );
     }
   }
 
@@ -135,6 +210,9 @@ function createSqlStore(db) {
       if (db.driver === 'postgres') return;
       // Safely backfill new columns on existing installations without dropping records
       const alters = [
+        'ALTER TABLE bookings ADD COLUMN schedule_id VARCHAR(36) NULL',
+        'ALTER TABLE bookings ADD COLUMN slot_key VARCHAR(150) NULL',
+        'ALTER TABLE bookings ADD COLUMN idempotency_key VARCHAR(80) NULL',
         'ALTER TABLE bookings ADD COLUMN payment_verified INT NOT NULL DEFAULT 1',
         'ALTER TABLE bookings ADD COLUMN verified_at VARCHAR(30) NULL',
         'ALTER TABLE bookings ADD COLUMN verified_by VARCHAR(120) NULL',
@@ -232,28 +310,46 @@ function createSqlStore(db) {
       try {
         await db.execute(
           'INSERT INTO users (id, name, email, password_hash, phone, cnic, current_address, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-          [u.id, u.name, u.email, u.passwordHash, u.phone, u.cnic, u.currentAddress || null, u.createdAt]
+          [clamp(u.id, 64), clamp(u.name, 100), clamp(u.email, 120), u.passwordHash, clamp(u.phone, 25), clamp(u.cnic, 20), u.currentAddress || null, u.createdAt],
         );
         const { passwordHash: _omit, ...rest } = u;
         return rest;
-      } catch { return u; }
+      } catch (err) {
+        safeLogDbError('createUser', err);
+        return u;
+      }
     },
 
     // ---------- seat locks ----------
     async lockSeat({ lockKey, scheduleId, seatId, userId, expiresAt }) {
       try {
-        await db.execute('DELETE FROM seat_locks WHERE lock_key = ?', [lockKey]);
-        await db.execute('INSERT INTO seat_locks (lock_key, schedule_id, seat_id, user_id, expires_at) VALUES (?, ?, ?, ?, ?)',
-          [lockKey, scheduleId, seatId, userId, expiresAt]);
-        return true;
-      } catch { return true; }
+        return await db.transaction(async (tx) => {
+          const now = Date.now();
+          const existing = (await tx.query('SELECT user_id, expires_at FROM seat_locks WHERE lock_key = ?', [lockKey]))[0];
+          if (existing && Number(existing.expires_at) > now && String(existing.user_id) !== String(userId)) {
+            return false;
+          }
+          await tx.execute('DELETE FROM seat_locks WHERE lock_key = ?', [lockKey]);
+          await tx.execute(
+            'INSERT INTO seat_locks (lock_key, schedule_id, seat_id, user_id, expires_at) VALUES (?, ?, ?, ?, ?)',
+            [lockKey, scheduleId, seatId, userId, expiresAt],
+          );
+          return true;
+        });
+      } catch (err) {
+        safeLogDbError('lockSeat', err);
+        return false;
+      }
     },
     async unlockSeat(lockKey, userId) {
       try {
         if (userId) await db.execute('DELETE FROM seat_locks WHERE lock_key = ? AND user_id = ?', [lockKey, userId]);
         else await db.execute('DELETE FROM seat_locks WHERE lock_key = ?', [lockKey]);
         return true;
-      } catch { return false; }
+      } catch (err) {
+        safeLogDbError('unlockSeat', err);
+        return false;
+      }
     },
     async getSeatLocks(scheduleId) {
       try {
@@ -263,7 +359,10 @@ function createSqlStore(db) {
           ? await db.query('SELECT * FROM seat_locks WHERE schedule_id = ?', [scheduleId])
           : await db.query('SELECT * FROM seat_locks');
         return rows.map((r) => ({ lockKey: r.lock_key, scheduleId: r.schedule_id, seatId: r.seat_id, userId: r.user_id, expiresAt: Number(r.expires_at) }));
-      } catch { return []; }
+      } catch (err) {
+        safeLogDbError('getSeatLocks', err);
+        return [];
+      }
     },
 
     // In-memory fallback for entities in test suite mode
@@ -291,30 +390,162 @@ function createSqlStore(db) {
     // ---------- bookings ----------
     takenSeats: (slotKey) => takenSeats(db, slotKey),
 
-    /** One transaction: check the seats, save the booking, lock the seats. The database primary key is the final guard. */
-    async createBooking({ booking, slotKey, baseline = [] }) {
-      try {
-        return await db.transaction(async (tx) => {
-          const taken = new Set([...baseline.map(String), ...(await takenSeats(tx, slotKey))]);
-          const clash = booking.seats.filter((s) => taken.has(String(s)));
-          if (clash.length) throw conflict('Some seats were just booked by someone else', { unavailable: clash });
+    /**
+     * Atomic booking transaction:
+     * 1) Idempotency-Key & safe same-request Transaction-ID replay guard
+     * 2) Active seat-lock ownership verification (reject seats held by another user)
+     * 3) Seat availability verification against active booking_seats + baseline
+     * 4) Unique backend bookingRef & ticketNumber allocation + bookings/booking_seats/passengers inserts
+     * 5) Bounded retry on transient PG serialization/deadlock (40001/40P01) or generated ID collision
+     */
+    async createBooking({ booking, slotKey, baseline = [], scheduleId = null, requesterUserId = null, idempotencyKey = null }) {
+      const cleanIdempKey = clamp(idempotencyKey || booking.idempotencyKey || booking.idempotency_key || null, 80) || null;
+      const cleanTxId = clamp(booking.transactionId || booking.transaction_id || null, 80) || null;
+      const lead = (Array.isArray(booking.passengers) && booking.passengers[0]) || {};
+      const reqPhoneKey = phoneKey(booking.contactPhone || lead.phone || '');
+      const requestedSeats = Array.isArray(booking.seats) ? booking.seats.map(String) : [];
 
-          let id = booking.id;
-          if (!id) do { id = bookingRef(); } while ((await tx.query('SELECT id FROM bookings WHERE id = ?', [id])).length);
-          const saved = { ...booking, id };
-          await insertBooking(tx, saved, slotKey);
-          return saved;
-        });
-      } catch (err) {
-        if (err instanceof DuplicateKeyError) {
-          const msg = String(err.message || '').toLowerCase();
-          if (msg.includes('transaction_id') || msg.includes('transaction_ref')) {
-            throw conflict('This transaction ID has already been used for another booking');
-          }
-          throw conflict('Some seats were just booked by someone else', { unavailable: booking.seats });
+      const findIdempotentReplay = async (q) => {
+        if (cleanIdempKey) {
+          const rows = await q.query(
+            'SELECT * FROM bookings WHERE LOWER(TRIM(idempotency_key)) = LOWER(TRIM(?)) AND is_archived = 0 LIMIT 1',
+            [cleanIdempKey],
+          );
+          if (rows[0]) return markIdempotentReplay(mapBooking(rows[0]));
         }
-        throw err;
+        return null;
+      };
+
+      const checkTransactionConflictOrReplay = async (q) => {
+        if (!cleanTxId) return null;
+        const rows = await q.query(
+          "SELECT * FROM bookings WHERE LOWER(TRIM(transaction_id)) = LOWER(TRIM(?)) AND status <> 'Rejected' AND is_archived = 0 LIMIT 1",
+          [cleanTxId],
+        );
+        if (!rows[0]) return null;
+        const existing = mapBooking(rows[0]);
+        const sameSlot = rows[0].slot_key
+          ? rows[0].slot_key === slotKey
+          : (existing.date === booking.date && existing.type === booking.type);
+        const sameOwner = (reqPhoneKey && rows[0].phone_key === reqPhoneKey)
+          || (booking.userId && existing.userId && String(booking.userId) === String(existing.userId));
+        if (sameSlot && sameOwner && sameSeatSet(existing.seats, requestedSeats)) {
+          return markIdempotentReplay(existing);
+        }
+        throw conflict('This transaction ID has already been used for another booking');
+      };
+
+      const maxAttempts = 3;
+      let regenerateIds = false;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          return await db.transaction(async (tx) => {
+            const idempHit = await findIdempotentReplay(tx);
+            if (idempHit) return idempHit;
+
+            const txHit = await checkTransactionConflictOrReplay(tx);
+            if (txHit) return txHit;
+
+            if (scheduleId && requestedSeats.length) {
+              const now = Date.now();
+              await tx.execute('DELETE FROM seat_locks WHERE expires_at <= ?', [now]);
+              const locks = await tx.query('SELECT seat_id, user_id, expires_at FROM seat_locks WHERE schedule_id = ? AND expires_at > ?', [scheduleId, now]);
+              const heldByOther = requestedSeats.filter((seat) => locks.some(
+                (l) => String(l.seat_id).toUpperCase() === seat.toUpperCase()
+                  && Number(l.expires_at) > now
+                  && (!requesterUserId || String(l.user_id) !== String(requesterUserId)),
+              ));
+              if (heldByOther.length) {
+                throw conflict('One or more selected seats are currently held by another passenger', { unavailable: heldByOther });
+              }
+            }
+
+            const taken = new Set([...baseline.map(String), ...(await takenSeats(tx, slotKey))]);
+            const clash = requestedSeats.filter((s) => taken.has(s));
+            if (clash.length) {
+              throw conflict('Some seats were just booked by someone else', { unavailable: clash });
+            }
+
+            let id = (!regenerateIds && booking.id) ? String(booking.id) : null;
+            if (!id) {
+              do {
+                id = bookingRef();
+              } while ((await tx.query('SELECT id FROM bookings WHERE id = ?', [id])).length);
+            }
+
+            let tkt = (!regenerateIds && (booking.ticketNumber || booking.ticket_number))
+              ? String(booking.ticketNumber || booking.ticket_number)
+              : null;
+            if (!tkt && (booking.type === 'bus' || !booking.id)) {
+              do {
+                tkt = ticketRef();
+              } while (
+                (await tx.query('SELECT id FROM bookings WHERE UPPER(TRIM(ticket_number)) = UPPER(TRIM(?)) AND is_archived = 0', [tkt])).length
+                || (await tx.query('SELECT id FROM tickets WHERE UPPER(TRIM(ticket_number)) = UPPER(TRIM(?))', [tkt])).length
+              );
+            }
+
+            const saved = {
+              ...booking,
+              id,
+              booking_ref: id,
+              ticketNumber: tkt || id,
+              ticket_number: tkt || id,
+              scheduleId: scheduleId || booking.scheduleId || null,
+              idempotencyKey: cleanIdempKey,
+            };
+            await insertBooking(tx, saved, slotKey);
+            return saved;
+          });
+        } catch (err) {
+          if (err instanceof HttpError) throw err;
+
+          if (err instanceof SerializationFailureError) {
+            safeLogDbError(`createBooking.serialization(attempt=${attempt})`, err);
+            if (attempt < maxAttempts) {
+              await sleep(15 + crypto.randomInt(0, 30));
+              continue;
+            }
+            throw conflict('These seats are being booked simultaneously. Please try again.');
+          }
+
+          if (err instanceof DuplicateKeyError) {
+            const metaText = `${err.constraint || ''} ${err.message || ''}`.toLowerCase();
+            if (metaText.includes('idempotency_key')) {
+              const replay = await findIdempotentReplay(db);
+              if (replay) return replay;
+            }
+            if (metaText.includes('transaction_id') || metaText.includes('transaction_ref')) {
+              const replay = await checkTransactionConflictOrReplay(db);
+              if (replay) return replay;
+              throw conflict('This transaction ID has already been used for another booking');
+            }
+            const isSeatConflict = metaText.includes('booking_seats') || metaText.includes('uq_seats') || metaText.includes('slot_key');
+            if (!isSeatConflict && (!booking.id || regenerateIds || metaText.includes('bookings_pkey') || metaText.includes('ticket_number')) && attempt < maxAttempts) {
+              safeLogDbError(`createBooking.idCollision(attempt=${attempt})`, err);
+              regenerateIds = true;
+              continue;
+            }
+            throw conflict('Some seats were just booked by someone else', { unavailable: booking.seats });
+          }
+
+          if (err instanceof DatabaseConstraintError) {
+            safeLogDbError('createBooking.constraint', err);
+            throw badRequest('Invalid booking data. Please verify all required passenger and schedule fields.');
+          }
+
+          if (err instanceof DatabaseUnavailableError) {
+            safeLogDbError('createBooking.unavailable', err);
+            throw new HttpError(503, 'Database service is temporarily unavailable. Please try again shortly.');
+          }
+
+          safeLogDbError('createBooking.unexpected', err);
+          throw err;
+        }
       }
+
+      throw conflict('Could not complete booking due to concurrent activity. Please try again.');
     },
 
     async getBooking(id) { return mapBooking((await db.query('SELECT * FROM bookings WHERE id = ? AND is_archived = 0', [id]))[0]); },
