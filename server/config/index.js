@@ -120,6 +120,11 @@ module.exports = Object.freeze({
     whatsapp: (process.env.SUPPORT_WHATSAPP || '').replace(/\D/g, ''),   // digits only, e.g. 923001234567
     email: (process.env.SUPPORT_EMAIL || '').trim(),
   },
+  supabase: {
+    url: (process.env.SUPABASE_URL || '').trim(),
+    anonKey: (process.env.SUPABASE_ANON_KEY || '').trim(),
+    serviceRoleKey: (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
+  },
   maxBodyBytes: 100 * 1024,
   rateLimit: { windowMs: 60 * 1000, max: Number(process.env.RATE_LIMIT_MAX) || 120 },
   otp: {

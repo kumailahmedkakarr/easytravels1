@@ -80,7 +80,7 @@ function mapBooking(r) {
 const num = (v) => Number(v);
 
 function createSqlStore(db) {
-  const takenSeats = async (q, slotKey) => (await q.query('SELECT seat FROM booking_seats WHERE slot_key = ?', [slotKey])).map((r) => r.seat);
+  const takenSeats = async (q, slotKey) => (await q.query('SELECT seat FROM booking_seats WHERE slot_key = ? AND is_active = 1', [slotKey])).map((r) => r.seat);
   const count = async (sql, params = []) => num((await db.query(sql, params))[0].n);
 
   async function insertBooking(q, b, slotKey) {
@@ -124,7 +124,7 @@ function createSqlStore(db) {
       ],
     );
     for (const seat of (b.seats || [])) {
-      await q.execute('INSERT INTO booking_seats (slot_key, seat, booking_id) VALUES (?, ?, ?)', [slotKey, String(seat), b.id]);
+      await q.execute('INSERT INTO booking_seats (slot_key, seat, booking_id, is_active) VALUES (?, ?, ?, 1)', [slotKey, String(seat), b.id]);
     }
   }
 
@@ -138,6 +138,12 @@ function createSqlStore(db) {
         'ALTER TABLE bookings ADD COLUMN payment_verified INT NOT NULL DEFAULT 1',
         'ALTER TABLE bookings ADD COLUMN verified_at VARCHAR(30) NULL',
         'ALTER TABLE bookings ADD COLUMN verified_by VARCHAR(120) NULL',
+        'ALTER TABLE bookings ADD COLUMN is_archived INT NOT NULL DEFAULT 0',
+        'ALTER TABLE bookings ADD COLUMN archived_at VARCHAR(30) NULL',
+        'ALTER TABLE booking_seats ADD COLUMN is_active INT NOT NULL DEFAULT 1',
+        'ALTER TABLE booking_seats ADD COLUMN released_at VARCHAR(30) NULL',
+        "ALTER TABLE admins ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'Active'",
+        'ALTER TABLE admins ADD COLUMN updated_at VARCHAR(30) NULL',
       ];
       for (const sql of alters) {
         try { await db.execute(sql); } catch { /* column already exists */ }
@@ -153,7 +159,7 @@ function createSqlStore(db) {
     // ---------- admins ----------
     async listAdmins() {
       try {
-        const rows = await db.query('SELECT id, name, email, role, company, terminal, phone, created_at FROM admins');
+        const rows = await db.query("SELECT id, name, email, role, company, terminal, phone, created_at FROM admins WHERE COALESCE(status, 'Active') <> 'Archived'");
         return rows.map((r) => ({
           id: r.id,
           name: r.name,
@@ -167,11 +173,11 @@ function createSqlStore(db) {
       } catch { return []; }
     },
     async findAdminById(id) {
-      const r = (await db.query('SELECT * FROM admins WHERE id = ?', [id]))[0];
+      const r = (await db.query("SELECT * FROM admins WHERE id = ? AND COALESCE(status, 'Active') <> 'Archived'", [id]))[0];
       return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, role: r.role || 'admin', company: r.company || 'All', terminal: r.terminal || 'All', phone: r.phone || '' };
     },
     async findAdminByEmail(email) {
-      const r = (await db.query('SELECT * FROM admins WHERE LOWER(email) = ?', [email.toLowerCase()]))[0];
+      const r = (await db.query("SELECT * FROM admins WHERE LOWER(email) = ? AND COALESCE(status, 'Active') <> 'Archived'", [email.toLowerCase()]))[0];
       return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, role: r.role || 'admin', company: r.company || 'All', terminal: r.terminal || 'All', phone: r.phone || '' };
     },
     createAdmin: (a) => db.execute(
@@ -188,7 +194,13 @@ function createSqlStore(db) {
       if (updateData.phone !== undefined) await db.execute('UPDATE admins SET phone = ? WHERE id = ?', [updateData.phone || null, id]);
       return true;
     },
-    deleteAdmin: (id) => db.execute('DELETE FROM admins WHERE id = ?', [id]),
+    deleteAdmin: async (id) => {
+      const res = await db.execute(
+        "UPDATE admins SET status = 'Archived', updated_at = ? WHERE id = ? AND COALESCE(status, 'Active') <> 'Archived'",
+        [new Date().toISOString(), id],
+      );
+      return Boolean(res.affectedRows);
+    },
     setAdminPassword: (id, hash) => db.execute('UPDATE admins SET password_hash = ? WHERE id = ?', [hash, id]),
 
     // ---------- users (customers) ----------
@@ -294,42 +306,58 @@ function createSqlStore(db) {
           return saved;
         });
       } catch (err) {
-        if (err instanceof DuplicateKeyError) throw conflict('Some seats were just booked by someone else', { unavailable: booking.seats });
+        if (err instanceof DuplicateKeyError) {
+          const msg = String(err.message || '').toLowerCase();
+          if (msg.includes('transaction_id') || msg.includes('transaction_ref')) {
+            throw conflict('This transaction ID has already been used for another booking');
+          }
+          throw conflict('Some seats were just booked by someone else', { unavailable: booking.seats });
+        }
         throw err;
       }
     },
 
-    async getBooking(id) { return mapBooking((await db.query('SELECT * FROM bookings WHERE id = ?', [id]))[0]); },
+    async getBooking(id) { return mapBooking((await db.query('SELECT * FROM bookings WHERE id = ? AND is_archived = 0', [id]))[0]); },
 
     async cancelBooking(id, whenIso) {
       return db.transaction(async (tx) => {
-        const changed = await tx.execute('UPDATE bookings SET status = ?, cancelled_at = ? WHERE id = ? AND status != ?', ['Cancelled', whenIso, id, 'Cancelled']);
+        const changed = await tx.execute(
+          'UPDATE bookings SET status = ?, cancelled_at = ? WHERE id = ? AND status != ? AND is_archived = 0',
+          ['Cancelled', whenIso, id, 'Cancelled'],
+        );
         if (!changed.affectedRows) return null;
-        await tx.execute('DELETE FROM booking_seats WHERE booking_id = ?', [id]);
-        return mapBooking((await tx.query('SELECT * FROM bookings WHERE id = ?', [id]))[0]);
+        await tx.execute(
+          'UPDATE booking_seats SET is_active = 0, released_at = COALESCE(released_at, ?) WHERE booking_id = ? AND is_active = 1',
+          [whenIso, id],
+        );
+        return mapBooking((await tx.query('SELECT * FROM bookings WHERE id = ? AND is_archived = 0', [id]))[0]);
       });
     },
 
     async updateBookingStatus(id, status, whenIso, { adminEmail = null } = {}) {
+      const nowIso = whenIso || new Date().toISOString();
       return db.transaction(async (tx) => {
-        const changed = await tx.execute('UPDATE bookings SET status = ? WHERE id = ?', [status, id]);
+        const changed = await tx.execute('UPDATE bookings SET status = ? WHERE id = ? AND is_archived = 0', [status, id]);
         if (!changed.affectedRows) return null;
         if (status === 'Confirmed') {
-          await tx.execute('UPDATE bookings SET payment_verified = 1, verified_at = ?, verified_by = ? WHERE id = ?', [whenIso || new Date().toISOString(), adminEmail, id]);
+          await tx.execute('UPDATE bookings SET payment_verified = 1, verified_at = ?, verified_by = ? WHERE id = ?', [nowIso, adminEmail, id]);
         } else if (status === 'Pending Verification' || status === 'Pending' || status === 'Payment Pending' || status === 'Rejected') {
           await tx.execute('UPDATE bookings SET payment_verified = 0 WHERE id = ?', [id]);
         }
         if (status === 'Cancelled' || status === 'Rejected') {
-          if (whenIso) await tx.execute('UPDATE bookings SET cancelled_at = ? WHERE id = ?', [whenIso, id]);
-          await tx.execute('DELETE FROM booking_seats WHERE booking_id = ?', [id]);
+          await tx.execute('UPDATE bookings SET cancelled_at = COALESCE(cancelled_at, ?) WHERE id = ?', [nowIso, id]);
+          await tx.execute(
+            'UPDATE booking_seats SET is_active = 0, released_at = COALESCE(released_at, ?) WHERE booking_id = ? AND is_active = 1',
+            [nowIso, id],
+          );
         }
-        return mapBooking((await tx.query('SELECT * FROM bookings WHERE id = ?', [id]))[0]);
+        return mapBooking((await tx.query('SELECT * FROM bookings WHERE id = ? AND is_archived = 0', [id]))[0]);
       });
     },
 
     async updateBookingPhone(id, { phone, passengerIndex = 0 }) {
       return db.transaction(async (tx) => {
-        const row = (await tx.query('SELECT * FROM bookings WHERE id = ?', [id]))[0];
+        const row = (await tx.query('SELECT * FROM bookings WHERE id = ? AND is_archived = 0', [id]))[0];
         if (!row) return null;
         const passengers = JSON.parse(row.passengers || '[]');
         const idx = Number(passengerIndex) || 0;
@@ -339,20 +367,27 @@ function createSqlStore(db) {
           'UPDATE bookings SET passengers = ?, contact_phone = ?, phone_key = ? WHERE id = ?',
           [JSON.stringify(passengers), leadPhone, phoneKey(leadPhone), id],
         );
-        return mapBooking((await tx.query('SELECT * FROM bookings WHERE id = ?', [id]))[0]);
+        return mapBooking((await tx.query('SELECT * FROM bookings WHERE id = ? AND is_archived = 0', [id]))[0]);
       });
     },
 
     async deleteBooking(id) {
+      const nowIso = new Date().toISOString();
       return db.transaction(async (tx) => {
-        await tx.execute('DELETE FROM booking_seats WHERE booking_id = ?', [id]);
-        const res = await tx.execute('DELETE FROM bookings WHERE id = ?', [id]);
+        await tx.execute(
+          'UPDATE booking_seats SET is_active = 0, released_at = COALESCE(released_at, ?) WHERE booking_id = ? AND is_active = 1',
+          [nowIso, id],
+        );
+        const res = await tx.execute(
+          'UPDATE bookings SET is_archived = 1, archived_at = COALESCE(archived_at, ?) WHERE id = ? AND is_archived = 0',
+          [nowIso, id],
+        );
         return Boolean(res.affectedRows);
       });
     },
 
     async listBookings(limit = 200) {
-      return (await db.query(`SELECT * FROM bookings ORDER BY created_at DESC LIMIT ${Number(limit) || 200}`)).map(mapBooking);
+      return (await db.query(`SELECT * FROM bookings WHERE is_archived = 0 ORDER BY created_at DESC LIMIT ${Number(limit) || 200}`)).map(mapBooking);
     },
 
     // ---------- ticket OTPs & security audit logs ----------
@@ -468,21 +503,21 @@ function createSqlStore(db) {
       }));
     },
 
-    countBookings: () => count('SELECT COUNT(*) AS n FROM bookings'),
+    countBookings: () => count('SELECT COUNT(*) AS n FROM bookings WHERE is_archived = 0'),
 
     async stats({ todayUtc, todayPk, days }) {
-      const revenue = (await db.query("SELECT COALESCE(SUM(total_amount), 0) AS n FROM bookings WHERE status = 'Confirmed'"))[0].n;
+      const revenue = (await db.query("SELECT COALESCE(SUM(total_amount), 0) AS n FROM bookings WHERE status = 'Confirmed' AND is_archived = 0"))[0].n;
       const rows = await db.query(
-        "SELECT SUBSTR(created_at, 1, 10) AS d, COUNT(*) AS n, COALESCE(SUM(total_amount), 0) AS revenue FROM bookings WHERE status = 'Confirmed' AND SUBSTR(created_at, 1, 10) >= ? GROUP BY SUBSTR(created_at, 1, 10)",
+        "SELECT SUBSTR(created_at, 1, 10) AS d, COUNT(*) AS n, COALESCE(SUM(total_amount), 0) AS revenue FROM bookings WHERE status = 'Confirmed' AND is_archived = 0 AND SUBSTR(created_at, 1, 10) >= ? GROUP BY SUBSTR(created_at, 1, 10)",
         [days[0]],
       );
       const byDay = new Map(rows.map((r) => [r.d, r]));
       return {
         totalRevenue: num(revenue),
-        bookingsToday: await count('SELECT COUNT(*) AS n FROM bookings WHERE SUBSTR(created_at, 1, 10) = ?', [todayUtc]),
-        completedTrips: await count("SELECT COUNT(*) AS n FROM bookings WHERE status = 'Confirmed' AND travel_date < ?", [todayPk]),
-        cancelledBookings: await count("SELECT COUNT(*) AS n FROM bookings WHERE status = 'Cancelled'"),
-        totalBookings: await count('SELECT COUNT(*) AS n FROM bookings'),
+        bookingsToday: await count('SELECT COUNT(*) AS n FROM bookings WHERE is_archived = 0 AND SUBSTR(created_at, 1, 10) = ?', [todayUtc]),
+        completedTrips: await count("SELECT COUNT(*) AS n FROM bookings WHERE status = 'Confirmed' AND is_archived = 0 AND travel_date < ?", [todayPk]),
+        cancelledBookings: await count("SELECT COUNT(*) AS n FROM bookings WHERE status = 'Cancelled' AND is_archived = 0"),
+        totalBookings: await count('SELECT COUNT(*) AS n FROM bookings WHERE is_archived = 0'),
         daily: days.map((d) => ({ date: d, bookings: byDay.has(d) ? num(byDay.get(d).n) : 0, revenue: byDay.has(d) ? num(byDay.get(d).revenue) : 0 })),
       };
     },

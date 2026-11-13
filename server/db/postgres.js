@@ -7,7 +7,7 @@
  * - Schema creation & non-destructive migrations use `DIRECT_URL` (e.g. Session-mode pooler port 5432) when configured,
  *   then close the migration pool immediately after initialization.
  */
-const { schemaStatements, postgresAlterStatements } = require('./schema');
+const { schemaStatements, postgresAlterStatements, partialUniqueIndexes } = require('./schema');
 const { DuplicateKeyError } = require('./errors');
 const logger = require('../utils/logger');
 
@@ -79,7 +79,7 @@ function createPostgres(cfg, { PoolClass = null } = {}) {
       const migrationClient = await migrationPool.connect();
       try {
         await migrationClient.query('SELECT 1 AS ok');
-        const statements = schemaStatements({ forPostgres: true });
+        const statements = schemaStatements({ forPostgres: true, includeIndexes: false });
         for (const statement of statements) {
           if (statement.trim()) {
             await migrationClient.query(statement);
@@ -87,6 +87,9 @@ function createPostgres(cfg, { PoolClass = null } = {}) {
         }
         for (const alterSql of postgresAlterStatements()) {
           await migrationClient.query(alterSql);
+        }
+        for (const indexSql of partialUniqueIndexes()) {
+          await migrationClient.query(indexSql);
         }
       } finally {
         migrationClient.release();

@@ -181,12 +181,15 @@ describe('Supabase PostgreSQL DATABASE_URL (6543) & DIRECT_URL (5432) configurat
     const store = createSqlStore(pgAdapter);
     await store.init();
 
-    // Verify migration pool (5432) ran DDL & ALTERs and closed cleanly
+    // Verify migration pool (5432) ran DDL & ALTERs before partial unique indexes and closed cleanly
     assert.ok(recorder.endedPorts.includes(5432), 'DIRECT_URL migration pool must be closed after init');
-    const ddlOn6543 = recorder.queries.filter((q) => q.port === 6543 && /^(CREATE|ALTER)\s+TABLE/i.test(q.sql.trim()));
+    const ddlOn6543 = recorder.queries.filter((q) => q.port === 6543 && /^(CREATE|ALTER)\s+/i.test(q.sql.trim()));
     assert.equal(ddlOn6543.length, 0, 'DDL statements must not run on DATABASE_URL (port 6543) when DIRECT_URL is set');
-    const ddlOn5432 = recorder.queries.filter((q) => q.port === 5432 && /^(CREATE|ALTER)\s+TABLE/i.test(q.sql.trim()));
+    const ddlOn5432 = recorder.queries.filter((q) => q.port === 5432 && /^(CREATE|ALTER)\s+/i.test(q.sql.trim()));
     assert.ok(ddlOn5432.length > 0, 'DDL & non-destructive ALTER statements must run on DIRECT_URL (port 5432)');
+    const lastAlterIdx = ddlOn5432.map((q) => /^ALTER TABLE/i.test(q.sql.trim())).lastIndexOf(true);
+    const firstPartialIdx = ddlOn5432.findIndex((q) => /^CREATE UNIQUE INDEX/i.test(q.sql.trim()));
+    assert.ok(firstPartialIdx > lastAlterIdx, 'Partial unique indexes must run after ALTER TABLE column additions');
 
     // Verify /api/health ping reports postgres + pgbouncer metadata
     const ping = await store.ping();
@@ -247,6 +250,45 @@ describe('Supabase PostgreSQL DATABASE_URL (6543) & DIRECT_URL (5432) configurat
     });
     assert.equal(stats.totalRevenue, 8500);
     assert.equal(stats.totalBookings, 1);
+
+    // Verify non-destructive cancel releases seat (is_active = 0) without DELETE and allows rebooking same seat
+    const cancelled = await store.cancelBooking(bookingId, new Date().toISOString());
+    assert.equal(cancelled.status, 'Cancelled');
+    assert.deepEqual(await store.takenSeats('car:car-1:Quetta:Khuzdar:2026-12-01'), []);
+
+    const rebooked = await store.createBooking({
+      booking: {
+        id: 'ET-PG9002',
+        ticketNumber: 'ET-PG9002',
+        type: 'car',
+        status: 'Confirmed',
+        operatorId: 'car-1',
+        operatorName: 'Toyota Corolla GLi',
+        from: 'Quetta',
+        to: 'Khuzdar',
+        via: null,
+        date: '2026-12-01',
+        time: 'Departure when fully booked',
+        classLabel: 'Front Seat',
+        currentCity: 'Quetta',
+        seats: ['1'],
+        passengers: [{ name: 'Zainab Bibi', cnic: '54400-1234567-2', phone: '0301-1234567', email: 'zainab@example.com' }],
+        paymentMethod: 'EasyPaisa',
+        transactionId: 'EP-889900',
+        amount: { base: 8500, serviceFee: 0, total: 8500 },
+        paymentVerified: true,
+        createdAt: new Date().toISOString(),
+      },
+      slotKey: 'car:car-1:Quetta:Khuzdar:2026-12-01',
+    });
+    assert.equal(rebooked.id, 'ET-PG9002');
+
+    // Verify soft-archiving deleteBooking hides booking and releases seat without physical DELETE
+    assert.equal(await store.deleteBooking('ET-PG9002'), true);
+    assert.equal(await store.getBooking('ET-PG9002'), null);
+    assert.deepEqual(await store.takenSeats('car:car-1:Quetta:Khuzdar:2026-12-01'), []);
+    const physicalDeletes = recorder.queries.filter((q) => /^DELETE FROM (bookings|booking_seats|admins)\b/i.test(q.sql.trim()));
+    assert.equal(physicalDeletes.length, 0, 'Must never physically DELETE from bookings, booking_seats, or admins');
 
     // Verify sub-admin metadata CRUD persistence on Postgres SQL store
     await store.createAdmin({
