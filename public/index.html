@@ -133,6 +133,9 @@
                   <option value="Quetta" selected>Quetta</option>
                   <option value="Khuzdar">Khuzdar</option>
                   <option value="Karachi">Karachi</option>
+                  <option value="Sukkur">Sukkur</option>
+                  <option value="Lahore">Lahore</option>
+                  <option value="Islamabad">Islamabad</option>
                 </select>
               </div>
 
@@ -142,6 +145,9 @@
                   <option value="Karachi" selected>Karachi</option>
                   <option value="Khuzdar">Khuzdar</option>
                   <option value="Quetta">Quetta</option>
+                  <option value="Sukkur">Sukkur</option>
+                  <option value="Lahore">Lahore</option>
+                  <option value="Islamabad">Islamabad</option>
                 </select>
               </div>
 
@@ -181,12 +187,26 @@
           </form>
         </div>
 
-        <!-- Bus Service & Facilities Showcase -->
-        <section class="section" style="padding-bottom: 1.5rem;">
+        <!-- Partner Transport Companies (Loaded Dynamically) -->
+        <section class="section" style="padding-bottom: 1rem;">
           <div class="section-header">
             <div>
-              <h2 class="section-title" data-i18n="bus.sectionTitle">Bus Booking · Quetta → Khuzdar → Karachi</h2>
-              <p class="section-subtitle" data-i18n="bus.sectionSub">Business Class &amp; Sleeper Coaches departing daily at Morning (7:30 AM) and Evening (4:30 PM).</p>
+              <h2 class="section-title" data-i18n="company.partnerTitle">Partner Transport Companies</h2>
+              <p class="section-subtitle" data-i18n="company.partnerSub">Select a verified transport operator to browse their buses, onboard facilities, and live seat layouts.</p>
+            </div>
+            <a href="#rides" class="btn btn-secondary btn-sm" data-i18n="company.exploreAll">Browse All Operators →</a>
+          </div>
+          <div id="home-companies-grid" class="companies-grid">
+            <div class="spinner"></div>
+          </div>
+        </section>
+
+        <!-- Bus Service & Facilities Showcase -->
+        <section class="section" style="padding-bottom: 1.5rem; padding-top: 1rem;">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title" data-i18n="bus.sectionTitle">Intercity Bus Booking · Multi-Company Fleet</h2>
+              <p class="section-subtitle" data-i18n="bus.sectionSub">Business Class, Executive &amp; Sleeper Coaches across major routes with verified onboard amenities.</p>
             </div>
             <a href="#rides" class="btn btn-primary btn-sm" data-i18n="bus.viewDepartures">Select Bus &amp; Seats →</a>
           </div>
@@ -366,15 +386,37 @@
       </div>
     </section>
 
-    <!-- 3. SEARCH RESULTS SECTION -->
+    <!-- 3. SEARCH RESULTS SECTION (COMPANY-FIRST FLOW) -->
     <section id="view-search" class="spa-view section" style="display: none;">
       <div class="container">
         <div class="section-header">
           <div>
-            <h1 class="section-title" data-i18n="searchResults.title">Available Bus Departures</h1>
+            <h1 class="section-title" data-i18n="searchResults.title">Choose Transport Company &amp; Bus Departure</h1>
             <p id="search-results-summary" class="section-subtitle">Loading departures...</p>
           </div>
           <button type="button" id="btn-modify-search" class="btn btn-secondary btn-sm" data-i18n="searchResults.modify">Modify Search</button>
+        </div>
+
+        <div class="booking-step-panel">
+          <div class="step-panel-head">
+            <div>
+              <h2 style="font-size: 1.08rem; display: flex; align-items: center;">
+                <span class="step-badge-num">1</span>
+                <span data-i18n="company.stepTitle">Select Transport Company</span>
+              </h2>
+            </div>
+            <button type="button" id="btn-search-all-companies" class="btn btn-secondary btn-sm" data-i18n="company.showAll">All Companies</button>
+          </div>
+          <div id="search-companies-grid" class="companies-grid" style="margin-bottom: 0;">
+            <div class="spinner"></div>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 1rem;">
+          <h2 style="font-size: 1.1rem; display: flex; align-items: center;">
+            <span class="step-badge-num">2</span>
+            <span id="search-buses-heading" data-i18n="bus.scheduledHeading">Available Buses &amp; Departures</span>
+          </h2>
         </div>
 
         <div id="search-results-container" class="trip-cards">
@@ -388,19 +430,43 @@
       <div class="container">
         <div class="section-header">
           <div>
-            <h1 class="section-title" data-i18n="bus.pageTitle">Bus Booking · Quetta → Khuzdar → Karachi</h1>
-            <p class="section-subtitle" data-i18n="bus.pageSub">Select Business Class or Sleeper Bus at Morning (7:30 AM) or Evening (4:30 PM), then choose your seats.</p>
+            <h1 class="section-title" data-i18n="bus.pageTitle">Bus Booking · Select Company &amp; Departure</h1>
+            <p class="section-subtitle" data-i18n="bus.pageSub">Pick your departure route, date, and preferred transport company, then choose your seats on the bus layout.</p>
           </div>
         </div>
 
         <!-- Quick Bus Filters -->
         <div class="card" style="margin-bottom: 1.5rem;">
           <div style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end;">
-            <div class="form-group" style="flex: 1; min-width: 170px;">
+            <div class="form-group" style="flex: 1; min-width: 145px;">
+              <label for="rides-from" class="form-label" data-i18n="search.from">From City</label>
+              <select id="rides-from" class="form-control">
+                <option value="" data-i18n="search.anyCity">All Cities</option>
+                <option value="Quetta">Quetta</option>
+                <option value="Khuzdar">Khuzdar</option>
+                <option value="Karachi">Karachi</option>
+                <option value="Sukkur">Sukkur</option>
+                <option value="Lahore">Lahore</option>
+                <option value="Islamabad">Islamabad</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 145px;">
+              <label for="rides-to" class="form-label" data-i18n="search.to">To City</label>
+              <select id="rides-to" class="form-control">
+                <option value="" data-i18n="search.anyCity">All Cities</option>
+                <option value="Karachi">Karachi</option>
+                <option value="Khuzdar">Khuzdar</option>
+                <option value="Quetta">Quetta</option>
+                <option value="Sukkur">Sukkur</option>
+                <option value="Lahore">Lahore</option>
+                <option value="Islamabad">Islamabad</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex: 1; min-width: 155px;">
               <label for="rides-date" class="form-label" data-i18n="search.date">Travel Date</label>
               <input type="date" id="rides-date" class="form-control">
             </div>
-            <div class="form-group" style="flex: 1; min-width: 170px;">
+            <div class="form-group" style="flex: 1; min-width: 155px;">
               <label for="rides-type" class="form-label" data-i18n="search.busType">Bus Type</label>
               <select id="rides-type" class="form-control">
                 <option value="Any" data-i18n="search.anyType">All Bus Types</option>
@@ -408,7 +474,7 @@
                 <option value="Sleeper" data-i18n="bus.typeSleeper">Sleeper Bus</option>
               </select>
             </div>
-            <div class="form-group" style="flex: 1; min-width: 170px;">
+            <div class="form-group" style="flex: 1; min-width: 155px;">
               <label for="rides-time" class="form-label" data-i18n="search.departure">Departure Time</label>
               <select id="rides-time" class="form-control">
                 <option value="Any" data-i18n="search.anyTime">All Departures</option>
@@ -420,7 +486,24 @@
           </div>
         </div>
 
-        <h3 style="margin-bottom: 1rem;" data-i18n="bus.scheduledHeading">Scheduled Bus Departures</h3>
+        <!-- Step 1: Transport Company Cards -->
+        <div class="booking-step-panel">
+          <div class="step-panel-head">
+            <h2 style="font-size: 1.08rem; display: flex; align-items: center;">
+              <span class="step-badge-num">1</span>
+              <span data-i18n="company.stepTitle">Select Transport Company</span>
+            </h2>
+            <button type="button" id="btn-rides-all-companies" class="btn btn-secondary btn-sm" data-i18n="company.showAll">All Companies</button>
+          </div>
+          <div id="rides-companies-grid" class="companies-grid" style="margin-bottom: 0;">
+            <div class="spinner"></div>
+          </div>
+        </div>
+
+        <h3 style="margin-bottom: 1rem; display: flex; align-items: center;">
+          <span class="step-badge-num">2</span>
+          <span data-i18n="bus.scheduledHeading">Scheduled Bus Departures</span>
+        </h3>
         <div id="upcoming-trips-list" class="trip-cards" style="margin-bottom: 2.5rem;">
           <div class="spinner"></div>
         </div>
@@ -467,21 +550,35 @@
         <div class="section-header">
           <div>
             <h1 class="section-title" data-i18n="seats.title">Select Your Bus Seats</h1>
-            <p id="seat-selection-subtitle" class="section-subtitle" data-i18n="seats.subtitle">Select up to 6 seats. Live seat map blocks already reserved seats.</p>
+            <p id="seat-selection-subtitle" class="section-subtitle" data-i18n="seats.subtitle">Select up to 6 seats. Live seat map blocks booked, reserved, held, and unavailable seats.</p>
           </div>
-          <button type="button" id="btn-back-to-search" class="btn btn-secondary btn-sm" data-i18n="seats.back">← Back</button>
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <button type="button" id="btn-refresh-seats" class="btn btn-secondary btn-sm" data-i18n="seats.refresh">Refresh Seats</button>
+            <button type="button" id="btn-back-to-search" class="btn btn-secondary btn-sm" data-i18n="seats.back">← Back</button>
+          </div>
         </div>
 
         <div id="seat-timer-banner" class="timer-banner" style="display: none;">
           <div data-i18n="seats.timerText">Your selected seats are reserved for this checkout session. Complete within 10 minutes.</div>
-          <div class="timer-digits" id="seat-countdown">10:00</div>
+          <div class="timer-digits tabular-nums" id="seat-countdown">10:00</div>
         </div>
 
         <div class="seat-view-container">
           <div class="bus-cabin-frame">
-            <div class="bus-front-header">
-              <div class="steering-indicator" data-i18n="seats.driverCabin">Driver's Cabin</div>
-              <div style="font-size: 0.78rem; font-weight: 800; color: var(--royal);" data-i18n="seats.frontOfBus">FRONT OF BUS</div>
+            <div id="seat-coach-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem; padding-bottom:0.85rem; border-bottom:1px solid var(--border);"></div>
+
+            <div id="bus-front-bar" class="bus-front-grid">
+              <div class="bus-front-slot" id="bus-front-left">
+                <span class="cabin-fixture-pill" data-i18n="seats.driverCabin">Driver's Cabin</span>
+              </div>
+              <div style="font-size: 0.78rem; font-weight: 800; color: var(--royal); text-align: center;" data-i18n="seats.frontOfBus">FRONT OF BUS</div>
+              <div class="bus-front-slot right" id="bus-front-right">
+                <span class="cabin-fixture-pill" data-i18n="seats.door">Entry Door</span>
+              </div>
+            </div>
+
+            <div id="seat-deck-tabs-wrap" style="display: none; margin-bottom: 0.75rem;">
+              <div class="deck-tabs" id="seat-deck-tabs"></div>
             </div>
 
             <div class="seat-legend">
@@ -489,6 +586,8 @@
               <div class="legend-item"><div class="legend-swatch swatch-mine"></div><span data-i18n="seats.selected">Selected</span></div>
               <div class="legend-item"><div class="legend-swatch swatch-held"></div><span data-i18n="seats.held">Held</span></div>
               <div class="legend-item"><div class="legend-swatch swatch-booked"></div><span data-i18n="seats.booked">Booked</span></div>
+              <div class="legend-item"><div class="legend-swatch swatch-reserved"></div><span data-i18n="seats.reserved">Reserved</span></div>
+              <div class="legend-item"><div class="legend-swatch swatch-unavailable"></div><span data-i18n="seats.unavailable">Unavailable</span></div>
             </div>
 
             <div id="bus-grid-container" class="bus-grid"><div class="spinner"></div></div>

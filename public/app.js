@@ -37,6 +37,7 @@ const I18N = {
 
     'search.from': 'From City',
     'search.to': 'To City',
+    'search.anyCity': 'All Cities',
     'search.date': 'Travel Date',
     'search.busType': 'Bus Type',
     'search.anyType': 'All Bus Types',
@@ -45,17 +46,23 @@ const I18N = {
     'search.submit': 'Search Buses',
     'search.clearData': 'Reset Session',
 
+    'company.partnerTitle': 'Partner Transport Companies',
+    'company.partnerSub': 'Select a verified transport operator to browse their buses, onboard facilities, and live seat layouts.',
+    'company.exploreAll': 'Browse All Operators →',
+    'company.stepTitle': 'Select Transport Company',
+    'company.showAll': 'All Companies',
+
     'bus.typeBusiness': 'Business Class',
     'bus.typeSleeper': 'Sleeper Bus',
     'bus.timeMorning': 'Morning · 7:30 AM',
     'bus.timeEvening': 'Evening · 4:30 PM',
-    'bus.sectionTitle': 'Bus Booking · Quetta → Khuzdar → Karachi',
-    'bus.sectionSub': 'Business Class & Sleeper Coaches departing daily at Morning (7:30 AM) and Evening (4:30 PM).',
+    'bus.sectionTitle': 'Intercity Bus Booking · Multi-Company Fleet',
+    'bus.sectionSub': 'Business Class, Executive & Sleeper Coaches across major routes with verified onboard amenities.',
     'bus.viewDepartures': 'Select Bus & Seats →',
-    'bus.pageTitle': 'Bus Booking · Quetta → Khuzdar → Karachi',
-    'bus.pageSub': 'Select Business Class or Sleeper Bus at Morning (7:30 AM) or Evening (4:30 PM), then choose your seats.',
+    'bus.pageTitle': 'Bus Booking · Select Company & Departure',
+    'bus.pageSub': 'Pick your departure route, date, and preferred transport company, then choose your seats on the bus layout.',
     'bus.filterBtn': 'Filter Coaches',
-    'bus.scheduledHeading': 'Scheduled Bus Departures',
+    'bus.scheduledHeading': 'Available Buses & Departures',
     'bus.facilitiesHeading': 'Onboard Bus Facilities',
 
     'fac.tvTitle': 'LED TV',
@@ -76,7 +83,7 @@ const I18N = {
     'popular.sub': 'Business Class & Sleeper Bus coaches with LED TV, AC, charging ports, meal service, and luggage facility.',
     'common.backHome': '← Back to Home',
 
-    'searchResults.title': 'Available Bus Departures',
+    'searchResults.title': 'Choose Transport Company & Bus Departure',
     'searchResults.modify': 'Modify Search',
 
     'step.1': '1. Search',
@@ -85,15 +92,22 @@ const I18N = {
     'step.4': '4. Confirmation',
 
     'seats.title': 'Select Your Bus Seats',
-    'seats.subtitle': 'Select up to 6 seats. Live seat map blocks already reserved seats.',
+    'seats.subtitle': 'Select up to 6 seats. Live seat map blocks booked, reserved, held, and unavailable seats.',
     'seats.back': '← Back',
+    'seats.refresh': 'Refresh Seats',
     'seats.timerText': 'Your selected seats are reserved for this checkout session. Complete within 10 minutes.',
     'seats.driverCabin': "Driver's Cabin",
+    'seats.door': 'Entry Door',
     'seats.frontOfBus': 'FRONT OF BUS',
     'seats.avail': 'Available',
     'seats.selected': 'Selected',
     'seats.held': 'Held',
     'seats.booked': 'Booked',
+    'seats.reserved': 'Reserved',
+    'seats.unavailable': 'Unavailable',
+    'seats.lowerDeck': 'Lower Deck',
+    'seats.upperDeck': 'Upper Deck',
+    'seats.allDecks': 'All Decks',
     'seats.summaryTitle': 'Booking Summary',
     'seats.noneSelected': 'No seats selected yet.',
     'seats.proceed': 'Continue to Passenger Details →',
@@ -276,6 +290,7 @@ const I18N = {
 
     'search.from': 'روانگی کا شہر',
     'search.to': 'منزل کا شہر',
+    'search.anyCity': 'تمام شہر',
     'search.date': 'سفر کی تاریخ',
     'search.busType': 'بس کی قسم',
     'search.anyType': 'تمام بسیں',
@@ -284,17 +299,23 @@ const I18N = {
     'search.submit': 'بسیں تلاش کریں',
     'search.clearData': 'سیشن ری سیٹ کریں',
 
+    'company.partnerTitle': 'پارٹنر ٹرانسپورٹ کمپنیاں',
+    'company.partnerSub': 'بسیں، دستیاب سہولیات اور لائیو سیٹ نقشہ دیکھنے کے لیے اپنی پسندیدہ ٹرانسپورٹ کمپنی منتخب کریں۔',
+    'company.exploreAll': 'تمام کمپنیاں دیکھیں ←',
+    'company.stepTitle': 'ٹرانسپورٹ کمپنی منتخب کریں',
+    'company.showAll': 'تمام کمپنیاں',
+
     'bus.typeBusiness': 'بزنس کلاس',
     'bus.typeSleeper': 'سلیپر بس',
     'bus.timeMorning': 'صبح · 7:30 AM',
     'bus.timeEvening': 'شام · 4:30 PM',
-    'bus.sectionTitle': 'بس بکنگ · کوئٹہ → خضدار → کراچی',
-    'bus.sectionSub': 'روزانہ صبح 7:30 بجے اور شام 4:30 بجے بزنس کلاس اور سلیپر کوچز کی روانگی۔',
+    'bus.sectionTitle': 'انٹرسٹی بس بکنگ · ملٹی کمپنی فلیٹ',
+    'bus.sectionSub': 'بزنس کلاس، ایگزیکٹو اور سلیپر کوچز جدید سہولیات کے ساتھ۔',
     'bus.viewDepartures': 'بس اور سیٹ منتخب کریں ←',
-    'bus.pageTitle': 'بس بکنگ · کوئٹہ → خضدار → کراچی',
-    'bus.pageSub': 'صبح 7:30 بجے یا شام 4:30 بجے کے لیے بزنس کلاس یا سلیپر بس منتخب کریں اور اپنی سیٹ بک کریں۔',
+    'bus.pageTitle': 'بس بکنگ · کمپنی اور روانگی منتخب کریں',
+    'bus.pageSub': 'اپنا روٹ، تاریخ اور ٹرانسپورٹ کمپنی منتخب کریں، پھر بس کے نقشے پر سیٹ چنیں۔',
     'bus.filterBtn': 'فلٹر کریں',
-    'bus.scheduledHeading': 'شیڈول شدہ بس روانگی',
+    'bus.scheduledHeading': 'دستیاب بسیں اور روانگی',
     'bus.facilitiesHeading': 'بس میں دستیاب سہولیات',
 
     'fac.tvTitle': 'ایل ای ڈی ٹی وی',
@@ -315,7 +336,7 @@ const I18N = {
     'popular.sub': 'ایل ای ڈی ٹی وی، اے سی، موبائل چارجنگ، کھانے اور سامان کی سہولت کے ساتھ۔',
     'common.backHome': 'ہوم پر واپس جائیں ←',
 
-    'searchResults.title': 'دستیاب بس روانگی',
+    'searchResults.title': 'ٹرانسپورٹ کمپنی اور بس روانگی منتخب کریں',
     'searchResults.modify': 'تلاش تبدیل کریں',
 
     'step.1': '1. تلاش',
@@ -324,15 +345,22 @@ const I18N = {
     'step.4': '4. تصدیق',
 
     'seats.title': 'اپنی بس سیٹ منتخب کریں',
-    'seats.subtitle': 'زیادہ سے زیادہ 6 سیٹیں منتخب کریں۔ پہلے سے بک شدہ سیٹیں بند ہیں۔',
+    'seats.subtitle': 'زیادہ سے زیادہ 6 سیٹیں منتخب کریں۔ بک شدہ، ریزرو اور بند سیٹیں خودکار طور پر بلاک ہیں۔',
     'seats.back': 'واپس ←',
+    'seats.refresh': 'سیٹیں تازہ کریں',
     'seats.timerText': 'آپ کی منتخب سیٹیں محفوظ ہیں۔ براہ کرم 10 منٹ میں بکنگ مکمل کریں۔',
     'seats.driverCabin': 'ڈرائیور کیبن',
+    'seats.door': 'داخلی دروازہ',
     'seats.frontOfBus': 'بس کا اگلا حصہ',
     'seats.avail': 'دستیاب',
     'seats.selected': 'منتخب کردہ',
     'seats.held': 'عارضی محفوظ',
     'seats.booked': 'بک شدہ',
+    'seats.reserved': 'ریزرو',
+    'seats.unavailable': 'بند / مرمت',
+    'seats.lowerDeck': 'نچلا ڈیک',
+    'seats.upperDeck': 'اوپری ڈیک',
+    'seats.allDecks': 'دونوں ڈیک',
     'seats.summaryTitle': 'بکنگ کا خلاصہ',
     'seats.noneSelected': 'ابھی کوئی سیٹ منتخب نہیں کی گئی۔',
     'seats.proceed': 'مسافر کی تفصیلات درج کریں ←',
@@ -501,12 +529,17 @@ const state = {
   lang: localStorage.getItem('et_lang') || 'en',
   token: localStorage.getItem('et_token') || null,
   user: null,
+  selectedCompanyId: null,
+  companiesCatalog: [],
+  busTypesCatalog: [],
+  activeDeck: 'all',
   currentSchedule: null,
   seatMap: null,
   selectedSeats: [],
   busIdempotencyKey: null,
   countdownInterval: null,
   countdownSeconds: 600,
+  seatPollInterval: null,
   lastBooking: null,
   currentCar: null,
   carSelectedSeats: [], // [1..4]
@@ -563,8 +596,10 @@ function applyLanguage(lang) {
   updateAuthUI();
   updateCarModalPricing();
   const route = (window.location.hash.slice(1) || 'home').split('/')[0];
-  if (route === 'home') loadPopularRoutesPreview();
+  if (route === 'home') { loadHomeCompanies(); loadPopularRoutesPreview(); }
+  if (route === 'search') executeSearchFromInputs();
   if (route === 'rides') loadUpcomingRides();
+  if (route === 'seats' && state.seatMap) { renderSeatCoachHeader(state.seatMap); renderBusGrid(state.seatMap); updateSeatSummary(); }
   if (route === 'cars') loadCars();
   if (route === 'ticket') renderTicketView();
 }
@@ -800,8 +835,14 @@ function handleRoute() {
     if (homeSec) homeSec.style.display = 'block';
   }
 
+  if (route !== 'seats') {
+    stopSeatLiveSync();
+  }
+
   switch (route) {
     case 'home':
+      syncPublicCatalog();
+      loadHomeCompanies();
       loadPopularRoutesPreview();
       restoreLastSearch();
       break;
@@ -809,9 +850,11 @@ function handleRoute() {
       loadPopularRoutesFull();
       break;
     case 'search':
+      syncPublicCatalog();
       executeSearchFromInputs();
       break;
     case 'rides':
+      syncPublicCatalog();
       initRidesFilterDefaults();
       loadUpcomingRides();
       break;
@@ -969,6 +1012,123 @@ function handleClearSaveData() {
   navigateTo('home');
 }
 
+// ============================================================================
+// Dynamic Catalog & Company Cards Helpers
+// ============================================================================
+async function syncPublicCatalog() {
+  try {
+    const [busTypes, routes, companies] = await Promise.all([
+      apiCall('/api/bus-types', 'GET', null, false, true).catch(() => []),
+      apiCall('/api/routes/popular', 'GET', null, false, true).catch(() => []),
+      apiCall('/api/companies', 'GET', null, false, true).catch(() => []),
+    ]);
+
+    if (Array.isArray(busTypes) && busTypes.length) {
+      state.busTypesCatalog = busTypes;
+      ['search-category', 'rides-type'].forEach((selectId) => {
+        const sel = document.getElementById(selectId);
+        if (!sel) return;
+        const current = sel.value || 'Any';
+        const existingVals = new Set(Array.from(sel.options).map((o) => o.value.toLowerCase()));
+        busTypes.forEach((bt) => {
+          if (bt.name && !existingVals.has(bt.name.toLowerCase())) {
+            const opt = document.createElement('option');
+            opt.value = bt.name;
+            opt.textContent = bt.name;
+            sel.appendChild(opt);
+            existingVals.add(bt.name.toLowerCase());
+          }
+        });
+        if ([...sel.options].some((o) => o.value === current)) sel.value = current;
+      });
+    }
+
+    const citySet = new Set(['Quetta', 'Khuzdar', 'Karachi', 'Sukkur', 'Lahore', 'Islamabad']);
+    (routes || []).forEach((r) => {
+      if (r.from) citySet.add(r.from);
+      if (r.to) citySet.add(r.to);
+      if (Array.isArray(r.stops)) r.stops.forEach((s) => { if (s.cityName) citySet.add(s.cityName); });
+    });
+    (companies || []).forEach((c) => {
+      if (c.cityHeadquarters) citySet.add(c.cityHeadquarters);
+    });
+
+    ['search-from', 'search-to', 'rides-from', 'rides-to'].forEach((selectId) => {
+      const sel = document.getElementById(selectId);
+      if (!sel) return;
+      const prev = sel.value;
+      const existing = new Set(Array.from(sel.options).map((o) => o.value.toLowerCase()));
+      citySet.forEach((city) => {
+        if (!existing.has(city.toLowerCase())) {
+          const opt = document.createElement('option');
+          opt.value = city;
+          opt.textContent = city;
+          sel.appendChild(opt);
+          existing.add(city.toLowerCase());
+        }
+      });
+      if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+    });
+  } catch {
+    // non-fatal catalog sync
+  }
+}
+
+function getCompanyInitials(name) {
+  return String(name || 'ET').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || 'ET';
+}
+
+function renderCompanyCardHtml(company, isSelected, onClickExpr) {
+  const facilities = Array.isArray(company.facilities) ? company.facilities.slice(0, 4) : [];
+  const fareTxt = company.startingFare ? formatPrice(company.startingFare) : (state.lang === 'ur' ? 'شیڈول دیکھیں' : 'View Fleet');
+  const logoHtml = company.logoUrl
+    ? `<img src="${escapeHtml(company.logoUrl)}" alt="${escapeHtml(company.name)}" onerror="this.style.display='none'; this.parentElement.textContent='${escapeHtml(getCompanyInitials(company.name))}'">`
+    : escapeHtml(getCompanyInitials(company.name));
+
+  return `
+    <button type="button" class="company-card ${isSelected ? 'selected' : ''}" onclick="${onClickExpr}">
+      <div class="company-card-top">
+        <div class="company-logo-frame">${logoHtml}</div>
+        <div style="min-width:0; flex:1;">
+          <div style="font-size:1.05rem; font-weight:800; color:var(--navy); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(company.name)}</div>
+          <div style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(company.type || 'Bus Service')}${company.cityHeadquarters ? ` · ${escapeHtml(company.cityHeadquarters)}` : ''}</div>
+        </div>
+        ${isSelected ? '<span class="badge badge-confirmed">Selected</span>' : ''}
+      </div>
+      ${company.description ? `<p style="font-size:0.82rem; color:var(--text-muted); line-height:1.45; margin:0;">${escapeHtml(company.description)}</p>` : ''}
+      <div class="facility-mini-list">
+        ${facilities.map((f) => `<span class="facility-mini-pill">${escapeHtml(state.lang === 'ur' && f.nameUr ? f.nameUr : (f.name || f))}</span>`).join('')}
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:auto; padding-top:0.65rem; border-top:1px solid var(--border); font-size:0.8rem;">
+        <span class="text-muted tabular-nums">${Number(company.busesCount || 0)} ${state.lang === 'ur' ? 'بسیں' : 'Buses'} · ${Number(company.schedulesCount || 0)} ${state.lang === 'ur' ? 'روٹس' : 'Trips'}</span>
+        <strong class="tabular-nums" style="color:var(--royal);">${company.startingFare ? (state.lang === 'ur' ? `شروع ${fareTxt}` : `From ${fareTxt}`) : fareTxt}</strong>
+      </div>
+    </button>
+  `;
+}
+
+async function loadHomeCompanies() {
+  const container = document.getElementById('home-companies-grid');
+  if (!container) return;
+  try {
+    const companies = await apiCall('/api/companies?type=Bus%20Service', 'GET', null, false, true);
+    const list = Array.isArray(companies) && companies.length ? companies : await apiCall('/api/companies', 'GET', null, false, true);
+    state.companiesCatalog = list || [];
+    if (!state.companiesCatalog.length) {
+      container.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><p>No active transport operators configured yet.</p></div>`;
+      return;
+    }
+    container.innerHTML = state.companiesCatalog.map((c) => renderCompanyCardHtml(c, false, `selectCompanyFromHome('${escapeHtml(c.id)}')`)).join('');
+  } catch {
+    container.innerHTML = '';
+  }
+}
+
+window.selectCompanyFromHome = function(companyId) {
+  state.selectedCompanyId = companyId;
+  navigateTo('rides');
+};
+
 async function loadPopularRoutesPreview() {
   const container = document.getElementById('home-popular-routes');
   if (!container) return;
@@ -1000,13 +1160,13 @@ async function loadPopularRoutesFull() {
 }
 
 function renderPopularCard(r) {
-  const isSleeper = r.category === 'Sleeper';
+  const isSleeper = /sleeper/i.test(String(r.category || ''));
   const imgUrl = isSleeper ? '/assets/images/sleeper-bus.jpg' : '/assets/images/business-bus.jpg';
-  const typeLabel = isSleeper ? t('bus.typeSleeper') : t('bus.typeBusiness');
+  const typeLabel = r.bus_type || r.category || t('bus.typeBusiness');
   const selectLabel = state.lang === 'ur' ? 'سیٹ منتخب کریں' : 'Select Seats';
 
   return `
-    <div class="route-card" onclick="selectPopularRoute('${escapeHtml(r.from)}', '${escapeHtml(r.to)}', '${escapeHtml(r.category || 'Any')}', '${escapeHtml(r.departure_time || 'Any')}')">
+    <div class="route-card" onclick="selectPopularRoute('${escapeHtml(r.from)}', '${escapeHtml(r.to)}', '${escapeHtml(r.category || 'Any')}', '${escapeHtml(r.departure_time || 'Any')}', '${escapeHtml(r.companyId || '')}')">
       <img class="route-card-img" src="${escapeHtml(r.image || imgUrl)}" alt="${escapeHtml(r.from)} to ${escapeHtml(r.to)}" onerror="this.src='${imgUrl}'">
       <div class="route-card-body">
         <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.5rem;">
@@ -1016,15 +1176,14 @@ function renderPopularCard(r) {
         <div class="route-cities">
           <span>${escapeHtml(r.from)}</span>
           <span style="color: var(--gold-hover);">→</span>
-          <span>${escapeHtml(r.via || 'Khuzdar')}</span>
-          <span style="color: var(--gold-hover);">→</span>
+          ${r.via && r.via !== 'Direct' ? `<span>${escapeHtml(r.via)}</span><span style="color: var(--gold-hover);">→</span>` : ''}
           <span>${escapeHtml(r.to)}</span>
         </div>
-        <p class="route-meta">${escapeHtml(r.operator)} · ${escapeHtml(r.layout || 'Standard')}</p>
+        <p class="route-meta">${escapeHtml(r.operator)} · ${escapeHtml(r.layout || 'Standard')}${r.estimatedDuration ? ` · ${escapeHtml(r.estimatedDuration)}` : ''}</p>
         <div class="route-footer">
           <div>
             <span class="price-sub">${state.lang === 'ur' ? 'کرایہ' : 'Ticket Fare'}</span>
-            <span class="price-tag">${formatPrice(r.price)}</span>
+            <span class="price-tag tabular-nums">${formatPrice(r.price)}</span>
           </div>
           <button type="button" class="btn btn-primary btn-sm">${escapeHtml(selectLabel)}</button>
         </div>
@@ -1033,7 +1192,7 @@ function renderPopularCard(r) {
   `;
 }
 
-window.selectPopularRoute = function(from, to, category, time) {
+window.selectPopularRoute = function(from, to, category, time, companyId) {
   const fromEl = document.getElementById('search-from');
   const toEl = document.getElementById('search-to');
   const catEl = document.getElementById('search-category');
@@ -1045,15 +1204,17 @@ window.selectPopularRoute = function(from, to, category, time) {
   if (catEl && category) catEl.value = category;
   if (timeEl && time) timeEl.value = time;
   if (dateEl && !dateEl.value) dateEl.value = todayPkClient();
+  state.selectedCompanyId = companyId || null;
 
   navigateTo('search');
 };
 
 // ============================================================================
-// 2. Search Results & Bus Booking Page
+// 2. Search Results & Multi-Company Bus Booking Page
 // ============================================================================
 async function executeSearchFromInputs() {
   const container = document.getElementById('search-results-container');
+  const companiesContainer = document.getElementById('search-companies-grid');
   const summaryEl = document.getElementById('search-results-summary');
   if (!container) return;
 
@@ -1064,22 +1225,45 @@ async function executeSearchFromInputs() {
   const time = document.getElementById('search-time')?.value || 'Any';
 
   if (summaryEl) {
-    summaryEl.textContent = `${from} → Khuzdar → ${to} · ${formatDate(date)}`;
+    summaryEl.textContent = `${from} → ${to} · ${formatDate(date)}`;
   }
 
   container.innerHTML = '<div class="spinner"></div>';
+  if (companiesContainer) companiesContainer.innerHTML = '<div class="spinner"></div>';
 
   try {
+    const compParams = new URLSearchParams();
+    if (from) compParams.set('from', from);
+    if (to) compParams.set('to', to);
+    if (date) compParams.set('date', date);
+    compParams.set('type', 'Bus Service');
+
+    const companies = await apiCall(`/api/companies?${compParams.toString()}`, 'GET', null, false, true);
+    const listCompanies = Array.isArray(companies) ? companies : [];
+
+    if (state.selectedCompanyId && !listCompanies.some((c) => c.id === state.selectedCompanyId)) {
+      state.selectedCompanyId = null;
+    }
+
+    if (companiesContainer) {
+      if (!listCompanies.length) {
+        companiesContainer.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><p>No active transport companies found for ${escapeHtml(from)} → ${escapeHtml(to)}.</p></div>`;
+      } else {
+        companiesContainer.innerHTML = listCompanies.map((c) => renderCompanyCardHtml(c, state.selectedCompanyId === c.id, `selectSearchCompany('${escapeHtml(c.id)}')`)).join('');
+      }
+    }
+
     const params = new URLSearchParams();
     if (from) params.set('from', from);
     if (to) params.set('to', to);
     if (date) params.set('date', date);
     if (category) params.set('category', category);
     if (time) params.set('time', time);
+    if (state.selectedCompanyId) params.set('companyId', state.selectedCompanyId);
 
     const trips = await apiCall(`/api/trips/search?${params.toString()}`);
     if (!trips || !trips.length) {
-      container.innerHTML = `<div class="empty-state"><div class="empty-icon">🚌</div><h3>No Coaches Available</h3><button type="button" onclick="navigateTo('home')" class="btn btn-primary" style="margin-top:0.85rem;">${escapeHtml(t('common.backHome'))}</button></div>`;
+      container.innerHTML = `<div class="empty-state"><div class="empty-icon">🚌</div><h3>No Coaches Available</h3><button type="button" onclick="clearSearchCompanyFilter()" class="btn btn-secondary" style="margin-top:0.85rem;">${escapeHtml(t('company.showAll'))}</button></div>`;
       return;
     }
 
@@ -1088,6 +1272,16 @@ async function executeSearchFromInputs() {
     container.innerHTML = '<div class="empty-state">Unable to load schedules.</div>';
   }
 }
+
+window.selectSearchCompany = function(companyId) {
+  state.selectedCompanyId = state.selectedCompanyId === companyId ? null : companyId;
+  executeSearchFromInputs();
+};
+
+window.clearSearchCompanyFilter = function() {
+  state.selectedCompanyId = null;
+  executeSearchFromInputs();
+};
 
 function initRidesFilterDefaults() {
   const ridesDate = document.getElementById('rides-date');
@@ -1100,8 +1294,11 @@ function initRidesFilterDefaults() {
 
 async function loadUpcomingRides() {
   const tripsContainer = document.getElementById('upcoming-trips-list');
+  const companiesContainer = document.getElementById('rides-companies-grid');
   if (!tripsContainer) return;
 
+  const from = document.getElementById('rides-from')?.value || '';
+  const to = document.getElementById('rides-to')?.value || '';
   const date = document.getElementById('rides-date')?.value || todayPkClient();
   const category = document.getElementById('rides-type')?.value || 'Any';
   const time = document.getElementById('rides-time')?.value || 'Any';
@@ -1109,9 +1306,29 @@ async function loadUpcomingRides() {
   tripsContainer.innerHTML = '<div class="spinner"></div>';
 
   try {
+    const compParams = new URLSearchParams();
+    if (from) compParams.set('from', from);
+    if (to) compParams.set('to', to);
+    if (date) compParams.set('date', date);
+    compParams.set('type', 'Bus Service');
+    const companies = await apiCall(`/api/companies?${compParams.toString()}`, 'GET', null, false, true);
+    const listCompanies = Array.isArray(companies) ? companies : [];
+
+    if (companiesContainer) {
+      if (!listCompanies.length) {
+        companiesContainer.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><p>No active bus operators match these filters.</p></div>`;
+      } else {
+        companiesContainer.innerHTML = listCompanies.map((c) => renderCompanyCardHtml(c, state.selectedCompanyId === c.id, `selectRidesCompany('${escapeHtml(c.id)}')`)).join('');
+      }
+    }
+
     const params = new URLSearchParams();
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    if (date) params.set('date', date);
     if (category && category !== 'Any') params.set('category', category);
     if (time && time !== 'Any') params.set('time', time);
+    if (state.selectedCompanyId) params.set('companyId', state.selectedCompanyId);
 
     const trips = await apiCall(`/api/trips/search?${params.toString()}`, 'GET', null, false, true);
     const list = trips || [];
@@ -1127,24 +1344,44 @@ async function loadUpcomingRides() {
   }
 }
 
+window.selectRidesCompany = function(companyId) {
+  state.selectedCompanyId = state.selectedCompanyId === companyId ? null : companyId;
+  loadUpcomingRides();
+};
+
 function renderTripCardHtml(trip, travelDate) {
-  const isSleeper = trip.category === 'Sleeper';
-  const typeLabel = isSleeper ? t('bus.typeSleeper') : t('bus.typeBusiness');
+  const isSleeper = /sleeper/i.test(String(trip.category || ''));
+  const typeLabel = trip.bus_type || trip.category || t('bus.typeBusiness');
   const availLabel = state.lang === 'ur' ? `${trip.seats_available} سیٹیں دستیاب` : `${trip.seats_available} Seats Available`;
   const fareLabel = state.lang === 'ur' ? 'ٹکٹ کرایہ' : 'Ticket Fare';
   const btnText = state.lang === 'ur' ? 'سیٹ منتخب کریں ←' : 'Select Seats →';
+  const compName = trip.company_name || trip.operator;
+  const logoHtml = trip.company_logo
+    ? `<div class="company-logo-frame" style="width:38px;height:38px;border-radius:9px;"><img src="${escapeHtml(trip.company_logo)}" alt="${escapeHtml(compName)}" onerror="this.style.display='none';this.parentElement.textContent='${escapeHtml(getCompanyInitials(compName))}'"></div>`
+    : `<div class="company-logo-frame" style="width:38px;height:38px;border-radius:9px;font-size:0.8rem;">${escapeHtml(getCompanyInitials(compName))}</div>`;
+
+  const stopsHtml = Array.isArray(trip.stops) && trip.stops.length > 0
+    ? trip.stops.map((st, idx) => `<span class="stop-chip">${escapeHtml(st.cityName)}</span>${idx < trip.stops.length - 1 ? '<span style="color:var(--gold-hover);font-weight:800;">→</span>' : ''}`).join('')
+    : `<span class="stop-chip">${escapeHtml(trip.from_city)}</span><span style="color:var(--gold-hover);font-weight:800;">→</span>${trip.via && trip.via !== 'Direct' ? `<span class="stop-chip">${escapeHtml(trip.via)}</span><span style="color:var(--gold-hover);font-weight:800;">→</span>` : ''}<span class="stop-chip">${escapeHtml(trip.to_city)}</span>`;
+
+  const facilitiesHtml = Array.isArray(trip.facilities)
+    ? trip.facilities.slice(0, 5).map((f) => `<span class="facility-mini-pill">${escapeHtml(state.lang === 'ur' && f.nameUr ? f.nameUr : (f.name || f))}</span>`).join('')
+    : '';
 
   return `
     <div class="trip-card">
       <div>
         <div class="trip-operator">
-          <span class="trip-operator-name">${escapeHtml(trip.operator)}</span>
-          <span class="trip-bus-name">· ${escapeHtml(trip.bus_name)}</span>
+          ${logoHtml}
+          <span class="trip-operator-name">${escapeHtml(compName)}</span>
+          <span class="trip-bus-name">· ${escapeHtml(trip.bus_name || '')}${trip.bus_model ? ` (${escapeHtml(trip.bus_model)})` : ''}</span>
+          ${trip.registration_number ? `<span class="badge badge-layout">${escapeHtml(trip.registration_number)}</span>` : ''}
           <span class="badge ${isSleeper ? 'badge-sleeper' : 'badge-seater'}">${escapeHtml(typeLabel)}</span>
-          <span class="badge badge-layout">${escapeHtml(trip.seat_layout)}</span>
+          <span class="badge badge-layout">${escapeHtml(trip.seat_layout || '2x2')}</span>
         </div>
-        <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.4rem;">
-          ${escapeHtml(trip.from_city)} → ${escapeHtml(trip.via || 'Khuzdar')} → ${escapeHtml(trip.to_city)}
+        <div class="trip-stopover-trail">
+          ${stopsHtml}
+          ${trip.distance_km ? `<span style="margin-left:0.35rem; font-size:0.75rem;" class="tabular-nums">(${Number(trip.distance_km)} km${trip.estimated_duration ? ` · ${escapeHtml(trip.estimated_duration)}` : ''})</span>` : ''}
         </div>
         <div class="trip-timeline">
           <div class="time-box">
@@ -1152,7 +1389,7 @@ function renderTripCardHtml(trip, travelDate) {
             <div class="terminal-name">${escapeHtml(trip.from_terminal || trip.from_city)}</div>
           </div>
           <div class="trip-duration-indicator">
-            <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 700;">via ${escapeHtml(trip.via || 'Khuzdar')}</span>
+            <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 700;">${escapeHtml(trip.estimated_duration || (trip.via ? `via ${trip.via}` : 'Express'))}</span>
             <div class="trip-line"></div>
           </div>
           <div class="time-box">
@@ -1160,13 +1397,14 @@ function renderTripCardHtml(trip, travelDate) {
             <div class="terminal-name">${escapeHtml(trip.to_terminal || trip.to_city)}</div>
           </div>
         </div>
+        ${facilitiesHtml ? `<div class="facility-mini-list">${facilitiesHtml}</div>` : ''}
       </div>
 
       <div class="trip-card-right">
-        <span class="seats-avail-badge">💺 ${escapeHtml(availLabel)}</span>
+        <span class="seats-avail-badge tabular-nums">💺 ${escapeHtml(availLabel)}</span>
         <div>
           <span class="price-sub">${escapeHtml(fareLabel)}</span>
-          <div style="font-size: 1.4rem; font-weight: 800; color: var(--royal);">${formatPrice(trip.ticket_price)}</div>
+          <div class="tabular-nums" style="font-size: 1.4rem; font-weight: 800; color: var(--royal);">${formatPrice(trip.ticket_price)}</div>
         </div>
         <button type="button" class="btn btn-primary" onclick="initiateSeatSelection('${escapeHtml(trip.schedule_id)}', '${escapeHtml(travelDate || '')}')">
           ${escapeHtml(btnText)}
@@ -1182,105 +1420,237 @@ window.initiateSeatSelection = function(scheduleId, travelDate) {
     if (searchDateEl) searchDateEl.value = travelDate;
   }
   state.selectedSeats = [];
+  state.activeDeck = 'all';
   clearSeatTimer();
   navigateTo(`seats/${scheduleId}`);
 };
 
 // ============================================================================
-// 3. Bus Seat Selection (Guest Friendly)
+// 3. Bus Seat Selection (Dynamic Layout Builder Sync + Real-Time Refresh)
 // ============================================================================
-async function loadSeatSelection(scheduleId) {
+function stopSeatLiveSync() {
+  if (state.seatPollInterval) {
+    clearInterval(state.seatPollInterval);
+    state.seatPollInterval = null;
+  }
+}
+
+function startSeatLiveSync(scheduleId) {
+  stopSeatLiveSync();
+  state.seatPollInterval = setInterval(() => {
+    const route = (window.location.hash.slice(1) || '').split('/')[0];
+    if (route === 'seats' && !document.hidden) {
+      loadSeatSelection(scheduleId, true);
+    } else if (route !== 'seats') {
+      stopSeatLiveSync();
+    }
+  }, 5000);
+}
+
+async function loadSeatSelection(scheduleId, silentRefresh = false) {
   const gridContainer = document.getElementById('bus-grid-container');
   if (!gridContainer) return;
 
-  gridContainer.innerHTML = '<div class="spinner"></div>';
+  if (!silentRefresh) {
+    gridContainer.innerHTML = '<div class="spinner"></div>';
+  }
   const selectedDate = document.getElementById('search-date')?.value || document.getElementById('rides-date')?.value || todayPkClient();
 
   try {
-    const data = await apiCall(`/api/trips/${encodeURIComponent(scheduleId)}/seats?date=${encodeURIComponent(selectedDate)}`);
+    const data = await apiCall(`/api/trips/${encodeURIComponent(scheduleId)}/seats?date=${encodeURIComponent(selectedDate)}`, 'GET', null, false, silentRefresh);
     state.seatMap = data;
     state.currentSchedule = { schedule_id: scheduleId, travel_date: selectedDate, ...data };
-    updateSeatSummary();
+
+    // Remove any selected seats that became unavailable in real time
+    if (Array.isArray(data.seats) && state.selectedSeats.length > 0) {
+      const seatById = new Map(data.seats.map((s) => [s.seat_id, s]));
+      const evicted = [];
+      state.selectedSeats = state.selectedSeats.filter((sid) => {
+        const s = seatById.get(sid);
+        if (!s || ['Booked', 'Held', 'Reserved', 'Unavailable', 'Maintenance'].includes(s.seat_status)) {
+          evicted.push(sid);
+          return false;
+        }
+        return true;
+      });
+      if (evicted.length && silentRefresh) {
+        showToast(
+          state.lang === 'ur'
+            ? `سیٹ (${evicted.join(', ')}) کسی اور مسافر نے بک یا محفوظ کر لی ہے۔`
+            : `Seat(s) ${evicted.join(', ')} became unavailable.`,
+          'error',
+        );
+      }
+    }
+
+    renderSeatCoachHeader(data);
+    renderFrontCabinBar(data);
+    renderDeckTabs(data);
     renderBusGrid(data);
+    updateSeatSummary();
+
+    if (!silentRefresh) {
+      startSeatLiveSync(scheduleId);
+    }
   } catch {
-    gridContainer.innerHTML = '<div class="empty-state">Unable to load seat map.</div>';
+    if (!silentRefresh) {
+      gridContainer.innerHTML = '<div class="empty-state">Unable to load seat map.</div>';
+    }
   }
 }
+
+function renderSeatCoachHeader(seatMap) {
+  const hdr = document.getElementById('seat-coach-header');
+  if (!hdr) return;
+  const compName = seatMap.operator || 'EasyTravel';
+  const logoHtml = seatMap.company_logo
+    ? `<div class="company-logo-frame" style="width:42px;height:42px;"><img src="${escapeHtml(seatMap.company_logo)}" alt="${escapeHtml(compName)}" onerror="this.style.display='none';this.parentElement.textContent='${escapeHtml(getCompanyInitials(compName))}'"></div>`
+    : `<div class="company-logo-frame" style="width:42px;height:42px;">${escapeHtml(getCompanyInitials(compName))}</div>`;
+  const facs = Array.isArray(seatMap.facilities) ? seatMap.facilities.slice(0, 5) : [];
+
+  hdr.innerHTML = `
+    <div style="display:flex; align-items:center; gap:0.75rem;">
+      ${logoHtml}
+      <div>
+        <div style="font-weight:800; color:var(--navy); font-size:1rem;">${escapeHtml(compName)} · ${escapeHtml(seatMap.bus_name || seatMap.bus_type || '')}</div>
+        <div style="font-size:0.78rem; color:var(--text-muted);">
+          ${escapeHtml(seatMap.layout_name || seatMap.arrangement || '2x2')}
+          ${seatMap.registration_number ? ` · ${escapeHtml(seatMap.registration_number)}` : ''}
+          ${seatMap.bus_model ? ` · ${escapeHtml(seatMap.bus_model)}` : ''}
+        </div>
+      </div>
+    </div>
+    <div class="facility-mini-list" style="margin-top:0;">
+      ${facs.map((f) => `<span class="facility-mini-pill">${escapeHtml(state.lang === 'ur' && f.nameUr ? f.nameUr : (f.name || f))}</span>`).join('')}
+    </div>
+  `;
+}
+
+function renderFrontCabinBar(seatMap) {
+  const leftSlot = document.getElementById('bus-front-left');
+  const rightSlot = document.getElementById('bus-front-right');
+  if (!leftSlot || !rightSlot) return;
+
+  const driverPos = String(seatMap.driver_position || 'left').toLowerCase() === 'right' ? 'right' : 'left';
+  const doorPos = String(seatMap.door_position || 'left').toLowerCase() === 'right' ? 'right' : 'left';
+
+  const driverHtml = `<span class="cabin-fixture-pill">🛞 ${escapeHtml(seatMap.front_label || t('seats.driverCabin'))}</span>`;
+  const doorHtml = `<span class="cabin-fixture-pill">🚪 ${escapeHtml(t('seats.door'))}</span>`;
+
+  leftSlot.innerHTML = `${driverPos === 'left' ? driverHtml : ''}${doorPos === 'left' ? doorHtml : ''}`;
+  rightSlot.innerHTML = `${driverPos === 'right' ? driverHtml : ''}${doorPos === 'right' ? doorHtml : ''}`;
+}
+
+function renderDeckTabs(seatMap) {
+  const wrap = document.getElementById('seat-deck-tabs-wrap');
+  const tabsEl = document.getElementById('seat-deck-tabs');
+  if (!wrap || !tabsEl) return;
+
+  const decksPresent = [...new Set((seatMap.seats || []).map((s) => s.deck || 'main'))];
+  const hasLowerUpper = decksPresent.includes('lower') && decksPresent.includes('upper');
+  if (!seatMap.has_upper_deck && !hasLowerUpper) {
+    wrap.style.display = 'none';
+    state.activeDeck = 'all';
+    return;
+  }
+
+  wrap.style.display = 'block';
+  const options = [
+    { key: 'all', label: t('seats.allDecks') },
+    { key: 'lower', label: t('seats.lowerDeck') },
+    { key: 'upper', label: t('seats.upperDeck') },
+  ];
+  tabsEl.innerHTML = options.map((opt) => `
+    <button type="button" class="deck-tab-btn ${state.activeDeck === opt.key ? 'active' : ''}" onclick="switchSeatDeck('${opt.key}')">${escapeHtml(opt.label)}</button>
+  `).join('');
+}
+
+window.switchSeatDeck = function(deckKey) {
+  state.activeDeck = deckKey;
+  if (state.seatMap) {
+    renderDeckTabs(state.seatMap);
+    renderBusGrid(state.seatMap);
+  }
+};
 
 function renderBusGrid(seatMap) {
   const container = document.getElementById('bus-grid-container');
   if (!container) return;
 
-  const isSleeper = seatMap.bus_category === 'Sleeper';
-  const is2x1 = seatMap.seat_layout === '2x1';
-  const rowsMap = new Map();
+  const allSeats = Array.isArray(seatMap.seats) ? seatMap.seats : [];
+  const decksInMap = [...new Set(allSeats.map((s) => s.deck || 'main'))];
+  const isDoubleDeck = Boolean(seatMap.has_upper_deck || (decksInMap.includes('lower') && decksInMap.includes('upper')));
+  const aisles = Array.isArray(seatMap.aisle_after_cols) ? seatMap.aisle_after_cols.map(Number) : [2];
+  const colsCount = Number(seatMap.cols_count) || 4;
+  const baseFare = Number(seatMap.ticket_price) || 0;
 
-  seatMap.seats.forEach((seat) => {
-    if (!rowsMap.has(seat.row_no)) rowsMap.set(seat.row_no, []);
-    rowsMap.get(seat.row_no).push(seat);
-  });
+  const renderDeckSection = (deckKey, deckSeats) => {
+    const rowsMap = new Map();
+    deckSeats.forEach((seat) => {
+      const r = Number(seat.row_no) || 1;
+      if (!rowsMap.has(r)) rowsMap.set(r, new Map());
+      rowsMap.get(r).set(Number(seat.col_no) || 1, seat);
+    });
 
-  const sortedRows = Array.from(rowsMap.entries()).sort((a, b) => a[0] - b[0]);
-  let html = '';
+    const sortedRows = Array.from(rowsMap.entries()).sort((a, b) => a[0] - b[0]);
+    const deckTitle = deckKey === 'upper' ? t('seats.upperDeck') : (deckKey === 'lower' ? t('seats.lowerDeck') : '');
+    let sectionHtml = deckTitle
+      ? `<div style="font-size:0.82rem; font-weight:800; color:var(--royal); margin:0.65rem 0 0.45rem; text-transform:uppercase; letter-spacing:0.05em;">${escapeHtml(deckTitle)}</div>`
+      : '';
 
-  sortedRows.forEach(([rowNum, rowSeats]) => {
-    html += `<div class="bus-row"><span class="bus-row-num">R${rowNum}</span>`;
-    if (isSleeper) {
-      const leftColA = rowSeats.filter((s) => s.seat_id.includes('A'));
-      const leftColB = is2x1 ? [] : rowSeats.filter((s) => s.seat_id.includes('B'));
-      const rightCol = is2x1
-        ? rowSeats.filter((s) => s.seat_id.includes('B') || s.seat_id.includes('C'))
-        : rowSeats.filter((s) => s.seat_id.includes('C') || s.seat_id.includes('D'));
+    sortedRows.forEach(([rowNum, colMap]) => {
+      sectionHtml += `<div class="bus-row"><span class="bus-row-num tabular-nums">R${rowNum}</span>`;
+      for (let c = 1; c <= colsCount; c++) {
+        const seat = colMap.get(c);
+        if (seat) {
+          sectionHtml += renderSeatButtonHtml(seat, baseFare);
+        } else {
+          sectionHtml += `<div style="min-width:52px;height:50px;"></div>`;
+        }
+        if (aisles.includes(c) && c < colsCount) {
+          sectionHtml += `<div class="aisle-gap">aisle</div>`;
+        }
+      }
+      sectionHtml += `</div>`;
+    });
 
-      html += renderSleeperPairHtml(leftColA);
-      if (!is2x1 && leftColB.length) html += renderSleeperPairHtml(leftColB);
-      html += `<div class="aisle-gap">aisle</div>`;
-      html += renderSleeperPairHtml(rightCol);
-    } else {
-      const leftSeats = rowSeats.slice(0, 2);
-      const rightSeats = rowSeats.slice(2);
-      leftSeats.forEach((seat) => { html += renderSeatButtonHtml(seat); });
-      html += `<div class="aisle-gap">aisle</div>`;
-      rightSeats.forEach((seat) => { html += renderSeatButtonHtml(seat); });
-    }
-    html += `</div>`;
-  });
+    return sectionHtml;
+  };
 
-  container.innerHTML = html;
+  if (isDoubleDeck) {
+    const decksToShow = state.activeDeck === 'all' ? ['lower', 'upper'] : [state.activeDeck];
+    container.innerHTML = decksToShow
+      .map((dk) => renderDeckSection(dk, allSeats.filter((s) => (s.deck || 'lower') === dk)))
+      .join('<div style="border-top:1.5px dashed var(--border); margin:1rem 0;"></div>');
+  } else {
+    container.innerHTML = renderDeckSection('main', allSeats);
+  }
 }
 
-function renderSeatButtonHtml(seat) {
+function renderSeatButtonHtml(seat, baseFare = 0) {
   const isMine = state.selectedSeats.includes(seat.seat_id) || seat.seat_status === 'Mine';
-  const isBooked = seat.seat_status === 'Booked';
-  const isHeld = seat.seat_status === 'Held';
+  const st = String(seat.seat_status || 'Available');
+  const isBooked = st === 'Booked';
+  const isHeld = st === 'Held' || st === 'Temporarily Locked';
+  const isReserved = st === 'Reserved';
+  const isUnavailable = st === 'Unavailable' || st === 'Maintenance';
   let statusClass = 'seat-available';
   let disabledAttr = '';
 
   if (isMine) statusClass = 'seat-mine';
   else if (isBooked) { statusClass = 'seat-booked'; disabledAttr = 'disabled'; }
   else if (isHeld) { statusClass = 'seat-held'; disabledAttr = 'disabled'; }
+  else if (isReserved) { statusClass = 'seat-reserved'; disabledAttr = 'disabled'; }
+  else if (isUnavailable) { statusClass = 'seat-unavailable'; disabledAttr = 'disabled'; }
 
-  return `<button type="button" class="seat-btn ${statusClass}" ${disabledAttr} onclick="handleSeatClick('${escapeHtml(seat.seat_id)}')"><span>${escapeHtml(seat.seat_number)}</span></button>`;
-}
+  const catShort = seat.category && !/standard/i.test(seat.category)
+    ? `<span class="seat-cat-mini">${escapeHtml(seat.category.replace('Sleeper ', '').slice(0, 6))}</span>`
+    : '';
+  const showCustomFare = seat.unit_fare != null && baseFare > 0 && Number(seat.unit_fare) !== Number(baseFare);
+  const fareMini = showCustomFare ? `<span class="seat-fare-mini tabular-nums">${Number(seat.unit_fare).toLocaleString('en-PK')}</span>` : '';
+  const titleText = `${seat.seat_number} · ${seat.category || 'Standard'} · ${st} · ${formatPrice(seat.unit_fare || baseFare)}`;
 
-function renderSleeperPairHtml(pair) {
-  const lower = pair.find((s) => s.seat_id.endsWith('-L'));
-  const upper = pair.find((s) => s.seat_id.endsWith('-U'));
-  return `<div class="sleeper-pair">${upper ? renderSleeperButtonHtml(upper, 'Upper') : ''}${lower ? renderSleeperButtonHtml(lower, 'Lower') : ''}</div>`;
-}
-
-function renderSleeperButtonHtml(seat, berth) {
-  const isMine = state.selectedSeats.includes(seat.seat_id) || seat.seat_status === 'Mine';
-  const isBooked = seat.seat_status === 'Booked';
-  const isHeld = seat.seat_status === 'Held';
-  let statusClass = 'seat-available';
-  let disabledAttr = '';
-
-  if (isMine) statusClass = 'seat-mine';
-  else if (isBooked) { statusClass = 'seat-booked'; disabledAttr = 'disabled'; }
-  else if (isHeld) { statusClass = 'seat-held'; disabledAttr = 'disabled'; }
-
-  return `<button type="button" class="seat-btn sleeper-btn ${statusClass}" ${disabledAttr} onclick="handleSeatClick('${escapeHtml(seat.seat_id)}')"><span class="berth-label">${berth[0]}</span><span>${escapeHtml(seat.seat_number)}</span></button>`;
+  return `<button type="button" class="seat-btn ${statusClass}" title="${escapeHtml(titleText)}" ${disabledAttr} onclick="handleSeatClick('${escapeHtml(seat.seat_id)}')">${catShort}<span>${escapeHtml(seat.seat_number)}</span>${fareMini}</button>`;
 }
 
 window.handleSeatClick = async function(seatId) {
@@ -1295,6 +1665,13 @@ window.handleSeatClick = async function(seatId) {
     state.selectedSeats = state.selectedSeats.filter((s) => s !== seatId);
     if (state.selectedSeats.length === 0) clearSeatTimer();
   } else {
+    const seatObj = state.seatMap && Array.isArray(state.seatMap.seats)
+      ? state.seatMap.seats.find((s) => s.seat_id === seatId)
+      : null;
+    if (seatObj && ['Booked', 'Held', 'Reserved', 'Unavailable', 'Maintenance'].includes(seatObj.seat_status)) {
+      showToast(`Seat ${seatId} is ${seatObj.seat_status} and cannot be selected.`, 'error');
+      return;
+    }
     if (state.selectedSeats.length >= 6) {
       showToast(state.lang === 'ur' ? 'زیادہ سے زیادہ 6 سیٹیں منتخب کی جا سکتی ہیں۔' : 'Maximum 6 seats per booking.', 'error');
       return;
@@ -1329,6 +1706,16 @@ window.handleSeatClick = async function(seatId) {
   if (state.seatMap) renderBusGrid(state.seatMap);
   updateSeatSummary();
 };
+
+function getSelectedSeatsTotal() {
+  const sched = state.currentSchedule;
+  const fallback = Number(sched && sched.ticket_price) || 0;
+  const seatLookup = new Map(((state.seatMap && state.seatMap.seats) || []).map((s) => [s.seat_id, s]));
+  return state.selectedSeats.reduce((sum, sid) => {
+    const s = seatLookup.get(sid);
+    return sum + (s && s.unit_fare != null ? Number(s.unit_fare) : fallback);
+  }, 0);
+}
 
 function startSeatCountdown() {
   clearSeatTimer();
@@ -1365,18 +1752,18 @@ function clearSeatTimer() {
 function updateSeatSummary() {
   const sched = state.currentSchedule;
   const count = state.selectedSeats.length;
-  const unitPrice = sched ? (sched.ticket_price || 0) : 0;
-  const total = unitPrice * count;
+  const baseUnit = sched ? (sched.ticket_price || 0) : 0;
+  const total = getSelectedSeatsTotal();
 
   if (sched) {
     document.getElementById('summary-operator').textContent = `${sched.operator || '-'} (${sched.bus_type || sched.bus_category || ''})`;
-    document.getElementById('summary-route').textContent = `${sched.from_city || 'Quetta'} → ${sched.via || 'Khuzdar'} → ${sched.to_city || 'Karachi'}`;
+    document.getElementById('summary-route').textContent = `${sched.from_city || 'Quetta'}${sched.via && sched.via !== 'Direct' ? ` → ${sched.via}` : ''} → ${sched.to_city || 'Karachi'}`;
     document.getElementById('summary-time').textContent = sched.departure_time || '07:30 AM';
     document.getElementById('summary-date').textContent = formatDate(sched.travel_date);
   }
 
   document.getElementById('summary-seat-count').textContent = `${count} / 6`;
-  document.getElementById('summary-fare').textContent = formatPrice(unitPrice);
+  document.getElementById('summary-fare').textContent = formatPrice(baseUnit);
   document.getElementById('summary-total-price').textContent = formatPrice(total);
 
   const pillsEl = document.getElementById('summary-selected-seats-pills');
@@ -1401,9 +1788,9 @@ function renderPassengerForm() {
     return;
   }
 
-  const total = (sched.ticket_price || 0) * seats.length;
+  const total = getSelectedSeatsTotal();
   document.getElementById('checkout-operator').textContent = `${sched.operator} (${sched.bus_type || sched.bus_category})`;
-  document.getElementById('checkout-route').textContent = `${sched.from_city} → ${sched.via || 'Khuzdar'} → ${sched.to_city}`;
+  document.getElementById('checkout-route').textContent = `${sched.from_city}${sched.via && sched.via !== 'Direct' ? ` → ${sched.via}` : ''} → ${sched.to_city}`;
   document.getElementById('checkout-time').textContent = `${formatDate(sched.travel_date)} · ${sched.departure_time}`;
   document.getElementById('checkout-seats').textContent = seats.join(', ');
   document.getElementById('checkout-total').textContent = formatPrice(total);
@@ -2384,12 +2771,22 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('bus-search-form')?.addEventListener('submit', handleSearchFormSubmit);
   document.getElementById('btn-clear-save-data')?.addEventListener('click', handleClearSaveData);
   document.getElementById('btn-modify-search')?.addEventListener('click', () => navigateTo('home'));
+  document.getElementById('btn-search-all-companies')?.addEventListener('click', () => { state.selectedCompanyId = null; executeSearchFromInputs(); });
+  document.getElementById('btn-rides-all-companies')?.addEventListener('click', () => { state.selectedCompanyId = null; loadUpcomingRides(); });
   document.getElementById('btn-filter-rides')?.addEventListener('click', loadUpcomingRides);
+  document.getElementById('btn-refresh-seats')?.addEventListener('click', () => { if (state.currentSchedule) loadSeatSelection(state.currentSchedule.schedule_id); });
   document.getElementById('btn-back-to-search')?.addEventListener('click', () => navigateTo('rides'));
   document.getElementById('btn-proceed-passengers')?.addEventListener('click', () => navigateTo('payment'));
   document.getElementById('btn-back-to-seats')?.addEventListener('click', () => {
     if (state.currentSchedule) navigateTo(`seats/${state.currentSchedule.schedule_id}`);
     else navigateTo('rides');
+  });
+
+  window.addEventListener('focus', () => {
+    const route = (window.location.hash.slice(1) || '').split('/')[0];
+    if (route === 'seats' && state.currentSchedule) {
+      loadSeatSelection(state.currentSchedule.schedule_id, true);
+    }
   });
 
   document.getElementById('passenger-payment-form')?.addEventListener('submit', handlePassengerPaymentSubmit);

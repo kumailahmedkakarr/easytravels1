@@ -25,7 +25,17 @@ function createTicketAccessService({ store, smsService, portalLookup = null, now
   const getNowMs = () => Number(now());
   const getNowIso = () => new Date(getNowMs()).toISOString();
 
-  async function recordAudit({ eventType, actorType, actorId = null, bookingId = null, ipAddress = null, details = null }) {
+  async function recordAudit({
+    eventType,
+    actorType,
+    actorId = null,
+    companyId = null,
+    entityType = null,
+    entityId = null,
+    bookingId = null,
+    ipAddress = null,
+    details = null,
+  }) {
     if (!store || typeof store.addAuditLog !== 'function') return;
     try {
       await store.addAuditLog({
@@ -33,6 +43,9 @@ function createTicketAccessService({ store, smsService, portalLookup = null, now
         eventType,
         actorType,
         actorId,
+        companyId,
+        entityType,
+        entityId,
         bookingId,
         ipAddress,
         details,

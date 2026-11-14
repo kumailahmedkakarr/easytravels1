@@ -11,6 +11,9 @@ module.exports = (adminAuth) => ({
       company: ctx.admin.company || 'All',
       terminal: ctx.admin.terminal || 'All',
       phone: ctx.admin.phone || '',
+      companyIds: ctx.admin.companyIds || [],
+      companyNames: ctx.admin.companyNames || [],
+      permissions: ctx.admin.permissions || {},
     },
   }),
 });

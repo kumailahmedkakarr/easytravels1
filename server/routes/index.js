@@ -9,16 +9,16 @@ function buildApiRouter({ adminAuth, bookingService, adminService, store, auth, 
   const busCtl = require('../controllers/bus.controller')(bookingService);
   const carCtl = require('../controllers/car.controller')(bookingService);
   const bookingCtl = require('../controllers/booking.controller')(bookingService);
-  const adminCtl = require('../controllers/admin.controller')(adminService, bookingService, adminAuth, ticketAccess);
+  const adminCtl = require('../controllers/admin.controller')(adminService, bookingService, adminAuth, ticketAccess, store);
   const adminAuthCtl = require('../controllers/admin-auth.controller')(adminAuth);
   const contactCtl = require('../controllers/contact.controller')(store);
   const portalCtl = require('../controllers/portal.controller')(store, bookingService, ticketAccess);
   const ticketCtl = ticketAccess ? require('../controllers/ticket.controller')(ticketAccess, portalCtl) : null;
 
-  const { requireAdmin } = auth;
-  const strict = rateLimit({ windowMs: 60_000, max: 25 });          // lookups, cancel, contact form
-  const loginLimit = rateLimit({ windowMs: 60_000, max: 10 });      // login & auth brute-force guard
-  const otpReqLimit = rateLimit({ windowMs: 15 * 60_000, max: 12 }); // OTP SMS request guard per IP
+  const { requireAdmin, requirePermission, requireAnyPermission, requireSuperAdmin } = auth;
+  const strict = rateLimit({ windowMs: 60_000, max: 25 });            // lookups, cancel, contact form
+  const loginLimit = rateLimit({ windowMs: 60_000, max: 10 });        // login & auth brute-force guard
+  const otpReqLimit = rateLimit({ windowMs: 15 * 60_000, max: 12 });  // OTP SMS request guard per IP
   const otpVerifyLimit = rateLimit({ windowMs: 15 * 60_000, max: 20 }); // OTP code verification guard per IP
   const general = rateLimit(config.rateLimit);
 
@@ -39,6 +39,11 @@ function buildApiRouter({ adminAuth, bookingService, adminService, store, auth, 
     };
   });
   api.get('/meta', busCtl.meta);
+
+  // Public multi-company catalog & real-time client configuration (safe anon keys only)
+  api.get('/realtime/config', portalCtl.realtimeConfig);
+  api.get('/companies', portalCtl.companies);
+  api.get('/bus-types', portalCtl.busTypes);
 
   // Portal SPA routes
   api.get('/routes/popular', portalCtl.popularRoutes);
@@ -83,55 +88,92 @@ function buildApiRouter({ adminAuth, bookingService, adminService, store, auth, 
 
   api.post('/contact', strict, contactCtl.send);
 
-  // Admin panel API (admin login required)
+  // Admin panel API (authenticated & permission-enforced)
   api.post('/admin/login', loginLimit, adminAuthCtl.login);
   api.get('/admin/me', requireAdmin, adminAuthCtl.me);
   api.get('/admin/stats', requireAdmin, adminCtl.stats);
-  api.get('/admin/bookings', requireAdmin, adminCtl.bookings);
-  api.get('/admin/audit-logs', requireAdmin, adminCtl.auditLogs);
-  api.get('/admin/routes', requireAdmin, adminCtl.routes);
+
+  // Bookings & Manifest
+  api.get('/admin/bookings', requirePermission('view_bookings'), adminCtl.bookings);
+  api.patch('/admin/bookings/:id/cancel', requirePermission('cancel_bookings'), adminCtl.cancel);
+  api.patch('/admin/bookings/:id/status', requirePermission('approve_bookings'), adminCtl.updateStatus);
+  api.patch('/admin/bookings/:id/phone', requirePermission('approve_bookings'), adminCtl.updateBookingPhone);
+  api.post('/admin/bookings/:id/verify-passenger', requirePermission('approve_bookings'), adminCtl.verifyPassenger);
+  api.delete('/admin/bookings/:id', requirePermission('cancel_bookings'), adminCtl.deleteBooking);
+
+  // Payments Verification Ledger
+  api.get('/admin/payments', requirePermission('view_payments'), adminCtl.listPayments);
+  api.patch('/admin/payments/:bookingId/verify', requirePermission('verify_payments'), adminCtl.updatePaymentStatus);
+
+  // Reports, Audit Logs & Inbox
+  api.get('/admin/reports', requirePermission('view_reports'), adminCtl.reports);
+  api.get('/admin/audit-logs', requirePermission('view_audit_logs'), adminCtl.auditLogs);
   api.get('/admin/messages', requireAdmin, adminCtl.messages);
-  api.patch('/admin/bookings/:id/cancel', requireAdmin, adminCtl.cancel);
-  api.patch('/admin/bookings/:id/status', requireAdmin, adminCtl.updateStatus);
-  api.patch('/admin/bookings/:id/phone', requireAdmin, adminCtl.updateBookingPhone);
-  api.post('/admin/bookings/:id/verify-passenger', requireAdmin, adminCtl.verifyPassenger);
-  api.delete('/admin/bookings/:id', requireAdmin, adminCtl.deleteBooking);
 
-  // Sub-Admins / Terminal Managers CRUD
-  api.get('/admin/subadmins', requireAdmin, adminCtl.listSubAdmins);
-  api.post('/admin/subadmins', requireAdmin, adminCtl.createSubAdmin);
-  api.put('/admin/subadmins/:id', requireAdmin, adminCtl.updateSubAdmin);
-  api.delete('/admin/subadmins/:id', requireAdmin, adminCtl.deleteSubAdmin);
+  // Sub-Admins / Staff & Permission Matrix
+  api.get('/admin/subadmins', requirePermission('manage_staff'), adminCtl.listSubAdmins);
+  api.post('/admin/subadmins', requirePermission('manage_staff'), adminCtl.createSubAdmin);
+  api.put('/admin/subadmins/:id', requirePermission('manage_staff'), adminCtl.updateSubAdmin);
+  api.delete('/admin/subadmins/:id', requirePermission('manage_staff'), adminCtl.deleteSubAdmin);
+  api.put('/admin/subadmins/:id/companies', requireSuperAdmin, adminCtl.assignSubAdminCompanies);
+  api.get('/admin/permissions', requirePermission('manage_staff'), adminCtl.listPermissionsCatalog);
+  api.put('/admin/subadmins/:id/permissions', requireSuperAdmin, adminCtl.updateSubAdminPermissions);
 
-  // Companies (Operators) CRUD
-  api.get('/admin/companies', requireAdmin, adminCtl.listCompanies);
-  api.post('/admin/companies', requireAdmin, adminCtl.createCompany);
-  api.put('/admin/companies/:id', requireAdmin, adminCtl.updateCompany);
-  api.delete('/admin/companies/:id', requireAdmin, adminCtl.deleteCompany);
+  // Companies (Operators) CRUD & Reports
+  api.get('/admin/companies', requireAnyPermission(['view_companies', 'manage_companies']), adminCtl.listCompanies);
+  api.post('/admin/companies', requireSuperAdmin, adminCtl.createCompany);
+  api.put('/admin/companies/:id', requirePermission('manage_companies'), adminCtl.updateCompany);
+  api.patch('/admin/companies/:id/status', requirePermission('manage_companies'), adminCtl.setCompanyStatus);
+  api.delete('/admin/companies/:id', requireSuperAdmin, adminCtl.deleteCompany);
+  api.get('/admin/companies/:id/report', requireAnyPermission(['view_companies', 'view_reports']), adminCtl.companyReport);
 
   // Terminals CRUD
-  api.get('/admin/terminals', requireAdmin, adminCtl.listTerminals);
-  api.post('/admin/terminals', requireAdmin, adminCtl.createTerminal);
-  api.put('/admin/terminals/:id', requireAdmin, adminCtl.updateTerminal);
-  api.delete('/admin/terminals/:id', requireAdmin, adminCtl.deleteTerminal);
+  api.get('/admin/terminals', requireAnyPermission(['view_companies', 'view_schedules']), adminCtl.listTerminals);
+  api.post('/admin/terminals', requireAnyPermission(['manage_companies', 'manage_schedules']), adminCtl.createTerminal);
+  api.put('/admin/terminals/:id', requireAnyPermission(['manage_companies', 'manage_schedules']), adminCtl.updateTerminal);
+  api.delete('/admin/terminals/:id', requireAnyPermission(['manage_companies', 'manage_schedules']), adminCtl.deleteTerminal);
 
-  // Buses Fleet CRUD
-  api.get('/admin/buses', requireAdmin, adminCtl.listBuses);
-  api.post('/admin/buses', requireAdmin, adminCtl.createBus);
-  api.put('/admin/buses/:id', requireAdmin, adminCtl.updateBus);
-  api.delete('/admin/buses/:id', requireAdmin, adminCtl.deleteBus);
+  // Bus Types
+  api.get('/admin/bus-types', requireAdmin, adminCtl.listBusTypes);
+  api.post('/admin/bus-types', requireSuperAdmin, adminCtl.createBusType);
+  api.delete('/admin/bus-types/:id', requireSuperAdmin, adminCtl.deleteBusType);
+
+  // Buses Fleet CRUD & History
+  api.get('/admin/buses', requireAnyPermission(['view_buses', 'add_buses', 'edit_buses']), adminCtl.listBuses);
+  api.post('/admin/buses', requirePermission('add_buses'), adminCtl.createBus);
+  api.put('/admin/buses/:id', requirePermission('edit_buses'), adminCtl.updateBus);
+  api.get('/admin/buses/:id/history', requirePermission('view_buses'), adminCtl.busHistory);
+  api.delete('/admin/buses/:id', requirePermission('delete_buses'), adminCtl.deleteBus);
+
+  // Visual Seat Layouts & Per-Seat Status
+  api.get('/admin/seat-layouts', requireAnyPermission(['manage_seat_layouts', 'manage_seat_availability', 'view_buses']), adminCtl.listSeatLayouts);
+  api.get('/admin/seat-layouts/:id', requireAnyPermission(['manage_seat_layouts', 'manage_seat_availability', 'view_buses']), adminCtl.getSeatLayout);
+  api.post('/admin/seat-layouts', requirePermission('manage_seat_layouts'), adminCtl.createSeatLayout);
+  api.put('/admin/seat-layouts/:id', requirePermission('manage_seat_layouts'), adminCtl.updateSeatLayout);
+  api.patch('/admin/seat-layouts/:id/seats/:seatId/status', requirePermission('manage_seat_availability'), adminCtl.updateSeatStatus);
+  api.delete('/admin/seat-layouts/:id', requirePermission('manage_seat_layouts'), adminCtl.deleteSeatLayout);
+
+  // Routes & Ordered Stops CRUD
+  api.get('/admin/routes', requireAnyPermission(['view_schedules', 'manage_schedules']), adminCtl.routes);
+  api.post('/admin/routes', requirePermission('manage_schedules'), adminCtl.createRoute);
+  api.put('/admin/routes/:id', requirePermission('manage_schedules'), adminCtl.updateRoute);
+  api.delete('/admin/routes/:id', requirePermission('manage_schedules'), adminCtl.deleteRoute);
 
   // Schedules (Trips) CRUD
-  api.get('/admin/schedules', requireAdmin, adminCtl.listSchedules);
-  api.post('/admin/schedules', requireAdmin, adminCtl.createSchedule);
-  api.put('/admin/schedules/:id', requireAdmin, adminCtl.updateSchedule);
-  api.delete('/admin/schedules/:id', requireAdmin, adminCtl.deleteSchedule);
+  api.get('/admin/schedules', requireAnyPermission(['view_schedules', 'manage_schedules']), adminCtl.listSchedules);
+  api.post('/admin/schedules', requirePermission('manage_schedules'), adminCtl.createSchedule);
+  api.put('/admin/schedules/:id', requirePermission('manage_schedules'), adminCtl.updateSchedule);
+  api.delete('/admin/schedules/:id', requirePermission('manage_schedules'), adminCtl.deleteSchedule);
 
   // Cars CRUD
   api.get('/admin/cars', requireAdmin, adminCtl.listCars);
-  api.post('/admin/cars', requireAdmin, adminCtl.createCar);
-  api.put('/admin/cars/:id', requireAdmin, adminCtl.updateCar);
-  api.delete('/admin/cars/:id', requireAdmin, adminCtl.deleteCar);
+  api.post('/admin/cars', requirePermission('manage_settings'), adminCtl.createCar);
+  api.put('/admin/cars/:id', requirePermission('manage_settings'), adminCtl.updateCar);
+  api.delete('/admin/cars/:id', requirePermission('manage_settings'), adminCtl.deleteCar);
+
+  // Global Platform Settings (Super Admin)
+  api.get('/admin/settings', requireAdmin, adminCtl.getSettings);
+  api.put('/admin/settings', requireSuperAdmin, adminCtl.saveSettings);
 
   const root = new Router();
   root.use('/api', api, general);

@@ -3,12 +3,22 @@
 const crypto = require('crypto');
 const config = require('../config');
 const { HttpError, badRequest, unauthorized, notFound, conflict, forbidden } = require('../utils/errors');
-const { phoneKey, maskPhone } = require('../utils/phone');
+const { phoneKey } = require('../utils/phone');
 const { isPast, todayPk } = require('../utils/dates');
 const { isCustomerOwner, canDownloadTicket, sanitizePublicBookingSummary, isValidPkPhone } = require('../utils/ticket-security');
 const logger = require('../utils/logger');
+const {
+  DEFAULT_BUS_TYPES,
+  DEFAULT_COMPANIES,
+  DEFAULT_ROUTES,
+  DEFAULT_SEAT_LAYOUTS,
+  DEFAULT_BUSES,
+  DEFAULT_SCHEDULES,
+  DEFAULT_CARS,
+  buildSeatsFromLayout,
+} = require('../data/default-platform-seed');
 
-// In-memory cache & fallback store
+// In-memory cache & fallback store (when currentStore is null in standalone unit tests)
 const users = [];
 const seatLocks = new Map(); // key: `${scheduleId}|${seatId}` -> { userId, expiresAt }
 const portalBookings = [];
@@ -73,69 +83,17 @@ function getMemBooking(id) {
   return portalBookings.find((b) => String(b.id || '').toUpperCase() === clean || String(b.booking_ref || '').toUpperCase() === clean) || null;
 }
 
-// 2D Cars dataset - Toyota Corolla GLi, Toyota Corolla Grande, Toyota Fielder (4 passengers)
-const CARS = [
-  {
-    car_id: 'car-1',
-    model: 'Toyota Corolla GLi',
-    type: 'Sedan (AC)',
-    seats: 4,
-    luggage_allowance: 'One luggage item per passenger',
-    departure_note: 'Departure time is not fixed. The journey will be scheduled once the vehicle is fully booked.',
-    fares: {
-      khuzdar: { route: 'Quetta ⇄ Khuzdar', frontSeat: 8500, backSeat: 7500, completeCar: 30000 },
-      sukkur: { route: 'Quetta ⇄ Sukkur', frontSeat: 11000, backSeat: 10000, completeCar: 40000 },
-    },
-    daily_rate: 7500,
-    image_2d_url: '/assets/images/corolla-gli.jpg',
-    features: ['Chilled AC', '4 Passengers', 'Spacious Trunk', 'Verified Highway Chauffeur', '1 Luggage Item / Passenger'],
-    available: true,
-  },
-  {
-    car_id: 'car-2',
-    model: 'Toyota Corolla Grande',
-    type: 'Executive Sedan',
-    seats: 4,
-    luggage_allowance: 'One luggage item per passenger',
-    departure_note: 'Departure time is not fixed. The journey will be scheduled once the vehicle is fully booked.',
-    fares: {
-      khuzdar: { route: 'Quetta ⇄ Khuzdar', frontSeat: 8500, backSeat: 7500, completeCar: 30000 },
-      sukkur: { route: 'Quetta ⇄ Sukkur', frontSeat: 11000, backSeat: 10000, completeCar: 40000 },
-    },
-    daily_rate: 7500,
-    image_2d_url: '/assets/images/corolla-grande.jpg',
-    features: ['Sunroof', 'Leather Upholstery', 'Smooth Motorway Ride', 'Chilled Dual AC', '1 Luggage Item / Passenger'],
-    available: true,
-  },
-  {
-    car_id: 'car-3',
-    model: 'Toyota Fielder',
-    type: 'Estate / Wagon',
-    seats: 4,
-    luggage_allowance: 'One luggage item per passenger',
-    departure_note: 'Departure time is not fixed. The journey will be scheduled once the vehicle is fully booked.',
-    fares: {
-      khuzdar: { route: 'Quetta ⇄ Khuzdar', frontSeat: 8500, backSeat: 7500, completeCar: 30000 },
-      sukkur: { route: 'Quetta ⇄ Sukkur', frontSeat: 11000, backSeat: 10000, completeCar: 40000 },
-    },
-    daily_rate: 7500,
-    image_2d_url: '/assets/images/toyota-fielder.jpg',
-    features: ['Extra Luggage Boot', 'Fuel Efficient', 'Chilled AC', 'Ideal for Family & Business', '1 Luggage Item / Passenger'],
-    available: true,
-  },
-];
+const CARS = DEFAULT_CARS;
 
-// Popular routes
 const POPULAR_ROUTES = [
-  { id: 'r1', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Sleeper', bus_type: 'Sleeper Bus', layout: '2x1', price: 4500, operator: 'Al Munir Royal Coach', departure_time: '07:30 AM', image: '/assets/images/sleeper-bus.jpg' },
-  { id: 'r2', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Sleeper', bus_type: 'Sleeper Bus', layout: '2x1', price: 4500, operator: 'Al Munir Royal Coach', departure_time: '04:30 PM', image: '/assets/images/sleeper-bus.jpg' },
+  { id: 'r1', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Sleeper', bus_type: 'Sleeper Bus', layout: '2x1', price: 4500, operator: 'Al Munir', departure_time: '07:30 AM', image: '/assets/images/sleeper-bus.jpg' },
+  { id: 'r2', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Sleeper', bus_type: 'Sleeper Bus', layout: '2x1', price: 4500, operator: 'Al Munir', departure_time: '04:30 PM', image: '/assets/images/sleeper-bus.jpg' },
   { id: 'r3', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Business Class', bus_type: 'Business Class', layout: '2x2', price: 3500, operator: 'Shandar Daiwoo', departure_time: '07:30 AM', image: '/assets/images/business-bus.jpg' },
   { id: 'r4', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Business Class', bus_type: 'Business Class', layout: '2x2', price: 3500, operator: 'Shandar Daiwoo', departure_time: '04:30 PM', image: '/assets/images/business-bus.jpg' },
-  { id: 'r5', from: 'Karachi', to: 'Quetta', via: 'Khuzdar', category: 'Sleeper', bus_type: 'Sleeper Bus', layout: '2x1', price: 4500, operator: 'Al Munir Royal Coach', departure_time: '07:30 AM', image: '/assets/images/sleeper-bus.jpg' },
+  { id: 'r5', from: 'Karachi', to: 'Quetta', via: 'Khuzdar', category: 'Sleeper', bus_type: 'Sleeper Bus', layout: '2x1', price: 4500, operator: 'Al Munir', departure_time: '07:30 AM', image: '/assets/images/sleeper-bus.jpg' },
   { id: 'r6', from: 'Karachi', to: 'Quetta', via: 'Khuzdar', category: 'Business Class', bus_type: 'Business Class', layout: '2x2', price: 3500, operator: 'Shandar Daiwoo', departure_time: '04:30 PM', image: '/assets/images/business-bus.jpg' },
 ];
 
-// Bus Facilities specification
 const BUS_FACILITIES = [
   { id: 'tv', name: 'LED TV', nameUr: 'ایل ای ڈی ٹی وی', icon: 'tv', desc: 'In-coach entertainment screen' },
   { id: 'ac', name: 'Air Conditioning (AC)', nameUr: 'ایئر کنڈیشننگ (AC)', icon: 'snowflake', desc: 'Chilled climate control' },
@@ -144,117 +102,7 @@ const BUS_FACILITIES = [
   { id: 'luggage', name: 'Luggage Facility', nameUr: 'سامان کی سہولت', icon: 'suitcase', desc: 'Secure boot compartment up to 20kg free' },
 ];
 
-// Schedules template pool - Quetta → Khuzdar → Karachi (Morning 7:30 AM, Evening 4:30 PM)
-const SCHEDULES = [
-  {
-    schedule_id: 'sch-101',
-    operator: 'Al Munir Royal Coach',
-    bus_name: 'Al Munir Royal Sleeper (Morning)',
-    category: 'Sleeper',
-    seat_layout: '2x1',
-    bus_type: 'Sleeper Bus',
-    from_city: 'Quetta',
-    to_city: 'Karachi',
-    via: 'Khuzdar',
-    from_terminal: 'Saryab Road Terminal, Quetta',
-    to_terminal: 'Cantt Station Terminal, Karachi',
-    departure_time: '07:30 AM',
-    arrival_time: '06:30 PM',
-    ticket_price: 4500,
-    seats_available: 16,
-    facilities: BUS_FACILITIES,
-  },
-  {
-    schedule_id: 'sch-102',
-    operator: 'Al Munir Royal Coach',
-    bus_name: 'Al Munir Royal Sleeper (Evening)',
-    category: 'Sleeper',
-    seat_layout: '2x1',
-    bus_type: 'Sleeper Bus',
-    from_city: 'Quetta',
-    to_city: 'Karachi',
-    via: 'Khuzdar',
-    from_terminal: 'Zarghoon Road Terminal, Quetta',
-    to_terminal: 'Sohrab Goth Terminal, Karachi',
-    departure_time: '04:30 PM',
-    arrival_time: '04:00 AM',
-    ticket_price: 4500,
-    seats_available: 14,
-    facilities: BUS_FACILITIES,
-  },
-  {
-    schedule_id: 'sch-103',
-    operator: 'Shandar Daiwoo',
-    bus_name: 'Shandar Business Class (Morning)',
-    category: 'Business Class',
-    seat_layout: '2x2',
-    bus_type: 'Business Class',
-    from_city: 'Quetta',
-    to_city: 'Karachi',
-    via: 'Khuzdar',
-    from_terminal: 'Saryab Road Terminal, Quetta',
-    to_terminal: 'Saddar Terminal, Karachi',
-    departure_time: '07:30 AM',
-    arrival_time: '06:30 PM',
-    ticket_price: 3500,
-    seats_available: 22,
-    facilities: BUS_FACILITIES,
-  },
-  {
-    schedule_id: 'sch-104',
-    operator: 'Shandar Daiwoo',
-    bus_name: 'Shandar Business Class (Evening)',
-    category: 'Business Class',
-    seat_layout: '2x2',
-    bus_type: 'Business Class',
-    from_city: 'Quetta',
-    to_city: 'Karachi',
-    via: 'Khuzdar',
-    from_terminal: 'Saryab Road Terminal, Quetta',
-    to_terminal: 'Saddar Terminal, Karachi',
-    departure_time: '04:30 PM',
-    arrival_time: '03:30 AM',
-    ticket_price: 3500,
-    seats_available: 20,
-    facilities: BUS_FACILITIES,
-  },
-  {
-    schedule_id: 'sch-105',
-    operator: 'Al Munir Royal Coach',
-    bus_name: 'Al Munir Royal Sleeper (Return Morning)',
-    category: 'Sleeper',
-    seat_layout: '2x1',
-    bus_type: 'Sleeper Bus',
-    from_city: 'Karachi',
-    to_city: 'Quetta',
-    via: 'Khuzdar',
-    from_terminal: 'Cantt Station Terminal, Karachi',
-    to_terminal: 'Saryab Road Terminal, Quetta',
-    departure_time: '07:30 AM',
-    arrival_time: '06:30 PM',
-    ticket_price: 4500,
-    seats_available: 18,
-    facilities: BUS_FACILITIES,
-  },
-  {
-    schedule_id: 'sch-106',
-    operator: 'Shandar Daiwoo',
-    bus_name: 'Shandar Business Class (Return Evening)',
-    category: 'Business Class',
-    seat_layout: '2x2',
-    bus_type: 'Business Class',
-    from_city: 'Karachi',
-    to_city: 'Quetta',
-    via: 'Khuzdar',
-    from_terminal: 'Sohrab Goth Terminal, Karachi',
-    to_terminal: 'Zarghoon Road Terminal, Quetta',
-    departure_time: '04:30 PM',
-    arrival_time: '03:30 AM',
-    ticket_price: 3500,
-    seats_available: 24,
-    facilities: BUS_FACILITIES,
-  },
-];
+const SCHEDULES = DEFAULT_SCHEDULES.map((s) => ({ ...s, facilities: BUS_FACILITIES }));
 
 // Seed default demo user for instant customer testing
 const demoSalt = crypto.randomBytes(16).toString('hex');
@@ -271,15 +119,107 @@ const demoUser = {
 };
 users.push(demoUser);
 
+async function getLiveCatalog() {
+  if (!currentStore) {
+    return {
+      companies: DEFAULT_COMPANIES,
+      buses: DEFAULT_BUSES,
+      schedules: SCHEDULES,
+      routes: DEFAULT_ROUTES,
+      layouts: DEFAULT_SEAT_LAYOUTS,
+      busTypes: DEFAULT_BUS_TYPES,
+      cars: CARS,
+    };
+  }
+  const [companies, buses, schedules, routes, layouts, busTypes, cars] = await Promise.all([
+    typeof currentStore.listCompanies === 'function' ? currentStore.listCompanies() : Promise.resolve(DEFAULT_COMPANIES),
+    typeof currentStore.listBuses === 'function' ? currentStore.listBuses() : Promise.resolve(DEFAULT_BUSES),
+    typeof currentStore.listSchedules === 'function' ? currentStore.listSchedules() : Promise.resolve(SCHEDULES),
+    typeof currentStore.listRoutes === 'function' ? currentStore.listRoutes() : Promise.resolve(DEFAULT_ROUTES),
+    typeof currentStore.listSeatLayouts === 'function' ? currentStore.listSeatLayouts() : Promise.resolve(DEFAULT_SEAT_LAYOUTS),
+    typeof currentStore.listBusTypes === 'function' ? currentStore.listBusTypes() : Promise.resolve(DEFAULT_BUS_TYPES),
+    typeof currentStore.listCars === 'function' ? currentStore.listCars() : Promise.resolve(CARS),
+  ]);
+  return { companies, buses, schedules, routes, layouts, busTypes, cars };
+}
 
-// Generates the seats layout dynamically according to category and layout rules
-async function buildSeatMap(schedule, currentUserId, travelDate) {
-  const seats = [];
+function matchCompanyForRecord(rec, companies) {
+  if (!rec) return null;
+  if (rec.companyId) {
+    const byId = companies.find((c) => c.id === rec.companyId);
+    if (byId) return byId;
+  }
+  const op = String(rec.operator || rec.operatorName || '').trim().toLowerCase();
+  if (!op) return null;
+  return companies.find((c) => c.name.toLowerCase() === op || op.includes(c.name.toLowerCase()) || c.name.toLowerCase().includes(op)) || null;
+}
+
+function scheduleMatchesCities(s, from, to, routeObj) {
+  const f = from ? String(from).trim().toLowerCase() : '';
+  const t = to ? String(to).trim().toLowerCase() : '';
+  const stops = routeObj && Array.isArray(routeObj.stops) ? routeObj.stops.map((st) => String(st.cityName || '').toLowerCase()) : [];
+
+  if (f) {
+    const fromMatch = String(s.from_city || '').toLowerCase() === f
+      || (s.via && String(s.via).toLowerCase().includes(f))
+      || (stops.length > 1 && stops.slice(0, -1).includes(f));
+    if (!fromMatch) return false;
+  }
+  if (t) {
+    const toMatch = String(s.to_city || '').toLowerCase() === t
+      || (s.via && String(s.via).toLowerCase().includes(t))
+      || (stops.length > 1 && stops.slice(1).includes(t));
+    if (!toMatch) return false;
+  }
+  if (f && t && stops.length > 1) {
+    const fi = stops.indexOf(f);
+    const ti = stops.indexOf(t);
+    if (fi !== -1 && ti !== -1 && fi >= ti) return false;
+  }
+  return true;
+}
+
+async function resolveSeatLayoutForSchedule(schedule, bus = null) {
+  const layoutId = (schedule && schedule.seatLayoutId) || (bus && bus.seatLayoutId) || null;
+  if (currentStore) {
+    if (layoutId && typeof currentStore.getSeatLayout === 'function') {
+      const found = await currentStore.getSeatLayout(layoutId);
+      if (found) return found;
+    }
+    if (bus && bus.id && typeof currentStore.getSeatLayoutByBusId === 'function') {
+      const foundByBus = await currentStore.getSeatLayoutByBusId(bus.id);
+      if (foundByBus) return foundByBus;
+    }
+  }
+  return DEFAULT_SEAT_LAYOUTS.find((l) => l.id === layoutId || (bus && l.busId === bus.id)) || null;
+}
+
+function normalizeFacilities(list) {
+  if (!Array.isArray(list) || !list.length) return BUS_FACILITIES;
+  return list.map((item) => {
+    if (typeof item === 'object' && item !== null) return item;
+    const match = BUS_FACILITIES.find((f) => f.name.toLowerCase().includes(String(item).toLowerCase()) || String(item).toLowerCase().includes(f.id));
+    return match || { id: String(item).toLowerCase().replace(/\W+/g, '-'), name: String(item), nameUr: String(item), icon: 'check', desc: String(item) };
+  });
+}
+
+function computeSeatFare(seat, schedule) {
+  if (seat && seat.fareOverride != null && Number.isFinite(Number(seat.fareOverride))) {
+    return Number(seat.fareOverride);
+  }
+  const catFares = schedule && schedule.categoryFares && typeof schedule.categoryFares === 'object' ? schedule.categoryFares : {};
+  if (seat && seat.category && catFares[seat.category] != null && Number.isFinite(Number(catFares[seat.category]))) {
+    return Number(catFares[seat.category]);
+  }
+  return Number((schedule && schedule.ticket_price) || 4000);
+}
+
+// Generates the seats layout dynamically from configured bus_seat_layouts or schedule fallback
+async function buildSeatMap(schedule, currentUserId, travelDate, bus = null, explicitLayout = null) {
   const now = Date.now();
-  const isSleeper = schedule.category === 'Sleeper';
-  const is2x1 = schedule.seat_layout === '2x1';
   const dateKey = travelDate || todayPk();
   const slotKey = `bus_${schedule.schedule_id}_${dateKey}`;
+  const layout = explicitLayout || (await resolveSeatLayoutForSchedule(schedule, bus));
 
   // Read locks from store or map
   let activeLocks = [];
@@ -296,12 +236,12 @@ async function buildSeatMap(schedule, currentUserId, travelDate) {
   try {
     if (currentStore && currentStore.takenSeats) {
       const slotSeats = await currentStore.takenSeats(slotKey);
-      slotSeats.forEach((s) => bookedSeatSet.add(String(s)));
+      slotSeats.forEach((s) => bookedSeatSet.add(String(s).trim().toUpperCase()));
     }
     if (!currentStore) {
       for (const b of portalBookings) {
-        if (b.type === 'bus' && b.status !== 'Cancelled' && b.status !== 'Rejected' && (b.date === dateKey || b.travel_date === dateKey) && Array.isArray(b.seats)) {
-          b.seats.forEach((s) => bookedSeatSet.add(String(s)));
+        if (b.type === 'bus' && b.status !== 'Cancelled' && b.status !== 'Rejected' && b.scheduleId === schedule.schedule_id && (b.date === dateKey || b.travel_date === dateKey) && Array.isArray(b.seats)) {
+          b.seats.forEach((s) => bookedSeatSet.add(String(s).trim().toUpperCase()));
         }
       }
     }
@@ -309,76 +249,108 @@ async function buildSeatMap(schedule, currentUserId, travelDate) {
     // ignore
   }
 
-  const rowsCount = isSleeper ? 6 : (is2x1 ? 8 : 8);
-
-  for (let r = 1; r <= rowsCount; r++) {
-    if (isSleeper) {
-      const cols = is2x1 ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D'];
-      cols.forEach((col) => {
-        ['L', 'U'].forEach((berth) => {
-          const seatId = `${r}${col}-${berth}`;
-          let status = 'Available';
-
-          if ((r === 1 && col === 'A') || (r === 3 && col === 'B' && berth === 'U') || bookedSeatSet.has(seatId)) {
-            status = 'Booked';
-          }
-
-          const lockKey = `${schedule.schedule_id}|${seatId}`;
-          const storeLock = activeLocks.find((l) => l.seatId === seatId || l.lockKey === lockKey);
-          const memLock = seatLocks.get(lockKey);
-          const lock = storeLock || memLock;
-
-          if (lock) {
-            if (lock.expiresAt > now) {
-              status = currentUserId && lock.userId === currentUserId ? 'Mine' : 'Held';
-            } else {
-              seatLocks.delete(lockKey);
-            }
-          }
-
-          seats.push({
-            seat_id: seatId,
-            seat_number: seatId,
-            seat_type: berth === 'L' ? 'Lower Berth' : 'Upper Berth',
-            row_no: r,
-            seat_status: status,
-          });
-        });
-      });
-    } else {
-      const cols = is2x1 ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D'];
-      cols.forEach((col) => {
-        const seatId = `${r}${col}`;
-        let status = 'Available';
-        if ((r === 1 && col === 'A') || (r === 2 && col === 'C') || bookedSeatSet.has(seatId)) {
-          status = 'Booked';
-        }
-
-        const lockKey = `${schedule.schedule_id}|${seatId}`;
-        const storeLock = activeLocks.find((l) => l.seatId === seatId || l.lockKey === lockKey);
-        const memLock = seatLocks.get(lockKey);
-        const lock = storeLock || memLock;
-
-        if (lock) {
-          if (lock.expiresAt > now) {
-            status = currentUserId && lock.userId === currentUserId ? 'Mine' : 'Held';
-          } else {
-            seatLocks.delete(lockKey);
-          }
-        }
-
-        seats.push({
-          seat_id: seatId,
-          seat_number: seatId,
-          seat_type: col === 'A' || col === cols[cols.length - 1] ? 'Window' : 'Aisle',
-          row_no: r,
-          seat_status: status,
-        });
-      });
+  const resolveLockStatus = (seatId, baseStatus) => {
+    if (baseStatus && ['Unavailable', 'Maintenance', 'Reserved', 'Booked'].includes(baseStatus)) {
+      return baseStatus;
     }
+    if (bookedSeatSet.has(String(seatId).toUpperCase())) {
+      return 'Booked';
+    }
+    const lockKey = `${schedule.schedule_id}|${seatId}`;
+    const storeLock = activeLocks.find((l) => String(l.seatId).toUpperCase() === String(seatId).toUpperCase() || l.lockKey === lockKey);
+    const memLock = seatLocks.get(lockKey);
+    const lock = storeLock || memLock;
+    if (lock) {
+      if (lock.expiresAt > now) {
+        return currentUserId && String(lock.userId) === String(currentUserId) ? 'Mine' : 'Held';
+      }
+      seatLocks.delete(lockKey);
+    }
+    return baseStatus === 'Temporarily Locked' ? 'Held' : (baseStatus || 'Available');
+  };
+
+  if (layout && Array.isArray(layout.seats) && layout.seats.length > 0) {
+    const seats = layout.seats.map((s) => {
+      const seatId = String(s.seatNumber).trim().toUpperCase();
+      const seatStatus = resolveLockStatus(seatId, s.status);
+      const unitFare = computeSeatFare(s, schedule);
+      const berthLabel = s.deck === 'upper' ? 'Upper Berth' : (s.deck === 'lower' ? 'Lower Berth' : (s.positionType === 'window' ? 'Window' : (s.positionType === 'aisle' ? 'Aisle' : 'Middle')));
+      return {
+        id: s.id,
+        seat_id: seatId,
+        seat_number: seatId,
+        seat_type: berthLabel,
+        category: s.category || 'Standard',
+        position_type: s.positionType || 'window',
+        row_no: Number(s.rowNo) || 1,
+        col_no: Number(s.colNo) || 1,
+        deck: s.deck || 'main',
+        fare_override: s.fareOverride != null ? Number(s.fareOverride) : null,
+        unit_fare: unitFare,
+        lock_reason: s.lockReason || null,
+        seat_status: seatStatus,
+      };
+    });
+
+    return {
+      layout_id: layout.id,
+      layout_name: layout.name,
+      arrangement: layout.arrangement || schedule.seat_layout || '2x2',
+      rows_count: Number(layout.rowsCount) || 8,
+      cols_count: Number(layout.colsCount) || 4,
+      aisle_after_cols: Array.isArray(layout.aisleAfterCols) ? layout.aisleAfterCols : [2],
+      driver_position: layout.driverPosition || 'left',
+      door_position: layout.doorPosition || 'left',
+      has_upper_deck: Boolean(layout.hasUpperDeck),
+      front_label: (layout.config && layout.config.frontLabel) || "Driver's Cabin",
+      category_fares: schedule.categoryFares || {},
+      bus_category: schedule.category,
+      seat_layout: layout.arrangement || schedule.seat_layout,
+      total_seats: seats.length,
+      ticket_price: schedule.ticket_price,
+      seats,
+    };
   }
 
+  // Fallback legacy dynamic grid when no custom layout is linked
+  const isSleeper = /sleeper/i.test(String(schedule.category || ''));
+  const is2x1 = schedule.seat_layout === '2x1';
+  const rowsCount = isSleeper ? 6 : 8;
+  const cols = is2x1 ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D'];
+  const seats = buildSeatsFromLayout({
+    id: `fallback-${schedule.schedule_id}`,
+    busType: schedule.category || 'Business Class',
+    arrangement: schedule.seat_layout || '2x2',
+    rowsCount,
+    colsCount: cols.length,
+    aisleAfterCols: [2],
+    hasUpperDeck: isSleeper,
+  }).map((s) => ({
+    seat_id: s.seatNumber,
+    seat_number: s.seatNumber,
+    seat_type: s.deck === 'upper' ? 'Upper Berth' : (s.deck === 'lower' ? 'Lower Berth' : (s.positionType === 'window' ? 'Window' : 'Aisle')),
+    category: s.category,
+    position_type: s.positionType,
+    row_no: s.rowNo,
+    col_no: s.colNo,
+    deck: s.deck,
+    fare_override: null,
+    unit_fare: Number(schedule.ticket_price) || 4000,
+    seat_status: resolveLockStatus(s.seatNumber, 'Available'),
+  }));
+
   return {
+    layout_id: null,
+    layout_name: `${schedule.bus_name || schedule.operator} Layout`,
+    arrangement: schedule.seat_layout || '2x2',
+    rows_count: rowsCount,
+    cols_count: cols.length,
+    aisle_after_cols: [2],
+    driver_position: 'left',
+    door_position: 'left',
+    has_upper_deck: isSleeper,
+    front_label: "Driver's Cabin",
+    category_fares: schedule.categoryFares || {},
     bus_category: schedule.category,
     seat_layout: schedule.seat_layout,
     total_seats: seats.length,
@@ -400,69 +372,207 @@ const controller = {
     }
   },
 
+  // GET /api/realtime/config (public anon config only; never returns DB credentials or service role keys)
+  realtimeConfig: () => ({
+    enabled: Boolean(config.supabase && config.supabase.url && config.supabase.anonKey),
+    supabaseUrl: (config.supabase && config.supabase.url) || '',
+    supabaseAnonKey: (config.supabase && config.supabase.anonKey) || '',
+  }),
+
+  // GET /api/bus-types
+  async busTypes() {
+    const { busTypes } = await getLiveCatalog();
+    return busTypes.filter((bt) => (bt.status || 'Active') === 'Active');
+  },
+
+  // GET /api/companies?from=&to=&date=&type=
+  async companies(ctx) {
+    const { from, to, date, type } = (ctx && ctx.query) || {};
+    const { companies, buses, schedules, routes } = await getLiveCatalog();
+    const routeById = new Map(routes.map((r) => [r.id, r]));
+
+    const activeCompanies = companies.filter((c) => (c.status || 'Active') === 'Active');
+    const results = [];
+
+    for (const comp of activeCompanies) {
+      if (type && type !== 'all' && String(comp.type || '').toLowerCase() !== String(type).toLowerCase()) continue;
+
+      const compBuses = buses.filter(
+        (b) => (b.status || 'Active') === 'Active'
+          && (b.maintenanceStatus || 'Operational') !== 'Maintenance'
+          && (b.companyId === comp.id || String(b.operator || '').toLowerCase() === comp.name.toLowerCase()),
+      );
+
+      let compSchedules = schedules.filter((s) => {
+        if ((s.status || 'Active') !== 'Active') return false;
+        const belongs = s.companyId === comp.id || String(s.operator || '').toLowerCase() === comp.name.toLowerCase();
+        if (!belongs) return false;
+        if (s.busId) {
+          const bus = buses.find((b) => b.id === s.busId);
+          if (bus && ((bus.status || 'Active') !== 'Active' || bus.maintenanceStatus === 'Maintenance')) return false;
+        }
+        return true;
+      });
+
+      if (from || to) {
+        compSchedules = compSchedules.filter((s) => scheduleMatchesCities(s, from, to, s.routeId ? routeById.get(s.routeId) : null));
+      }
+      if (date) {
+        compSchedules = compSchedules.filter((s) => !s.scheduleDate || s.scheduleDate === 'daily' || s.scheduleDate === date);
+      }
+
+      if ((from || to) && compSchedules.length === 0) continue;
+
+      const fares = compSchedules.map((s) => Number(s.ticket_price)).filter((n) => Number.isFinite(n) && n > 0);
+      const busTypesSet = [...new Set(compBuses.map((b) => b.type).filter(Boolean))];
+      const facilitiesSet = new Map();
+      for (const b of compBuses) {
+        for (const fac of normalizeFacilities(b.facilities)) {
+          if (!facilitiesSet.has(fac.name)) facilitiesSet.set(fac.name, fac);
+        }
+      }
+
+      results.push({
+        id: comp.id,
+        name: comp.name,
+        type: comp.type || 'Bus Service',
+        phone: comp.phone || '',
+        email: comp.email || '',
+        cityHeadquarters: comp.cityHeadquarters || '',
+        address: comp.address || '',
+        logoUrl: comp.logoUrl || '',
+        description: comp.description || '',
+        busesCount: compBuses.length,
+        schedulesCount: compSchedules.length,
+        startingFare: fares.length ? Math.min(...fares) : null,
+        busTypes: busTypesSet,
+        facilities: facilitiesSet.size ? [...facilitiesSet.values()] : BUS_FACILITIES,
+      });
+    }
+
+    return results;
+  },
+
   // GET /api/routes/popular
-  popularRoutes: () => POPULAR_ROUTES,
+  async popularRoutes() {
+    const { companies, routes, schedules } = await getLiveCatalog();
+    const activeCompanyIds = new Set(companies.filter((c) => (c.status || 'Active') === 'Active').map((c) => c.id));
+    const cards = [];
+    for (const s of schedules) {
+      if ((s.status || 'Active') !== 'Active') continue;
+      if (s.companyId && !activeCompanyIds.has(s.companyId)) continue;
+      const route = s.routeId ? routes.find((r) => r.id === s.routeId) : routes.find(
+        (r) => r.fromCity.toLowerCase() === String(s.from_city).toLowerCase() && r.toCity.toLowerCase() === String(s.to_city).toLowerCase(),
+      );
+      cards.push({
+        id: s.schedule_id,
+        schedule_id: s.schedule_id,
+        companyId: s.companyId || null,
+        from: s.from_city,
+        to: s.to_city,
+        via: s.via || (route && route.via) || 'Direct',
+        category: s.category,
+        bus_type: s.bus_type || s.category,
+        layout: s.seat_layout,
+        price: s.ticket_price,
+        operator: s.operator,
+        departure_time: s.departure_time,
+        stops: (route && route.stops) || [],
+        distanceKm: (route && route.distanceKm) || null,
+        estimatedDuration: (route && route.estimatedDuration) || '',
+        image: /sleeper/i.test(String(s.category)) ? '/assets/images/sleeper-bus.jpg' : '/assets/images/business-bus.jpg',
+      });
+    }
+    return cards.length ? cards : POPULAR_ROUTES;
+  },
 
-  // GET /api/trips/search?from=&to=&date=&category=&layout=
-  searchTrips(ctx) {
-    const { from, to, category, layout, time } = ctx.query;
-    let list = SCHEDULES;
+  // GET /api/trips/search?from=&to=&date=&category=&layout=&companyId=&operator=&busId=
+  async searchTrips(ctx) {
+    const { from, to, date, category, layout, time, companyId, operator, busId } = ctx.query || {};
+    const { companies, buses, schedules, routes, layouts } = await getLiveCatalog();
+    const routeById = new Map(routes.map((r) => [r.id, r]));
+    const busById = new Map(buses.map((b) => [b.id, b]));
+    const layoutById = new Map(layouts.map((l) => [l.id, l]));
 
-    if (from) {
-      const f = from.toLowerCase();
-      list = list.filter((s) => s.from_city.toLowerCase() === f || (s.via && s.via.toLowerCase() === f));
-    }
-    if (to) {
-      const t = to.toLowerCase();
-      list = list.filter((s) => s.to_city.toLowerCase() === t || (s.via && s.via.toLowerCase() === t));
-    }
-    if (category && category !== 'Any') {
-      const c = category.toLowerCase();
-      list = list.filter((s) => s.category.toLowerCase() === c || (s.bus_type && s.bus_type.toLowerCase().includes(c)));
-    }
-    if (layout && layout !== 'Any') {
-      list = list.filter((s) => s.seat_layout.toLowerCase() === layout.toLowerCase());
-    }
-    if (time && time !== 'Any') {
-      const tm = time.toLowerCase();
-      list = list.filter((s) => s.departure_time.toLowerCase().includes(tm));
+    const enriched = [];
+    for (const s of schedules) {
+      if ((s.status || 'Active') !== 'Active') continue;
+      const comp = matchCompanyForRecord(s, companies);
+      if (comp && (comp.status || 'Active') !== 'Active') continue;
+
+      const bus = s.busId ? busById.get(s.busId) : null;
+      if (bus && ((bus.status || 'Active') !== 'Active' || bus.maintenanceStatus === 'Maintenance')) continue;
+
+      const route = s.routeId ? routeById.get(s.routeId) : routes.find(
+        (r) => r.fromCity.toLowerCase() === String(s.from_city).toLowerCase() && r.toCity.toLowerCase() === String(s.to_city).toLowerCase(),
+      );
+
+      if (!scheduleMatchesCities(s, from, to, route)) continue;
+      if (date && s.scheduleDate && s.scheduleDate !== 'daily' && s.scheduleDate !== date) continue;
+
+      if (companyId) {
+        const compMatch = (s.companyId && s.companyId === companyId) || (comp && comp.id === companyId);
+        if (!compMatch) continue;
+      }
+      if (operator && operator !== 'Any') {
+        const opLower = String(operator).trim().toLowerCase();
+        const opName = String((comp && comp.name) || s.operator || '').toLowerCase();
+        if (!opName.includes(opLower) && !opLower.includes(opName)) continue;
+      }
+      if (busId && s.busId !== busId) continue;
+
+      if (category && category !== 'Any') {
+        const c = category.toLowerCase();
+        if (String(s.category || '').toLowerCase() !== c && !String(s.bus_type || '').toLowerCase().includes(c)) continue;
+      }
+      if (layout && layout !== 'Any') {
+        if (String(s.seat_layout || '').toLowerCase() !== layout.toLowerCase()) continue;
+      }
+      if (time && time !== 'Any') {
+        if (!String(s.departure_time || '').toLowerCase().includes(time.toLowerCase())) continue;
+      }
+
+      const seatLayout = (s.seatLayoutId && layoutById.get(s.seatLayoutId))
+        || (bus && bus.seatLayoutId && layoutById.get(bus.seatLayoutId))
+        || null;
+
+      let seatsAvailable = Number(s.seats_available) || 32;
+      if (seatLayout && Array.isArray(seatLayout.seats) && seatLayout.seats.length) {
+        seatsAvailable = seatLayout.seats.filter((st) => st.status === 'Available').length;
+      }
+
+      enriched.push({
+        ...s,
+        company_id: (comp && comp.id) || s.companyId || null,
+        company_name: (comp && comp.name) || s.operator,
+        company_logo: (comp && comp.logoUrl) || (bus && bus.image) || '',
+        company_description: (comp && comp.description) || '',
+        bus_id: (bus && bus.id) || s.busId || null,
+        bus_model: (bus && bus.model) || '',
+        registration_number: (bus && bus.registrationNumber) || '',
+        bus_image: (bus && bus.image) || (comp && comp.logoUrl) || '',
+        seat_layout_id: (seatLayout && seatLayout.id) || s.seatLayoutId || null,
+        seats_available: seatsAvailable,
+        facilities: normalizeFacilities((bus && bus.facilities) || s.facilities),
+        stops: (route && route.stops) || [],
+        distance_km: (route && route.distanceKm) || null,
+        estimated_duration: (route && route.estimatedDuration) || '',
+      });
     }
 
-    if (list.length === 0 && (from || to)) {
-      const src = from || 'Quetta';
-      const dst = to || 'Karachi';
-      list = [
-        {
-          schedule_id: `sch-${Date.now().toString().slice(-4)}`,
-          operator: 'Al Munir Royal Coach',
-          bus_name: `${src} to ${dst} Sleeper`,
-          category: category && category !== 'Any' ? category : 'Sleeper',
-          seat_layout: layout && layout !== 'Any' ? layout : '2x1',
-          bus_type: category && category !== 'Any' ? category : 'Sleeper Bus',
-          from_city: src,
-          to_city: dst,
-          via: 'Khuzdar',
-          from_terminal: `${src} Main Terminal`,
-          to_terminal: `${dst} Central Terminal`,
-          departure_time: time && time !== 'Any' ? time : '07:30 AM',
-          arrival_time: '06:30 PM',
-          ticket_price: 4500,
-          seats_available: 18,
-          facilities: BUS_FACILITIES,
-        },
-      ];
-    }
-
-    return list;
+    return enriched;
   },
 
   // GET /api/trips/upcoming
-  upcomingTrips: () => SCHEDULES,
+  async upcomingTrips(ctx) {
+    return controller.searchTrips(ctx || { query: {} });
+  },
 
   // GET /api/cars and GET /api/cars?start=&end=
-  cars(ctx) {
-    const { start, end } = ctx.query;
-    return CARS.filter((car) => car.available !== false).map((car) => ({
+  async cars(ctx) {
+    const { start, end } = (ctx && ctx.query) || {};
+    const { cars } = await getLiveCatalog();
+    return cars.filter((car) => car.available !== false && (car.status || 'Active') === 'Active').map((car) => ({
       ...car,
       rental_start: start || null,
       rental_end: end || null,
@@ -473,11 +583,16 @@ const controller = {
   async tripSeats(ctx) {
     const scheduleId = ctx.params.scheduleId;
     const travelDate = ctx.query && ctx.query.date ? ctx.query.date : todayPk();
-    let schedule = SCHEDULES.find((s) => s.schedule_id === scheduleId);
+    const { schedules, buses, companies, layouts } = await getLiveCatalog();
+
+    let schedule = schedules.find((s) => s.schedule_id === scheduleId);
+    if (!schedule && currentStore && typeof currentStore.getSchedule === 'function') {
+      schedule = await currentStore.getSchedule(scheduleId);
+    }
     if (!schedule) {
       schedule = {
         schedule_id: scheduleId,
-        operator: 'Al Munir Royal Coach',
+        operator: 'Al Munir',
         bus_name: 'Al Munir Royal Sleeper',
         category: 'Sleeper',
         seat_layout: '2x1',
@@ -490,13 +605,26 @@ const controller = {
         ticket_price: 4500,
       };
     }
+
+    const bus = schedule.busId ? buses.find((b) => b.id === schedule.busId) : null;
+    const comp = matchCompanyForRecord(schedule, companies);
+    const explicitLayout = (schedule.seatLayoutId && layouts.find((l) => l.id === schedule.seatLayoutId))
+      || (bus && bus.seatLayoutId && layouts.find((l) => l.id === bus.seatLayoutId))
+      || null;
+
     const authUser = getAuthUser(ctx);
-    const map = await buildSeatMap(schedule, authUser ? authUser.id : null, travelDate);
+    const map = await buildSeatMap(schedule, authUser ? authUser.id : null, travelDate, bus, explicitLayout);
     return {
       ...map,
-      operator: schedule.operator,
+      company_id: (comp && comp.id) || schedule.companyId || null,
+      company_logo: (comp && comp.logoUrl) || '',
+      operator: (comp && comp.name) || schedule.operator,
+      bus_id: (bus && bus.id) || schedule.busId || null,
       bus_name: schedule.bus_name,
       bus_type: schedule.bus_type,
+      bus_model: (bus && bus.model) || '',
+      registration_number: (bus && bus.registrationNumber) || '',
+      facilities: normalizeFacilities((bus && bus.facilities) || schedule.facilities),
       from_city: schedule.from_city,
       to_city: schedule.to_city,
       via: schedule.via || 'Khuzdar',
@@ -525,6 +653,21 @@ const controller = {
     const travelDateRaw = (ctx.query && ctx.query.date) || (ctx.body && ctx.body.date) || '';
     const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(String(travelDateRaw).trim()) ? String(travelDateRaw).trim() : todayPk();
     const slotKey = `bus_${scheduleId}_${dateKey}`;
+
+    // Check configured seat status (Unavailable/Maintenance/Reserved)
+    if (currentStore && typeof currentStore.getSchedule === 'function') {
+      const sch = await currentStore.getSchedule(scheduleId);
+      if (sch) {
+        const bus = sch.busId && currentStore.getBus ? await currentStore.getBus(sch.busId) : null;
+        const layout = await resolveSeatLayoutForSchedule(sch, bus);
+        if (layout && Array.isArray(layout.seats)) {
+          const seatObj = layout.seats.find((s) => String(s.seatNumber).toUpperCase() === cleanSeatId);
+          if (seatObj && ['Unavailable', 'Maintenance', 'Reserved', 'Booked'].includes(seatObj.status)) {
+            throw conflict(`Seat ${cleanSeatId} is marked as ${seatObj.status} and cannot be selected.`);
+          }
+        }
+      }
+    }
 
     if (currentStore && currentStore.takenSeats) {
       try {
@@ -602,13 +745,16 @@ const controller = {
     const scheduleId = String(body.scheduleId || '').trim();
     if (!scheduleId) throw badRequest('scheduleId is required');
 
-    let schedule = SCHEDULES.find((s) => s.schedule_id === scheduleId);
-    if (!schedule && currentStore && typeof currentStore.getSchedule === 'function') {
+    let schedule = null;
+    if (currentStore && typeof currentStore.getSchedule === 'function') {
       try {
         schedule = await currentStore.getSchedule(scheduleId);
       } catch {
         schedule = null;
       }
+    }
+    if (!schedule) {
+      schedule = SCHEDULES.find((s) => s.schedule_id === scheduleId) || null;
     }
     if (!schedule && /^sch-\d{4}$/i.test(scheduleId)) {
       schedule = { ...SCHEDULES[0], schedule_id: scheduleId };
@@ -617,19 +763,44 @@ const controller = {
       throw notFound('Selected bus schedule was not found');
     }
 
-    // Build valid seat layout set for this schedule
-    const validSeats = new Set();
-    const isSleeper = schedule.category === 'Sleeper';
-    const is2x1 = schedule.seat_layout === '2x1';
-    const rowsCount = isSleeper ? 6 : 8;
-    const cols = is2x1 ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D'];
-    for (let r = 1; r <= rowsCount; r++) {
-      for (const col of cols) {
-        if (isSleeper) {
-          validSeats.add(`${r}${col}-L`);
-          validSeats.add(`${r}${col}-U`);
-        } else {
-          validSeats.add(`${r}${col}`);
+    let company = null;
+    let bus = null;
+    if (currentStore) {
+      if (schedule.companyId && typeof currentStore.getCompany === 'function') {
+        company = await currentStore.getCompany(schedule.companyId).catch(() => null);
+      }
+      if (schedule.busId && typeof currentStore.getBus === 'function') {
+        bus = await currentStore.getBus(schedule.busId).catch(() => null);
+      }
+    }
+    if (company && (company.status || 'Active') !== 'Active') {
+      throw badRequest(`${company.name} is currently inactive for new bookings.`);
+    }
+    if (bus && ((bus.status || 'Active') !== 'Active' || bus.maintenanceStatus === 'Maintenance')) {
+      throw badRequest(`This bus is currently ${bus.maintenanceStatus === 'Maintenance' ? 'under maintenance' : 'inactive'} and cannot accept bookings.`);
+    }
+
+    const seatLayout = await resolveSeatLayoutForSchedule(schedule, bus);
+
+    // Build valid seat map from configured layout or schedule fallback
+    const validSeatMap = new Map();
+    if (seatLayout && Array.isArray(seatLayout.seats) && seatLayout.seats.length > 0) {
+      for (const s of seatLayout.seats) {
+        validSeatMap.set(String(s.seatNumber).trim().toUpperCase(), s);
+      }
+    } else {
+      const isSleeper = /sleeper/i.test(String(schedule.category || ''));
+      const is2x1 = schedule.seat_layout === '2x1';
+      const rowsCount = isSleeper ? 6 : 8;
+      const cols = is2x1 ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D'];
+      for (let r = 1; r <= rowsCount; r++) {
+        for (const col of cols) {
+          if (isSleeper) {
+            validSeatMap.set(`${r}${col}-L`, { seatNumber: `${r}${col}-L`, category: 'Sleeper Lower', deck: 'lower', status: 'Available' });
+            validSeatMap.set(`${r}${col}-U`, { seatNumber: `${r}${col}-U`, category: 'Sleeper Upper', deck: 'upper', status: 'Available' });
+          } else {
+            validSeatMap.set(`${r}${col}`, { seatNumber: `${r}${col}`, category: 'Standard', deck: 'main', status: 'Available' });
+          }
         }
       }
     }
@@ -662,6 +833,8 @@ const controller = {
     const cnicRegex = /^[0-9]{5}-[0-9]{7}-[0-9]$/;
     const seenSeats = new Set();
     const normalizedPassengers = [];
+    const blockedSeats = [];
+
     for (let i = 0; i < passengers.length; i++) {
       const p = passengers[i];
       if (!p || typeof p !== 'object') {
@@ -680,8 +853,12 @@ const controller = {
       if (!seatId) {
         throw badRequest(`Passenger ${i + 1} seatId is required`);
       }
-      if (!validSeats.has(seatId)) {
+      const seatObj = validSeatMap.get(seatId);
+      if (!seatObj) {
         throw badRequest(`Seat "${seatId}" is invalid for this bus (${schedule.category} ${schedule.seat_layout})`);
+      }
+      if (['Unavailable', 'Maintenance', 'Reserved', 'Booked'].includes(seatObj.status)) {
+        blockedSeats.push(seatId);
       }
       if (seenSeats.has(seatId)) {
         throw badRequest(`Duplicate seat "${seatId}" selected in the same booking`);
@@ -689,11 +866,16 @@ const controller = {
       seenSeats.add(seatId);
       normalizedPassengers.push({
         seatId,
+        seatObj,
         name,
         cnic,
         phone: p.phone ? String(p.phone).trim() : '',
         email: p.email ? String(p.email).trim() : '',
       });
+    }
+
+    if (blockedSeats.length) {
+      throw conflict('One or more selected seats are currently blocked or unavailable', { unavailable: blockedSeats });
     }
 
     const authUser = await resolveAuthUser(ctx);
@@ -746,8 +928,8 @@ const controller = {
       throw conflict('One or more selected seats are currently held by another passenger', { unavailable: heldByOther });
     }
 
-    const unitPrice = Number(schedule.ticket_price) || 4000;
-    const totalAmount = unitPrice * normalizedPassengers.length;
+    const seatPrices = normalizedPassengers.map((p) => computeSeatFare(p.seatObj, schedule));
+    const totalAmount = seatPrices.reduce((sum, n) => sum + n, 0);
     const nowIso = new Date().toISOString();
     const normalizedSeats = normalizedPassengers.map((p) => p.seatId);
     const slotKey = `bus_${schedule.schedule_id}_${dateStr}`;
@@ -760,9 +942,12 @@ const controller = {
       paymentVerified: false,
       payment_verified: false,
       scheduleId: schedule.schedule_id,
+      companyId: (company && company.id) || schedule.companyId || null,
+      busId: (bus && bus.id) || schedule.busId || null,
+      seatLayoutId: (seatLayout && seatLayout.id) || schedule.seatLayoutId || null,
       idempotencyKey: cleanIdempKey,
-      operatorId: schedule.operator || 'Al Munir',
-      operatorName: schedule.operator || 'Al Munir Royal Coach',
+      operatorId: (company && company.id) || schedule.operator || 'Al Munir',
+      operatorName: (company && company.name) || schedule.operator || 'Al Munir',
       from: schedule.from_city,
       from_city: schedule.from_city,
       to: schedule.to_city,
@@ -772,7 +957,7 @@ const controller = {
       travel_date: dateStr,
       time: schedule.departure_time,
       departure_time: schedule.departure_time,
-      classLabel: `${schedule.bus_type || schedule.category} · ${schedule.seat_layout}`,
+      classLabel: `${schedule.bus_type || schedule.category} · ${(seatLayout && seatLayout.arrangement) || schedule.seat_layout}`,
       currentCity: schedule.from_city,
       current_city: schedule.from_city,
       pickup: null,
@@ -801,15 +986,16 @@ const controller = {
       created_at: nowIso,
       ticket_status: 'Pending Verification',
       minutes_to_departure: 720,
-      items: normalizedPassengers.map((p) => ({
+      items: normalizedPassengers.map((p, idx) => ({
         passenger_name: p.name,
         cnic: p.cnic,
         seat_number: p.seatId,
-        seat_type: p.seatId.includes('-U') ? 'Upper Berth' : (p.seatId.includes('-L') ? 'Lower Berth' : 'Seater'),
+        seat_category: p.seatObj.category || 'Standard',
+        seat_type: p.seatId.includes('-U') ? 'Upper Berth' : (p.seatId.includes('-L') ? 'Lower Berth' : (p.seatObj.category || 'Seater')),
         source_city: schedule.from_city,
         destination_city: schedule.to_city,
         departure_time: schedule.departure_time,
-        price: unitPrice,
+        price: seatPrices[idx],
       })),
     };
 
@@ -824,7 +1010,6 @@ const controller = {
           idempotencyKey: cleanIdempKey,
         });
       } else {
-        // Direct in-memory fallback when no store is attached
         if (cleanIdempKey) {
           const hit = portalBookings.find((b) => b.idempotencyKey && b.idempotencyKey.toLowerCase() === cleanIdempKey.toLowerCase());
           if (hit) {
@@ -896,6 +1081,8 @@ const controller = {
         downloadable: canDownloadTicket(savedBooking),
         idempotentReplay: Boolean(savedBooking._idempotentReplay),
         seats: savedBooking.seats || normalizedSeats,
+        operatorName: bookingRecord.operatorName,
+        companyId: bookingRecord.companyId,
         departureTime: schedule.departure_time,
         travelDate: dateStr,
         sourceCity: schedule.from_city,
@@ -909,7 +1096,8 @@ const controller = {
   // GET /api/cars/booked-seats?carId=&route=&date=
   async carBookedSeats(ctx) {
     const { carId, route, date } = ctx.query || {};
-    const car = CARS.find((c) => c.car_id === carId || c.model === carId) || CARS[0];
+    const { cars } = await getLiveCatalog();
+    const car = cars.find((c) => c.car_id === carId || c.model === carId) || cars[0] || CARS[0];
     const travelDate = date || todayPk();
     const selectedRoute = (route || 'Khuzdar').toLowerCase();
     const isSukkur = selectedRoute.includes('sukkur');
@@ -957,8 +1145,7 @@ const controller = {
       to,
       travelDate,
       startDate,
-      endDate,
-      seatType, // 'front', 'back', 'complete'
+      seatType,
       seats: requestedSeats,
       isCompleteCar,
       passengers,
@@ -969,7 +1156,8 @@ const controller = {
       transactionId,
     } = ctx.body || {};
 
-    const car = CARS.find((c) => c.car_id === carId || c.model === carId || c.model === carType) || CARS[0];
+    const { cars } = await getLiveCatalog();
+    const car = cars.find((c) => c.car_id === carId || c.model === carId || c.model === carType) || cars[0] || CARS[0];
     const carModelName = car.model;
 
     const rawRoute = route || (to ? `${from || 'Quetta'} - ${to}` : 'Quetta - Khuzdar');
@@ -977,7 +1165,6 @@ const controller = {
     const selectedRoute = isSukkur ? 'Quetta ⇄ Sukkur' : 'Quetta ⇄ Khuzdar';
     const date = travelDate || startDate || todayPk();
 
-    // Determine seat numbers: 1 is Front Seat, 2, 3, 4 are Back Seats
     let seatList = [];
     if (isCompleteCar || seatType === 'complete') {
       seatList = [1, 2, 3, 4];
@@ -986,12 +1173,11 @@ const controller = {
     } else if (seatType === 'front') {
       seatList = [1];
     } else {
-      seatList = [2]; // Default back seat
+      seatList = [2];
     }
 
     if (seatList.length === 0) seatList = [1];
 
-    // Check availability: Do not allow customers to book already reserved seats!
     const slotKey = `car_${car.car_id}_${isSukkur ? 'sukkur' : 'khuzdar'}_${date}`;
     let taken = [];
     if (currentStore && currentStore.takenSeats) {
@@ -1006,9 +1192,6 @@ const controller = {
       throw conflict(`Seat(s) ${clash.map((s) => (s === 1 ? 'Front Seat' : `Back Seat (${s})`)).join(', ')} already reserved for this date. Please choose another seat.`);
     }
 
-    // Fares:
-    // Khuzdar Route: Front Seat: PKR 8,500; Back Seat: PKR 7,500; Complete Car: PKR 30,000
-    // Sukkur Route: Front Seat: PKR 11,000; Back Seat: PKR 10,000; Complete Car: PKR 40,000
     let totalFare = 0;
     if (seatList.length === 4 || isCompleteCar || seatType === 'complete') {
       totalFare = isSukkur ? 40000 : 30000;
@@ -1138,7 +1321,6 @@ const controller = {
   },
 
   // GET /api/bookings/find?reference=
-  // Public reference lookup MUST NEVER expose private passenger details or allow ticket downloads.
   async findBookings(ctx) {
     const { reference } = ctx.query;
     const refClean = String(reference || '').trim().toUpperCase();
@@ -1235,7 +1417,7 @@ const controller = {
     }
 
     const original_amount = booking.total_amount || (booking.amount && booking.amount.total) || 4000;
-    const cancellation_fee = Math.round(original_amount * 0.10); // 10% fee
+    const cancellation_fee = Math.round(original_amount * 0.10);
     const refund_amount = original_amount - cancellation_fee;
 
     booking.ticket_status = 'Cancelled';

@@ -57,8 +57,32 @@ CREATE TABLE IF NOT EXISTS companies (
   phone VARCHAR(30) NULL,
   email VARCHAR(120) NULL,
   city_headquarters VARCHAR(60) NOT NULL,
+  address TEXT NULL,
+  logo_url TEXT NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'Active',
-  description TEXT NULL
+  description TEXT NULL,
+  created_at VARCHAR(30) NULL,
+  updated_at VARCHAR(30) NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS company_admins (
+  id VARCHAR(100) NOT NULL PRIMARY KEY,
+  admin_id VARCHAR(64) NOT NULL,
+  company_id VARCHAR(64) NOT NULL,
+  role VARCHAR(30) NOT NULL DEFAULT 'sub_admin',
+  is_primary INT NOT NULL DEFAULT 0,
+  created_at VARCHAR(30) NOT NULL,
+  UNIQUE (admin_id, company_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS admin_permissions (
+  id VARCHAR(36) NOT NULL PRIMARY KEY,
+  admin_id VARCHAR(36) NOT NULL,
+  permission_key VARCHAR(60) NOT NULL,
+  granted INT NOT NULL DEFAULT 0,
+  updated_by VARCHAR(120) NULL,
+  updated_at VARCHAR(30) NOT NULL,
+  UNIQUE (admin_id, permission_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS terminals (
@@ -74,14 +98,28 @@ CREATE TABLE IF NOT EXISTS terminals (
 
 CREATE TABLE IF NOT EXISTS routes (
   id VARCHAR(36) NOT NULL PRIMARY KEY,
+  company_id VARCHAR(36) NULL,
   mode VARCHAR(20) NOT NULL DEFAULT 'bus',
   from_city VARCHAR(40) NOT NULL,
   to_city VARCHAR(40) NOT NULL,
   via VARCHAR(60) NULL,
   distance_km INT NULL,
+  estimated_duration VARCHAR(40) NULL,
   base_price INT NOT NULL DEFAULT 0,
   status VARCHAR(20) NOT NULL DEFAULT 'Active',
+  created_at VARCHAR(30) NULL,
   UNIQUE (mode, from_city, to_city)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS route_stops (
+  id VARCHAR(36) NOT NULL PRIMARY KEY,
+  route_id VARCHAR(36) NOT NULL,
+  stop_order INT NOT NULL,
+  city_name VARCHAR(60) NOT NULL,
+  terminal_name VARCHAR(120) NULL,
+  stopover_minutes INT NOT NULL DEFAULT 15,
+  offset_minutes INT NOT NULL DEFAULT 0,
+  UNIQUE (route_id, stop_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS vehicles (
@@ -98,21 +136,83 @@ CREATE TABLE IF NOT EXISTS vehicles (
   status VARCHAR(20) NOT NULL DEFAULT 'Active'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS bus_types (
+  id VARCHAR(36) NOT NULL PRIMARY KEY,
+  name VARCHAR(60) NOT NULL UNIQUE,
+  default_layout_type VARCHAR(30) NOT NULL DEFAULT '2x2',
+  default_rows INT NOT NULL DEFAULT 8,
+  default_cols INT NOT NULL DEFAULT 4,
+  description TEXT NULL,
+  is_system INT NOT NULL DEFAULT 0,
+  status VARCHAR(20) NOT NULL DEFAULT 'Active',
+  created_at VARCHAR(30) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS bus_seat_layouts (
+  id VARCHAR(64) NOT NULL PRIMARY KEY,
+  company_id VARCHAR(64) NULL,
+  bus_id VARCHAR(64) NULL,
+  name VARCHAR(100) NOT NULL,
+  bus_type VARCHAR(60) NOT NULL DEFAULT 'Business Class',
+  arrangement VARCHAR(30) NOT NULL DEFAULT '2x2',
+  rows_count INT NOT NULL DEFAULT 8,
+  cols_count INT NOT NULL DEFAULT 4,
+  aisle_after_cols TEXT NOT NULL,
+  driver_position VARCHAR(20) NOT NULL DEFAULT 'left',
+  door_position VARCHAR(20) NOT NULL DEFAULT 'left',
+  has_upper_deck INT NOT NULL DEFAULT 0,
+  config_json TEXT NULL,
+  created_at VARCHAR(30) NOT NULL,
+  updated_at VARCHAR(30) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS bus_seats (
+  id VARCHAR(100) NOT NULL PRIMARY KEY,
+  layout_id VARCHAR(64) NOT NULL,
+  bus_id VARCHAR(64) NULL,
+  seat_number VARCHAR(20) NOT NULL,
+  row_no INT NOT NULL,
+  col_no INT NOT NULL,
+  deck VARCHAR(20) NOT NULL DEFAULT 'main',
+  category VARCHAR(30) NOT NULL DEFAULT 'Standard',
+  position_type VARCHAR(20) NOT NULL DEFAULT 'window',
+  fare_override INT NULL,
+  status VARCHAR(30) NOT NULL DEFAULT 'Available',
+  lock_reason TEXT NULL,
+  updated_by VARCHAR(120) NULL,
+  updated_at VARCHAR(30) NOT NULL,
+  UNIQUE (layout_id, seat_number, deck)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS buses (
   id VARCHAR(36) NOT NULL PRIMARY KEY,
+  company_id VARCHAR(36) NULL,
   operator VARCHAR(100) NOT NULL,
+  bus_name VARCHAR(100) NULL,
+  registration_number VARCHAR(40) NULL,
+  model VARCHAR(80) NULL,
   type VARCHAR(50) NOT NULL,
+  total_seats INT NOT NULL DEFAULT 32,
+  seat_layout_id VARCHAR(36) NULL,
   from_city VARCHAR(40) NOT NULL,
   to_city VARCHAR(40) NOT NULL,
   via VARCHAR(60) NULL,
   times TEXT NOT NULL,
   classes TEXT NOT NULL,
-  image VARCHAR(255) NULL,
-  status VARCHAR(20) NOT NULL DEFAULT 'Active'
+  facilities TEXT NULL,
+  description TEXT NULL,
+  image TEXT NULL,
+  maintenance_status VARCHAR(30) NOT NULL DEFAULT 'Operational',
+  status VARCHAR(20) NOT NULL DEFAULT 'Active',
+  created_at VARCHAR(30) NULL,
+  updated_at VARCHAR(30) NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS schedules (
   schedule_id VARCHAR(36) NOT NULL PRIMARY KEY,
+  company_id VARCHAR(36) NULL,
+  bus_id VARCHAR(36) NULL,
+  seat_layout_id VARCHAR(36) NULL,
   route_id VARCHAR(36) NULL,
   vehicle_id VARCHAR(36) NULL,
   operator VARCHAR(100) NOT NULL,
@@ -128,8 +228,12 @@ CREATE TABLE IF NOT EXISTS schedules (
   departure_time VARCHAR(20) NOT NULL,
   arrival_time VARCHAR(20) NOT NULL,
   ticket_price INT NOT NULL,
+  category_fares TEXT NULL,
+  schedule_date VARCHAR(20) NOT NULL DEFAULT 'daily',
   seats_available INT NOT NULL,
-  status VARCHAR(20) NOT NULL DEFAULT 'Active'
+  status VARCHAR(20) NOT NULL DEFAULT 'Active',
+  created_at VARCHAR(30) NULL,
+  updated_at VARCHAR(30) NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS cars (
@@ -169,9 +273,11 @@ CREATE TABLE IF NOT EXISTS bookings (
   status VARCHAR(40) NOT NULL DEFAULT 'Confirmed',
   operator_id VARCHAR(60) NOT NULL,
   operator_name VARCHAR(100) NOT NULL,
-  route_id VARCHAR(36) NULL,
-  vehicle_id VARCHAR(36) NULL,
-  schedule_id VARCHAR(36) NULL,
+  company_id VARCHAR(64) NULL,
+  bus_id VARCHAR(64) NULL,
+  route_id VARCHAR(64) NULL,
+  vehicle_id VARCHAR(64) NULL,
+  schedule_id VARCHAR(64) NULL,
   slot_key VARCHAR(150) NULL,
   idempotency_key VARCHAR(80) NULL,
   customer_profile_id VARCHAR(64) NULL,
@@ -260,12 +366,14 @@ CREATE TABLE IF NOT EXISTS seat_locks (
 CREATE TABLE IF NOT EXISTS payments (
   id VARCHAR(36) NOT NULL PRIMARY KEY,
   booking_id VARCHAR(20) NOT NULL UNIQUE,
+  company_id VARCHAR(36) NULL,
   customer_profile_id VARCHAR(64) NULL,
   method VARCHAR(40) NOT NULL,
   transaction_ref VARCHAR(80) NULL,
   amount INT NOT NULL,
   currency VARCHAR(10) NOT NULL DEFAULT 'PKR',
   status VARCHAR(30) NOT NULL DEFAULT 'Pending Verification',
+  payment_status_note TEXT NULL,
   verified_at VARCHAR(30) NULL,
   verified_by VARCHAR(120) NULL,
   created_at VARCHAR(30) NOT NULL,
@@ -314,6 +422,9 @@ CREATE TABLE IF NOT EXISTS security_audit_logs (
   event_type VARCHAR(60) NOT NULL,
   actor_type VARCHAR(30) NOT NULL,
   actor_id VARCHAR(120) NULL,
+  company_id VARCHAR(36) NULL,
+  entity_type VARCHAR(40) NULL,
+  entity_id VARCHAR(64) NULL,
   booking_id VARCHAR(30) NULL,
   ip_address VARCHAR(64) NULL,
   details TEXT NULL,
