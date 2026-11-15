@@ -803,6 +803,34 @@ async function apiCall(endpoint, method = 'GET', body = null, requireAuth = fals
   }
 }
 
+const publicApiCache = new Map();
+const publicApiInflight = new Map();
+
+async function publicGetCached(endpoint, ttlMs = 30000, force = false) {
+  const key = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const now = Date.now();
+  if (!force) {
+    const hit = publicApiCache.get(key);
+    if (hit && hit.expiresAt > now) return hit.data;
+    if (publicApiInflight.has(key)) return publicApiInflight.get(key);
+  }
+  const pending = apiCall(key, 'GET', null, false, true)
+    .then((data) => {
+      publicApiCache.set(key, { data, expiresAt: Date.now() + ttlMs });
+      return data;
+    })
+    .finally(() => {
+      publicApiInflight.delete(key);
+    });
+  publicApiInflight.set(key, pending);
+  return pending;
+}
+
+function renderSectionRetryHtml(message, fnCall) {
+  const retryLbl = state.lang === 'ur' ? 'دوبارہ کوشش کریں' : 'Retry';
+  return `<div class="empty-state" style="grid-column:1/-1;"><p style="margin-bottom:0.75rem;">${escapeHtml(message)}</p><button type="button" onclick="${fnCall}" class="btn btn-secondary btn-sm">${escapeHtml(retryLbl)}</button></div>`;
+}
+
 // ============================================================================
 // Navigation & Hash Routing
 // ============================================================================
@@ -1018,9 +1046,9 @@ function handleClearSaveData() {
 async function syncPublicCatalog() {
   try {
     const [busTypes, routes, companies] = await Promise.all([
-      apiCall('/api/bus-types', 'GET', null, false, true).catch(() => []),
-      apiCall('/api/routes/popular', 'GET', null, false, true).catch(() => []),
-      apiCall('/api/companies', 'GET', null, false, true).catch(() => []),
+      publicGetCached('/api/bus-types').catch(() => []),
+      publicGetCached('/api/routes/popular').catch(() => []),
+      publicGetCached('/api/companies').catch(() => []),
     ]);
 
     if (Array.isArray(busTypes) && busTypes.length) {
@@ -1082,7 +1110,7 @@ function renderCompanyCardHtml(company, isSelected, onClickExpr) {
   const facilities = Array.isArray(company.facilities) ? company.facilities.slice(0, 4) : [];
   const fareTxt = company.startingFare ? formatPrice(company.startingFare) : (state.lang === 'ur' ? 'شیڈول دیکھیں' : 'View Fleet');
   const logoHtml = company.logoUrl
-    ? `<img src="${escapeHtml(company.logoUrl)}" alt="${escapeHtml(company.name)}" onerror="this.style.display='none'; this.parentElement.textContent='${escapeHtml(getCompanyInitials(company.name))}'">`
+    ? `<img loading="lazy" decoding="async" src="${escapeHtml(company.logoUrl)}" alt="${escapeHtml(company.name)}" onerror="this.style.display='none'; this.parentElement.textContent='${escapeHtml(getCompanyInitials(company.name))}'">`
     : escapeHtml(getCompanyInitials(company.name));
 
   return `
@@ -1107,12 +1135,12 @@ function renderCompanyCardHtml(company, isSelected, onClickExpr) {
   `;
 }
 
-async function loadHomeCompanies() {
+async function loadHomeCompanies(forceRefresh = false) {
   const container = document.getElementById('home-companies-grid');
   if (!container) return;
   try {
-    const companies = await apiCall('/api/companies?type=Bus%20Service', 'GET', null, false, true);
-    const list = Array.isArray(companies) && companies.length ? companies : await apiCall('/api/companies', 'GET', null, false, true);
+    const companies = await publicGetCached('/api/companies?type=Bus%20Service', 30000, forceRefresh);
+    const list = Array.isArray(companies) && companies.length ? companies : await publicGetCached('/api/companies', 30000, forceRefresh);
     state.companiesCatalog = list || [];
     if (!state.companiesCatalog.length) {
       container.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><p>No active transport operators configured yet.</p></div>`;
@@ -1120,7 +1148,10 @@ async function loadHomeCompanies() {
     }
     container.innerHTML = state.companiesCatalog.map((c) => renderCompanyCardHtml(c, false, `selectCompanyFromHome('${escapeHtml(c.id)}')`)).join('');
   } catch {
-    container.innerHTML = '';
+    container.innerHTML = renderSectionRetryHtml(
+      state.lang === 'ur' ? 'ٹرانسپورٹ کمپنیاں لوڈ نہیں ہو سکیں۔' : 'Unable to load transport companies right now.',
+      'loadHomeCompanies(true)',
+    );
   }
 }
 
@@ -1129,12 +1160,12 @@ window.selectCompanyFromHome = function(companyId) {
   navigateTo('rides');
 };
 
-async function loadPopularRoutesPreview() {
+async function loadPopularRoutesPreview(forceRefresh = false) {
   const container = document.getElementById('home-popular-routes');
   if (!container) return;
 
   try {
-    const routes = await apiCall('/api/routes/popular', 'GET', null, false, true);
+    const routes = await publicGetCached('/api/routes/popular', 30000, forceRefresh);
     const list = (routes || []).slice(0, 4);
     if (!list.length) {
       container.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><p>${escapeHtml(t('bus.sectionSub'))}</p></div>`;
@@ -1143,19 +1174,25 @@ async function loadPopularRoutesPreview() {
 
     container.innerHTML = list.map((r) => renderPopularCard(r)).join('');
   } catch {
-    container.innerHTML = '';
+    container.innerHTML = renderSectionRetryHtml(
+      state.lang === 'ur' ? 'مقبول روٹس لوڈ نہیں ہو سکے۔' : 'Unable to load scheduled routes right now.',
+      'loadPopularRoutesPreview(true)',
+    );
   }
 }
 
-async function loadPopularRoutesFull() {
+async function loadPopularRoutesFull(forceRefresh = false) {
   const container = document.getElementById('popular-routes-grid');
   if (!container) return;
   container.innerHTML = '<div class="spinner"></div>';
   try {
-    const routes = await apiCall('/api/routes/popular', 'GET', null, false, true);
+    const routes = await publicGetCached('/api/routes/popular', 30000, forceRefresh);
     container.innerHTML = (routes || []).map((r) => renderPopularCard(r)).join('');
   } catch {
-    container.innerHTML = '<div class="empty-state">Unable to load routes.</div>';
+    container.innerHTML = renderSectionRetryHtml(
+      state.lang === 'ur' ? 'روٹس لوڈ نہیں ہو سکے۔' : 'Unable to load routes right now.',
+      'loadPopularRoutesFull(true)',
+    );
   }
 }
 
@@ -1167,7 +1204,7 @@ function renderPopularCard(r) {
 
   return `
     <div class="route-card" onclick="selectPopularRoute('${escapeHtml(r.from)}', '${escapeHtml(r.to)}', '${escapeHtml(r.category || 'Any')}', '${escapeHtml(r.departure_time || 'Any')}', '${escapeHtml(r.companyId || '')}')">
-      <img class="route-card-img" src="${escapeHtml(r.image || imgUrl)}" alt="${escapeHtml(r.from)} to ${escapeHtml(r.to)}" onerror="this.src='${imgUrl}'">
+      <img loading="lazy" decoding="async" class="route-card-img" src="${escapeHtml(r.image || imgUrl)}" alt="${escapeHtml(r.from)} to ${escapeHtml(r.to)}" onerror="this.src='${imgUrl}'">
       <div class="route-card-body">
         <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.5rem;">
           <span class="badge ${isSleeper ? 'badge-sleeper' : 'badge-seater'}">${escapeHtml(typeLabel)}</span>
@@ -1238,7 +1275,7 @@ async function executeSearchFromInputs() {
     if (date) compParams.set('date', date);
     compParams.set('type', 'Bus Service');
 
-    const companies = await apiCall(`/api/companies?${compParams.toString()}`, 'GET', null, false, true);
+    const companies = await publicGetCached(`/api/companies?${compParams.toString()}`).catch(() => []);
     const listCompanies = Array.isArray(companies) ? companies : [];
 
     if (state.selectedCompanyId && !listCompanies.some((c) => c.id === state.selectedCompanyId)) {
@@ -1269,7 +1306,10 @@ async function executeSearchFromInputs() {
 
     container.innerHTML = trips.map((trip) => renderTripCardHtml(trip, date)).join('');
   } catch {
-    container.innerHTML = '<div class="empty-state">Unable to load schedules.</div>';
+    container.innerHTML = renderSectionRetryHtml(
+      state.lang === 'ur' ? 'شیڈول لوڈ نہیں ہو سکے۔' : 'Unable to load schedules right now.',
+      'executeSearchFromInputs()',
+    );
   }
 }
 
@@ -1311,7 +1351,7 @@ async function loadUpcomingRides() {
     if (to) compParams.set('to', to);
     if (date) compParams.set('date', date);
     compParams.set('type', 'Bus Service');
-    const companies = await apiCall(`/api/companies?${compParams.toString()}`, 'GET', null, false, true);
+    const companies = await publicGetCached(`/api/companies?${compParams.toString()}`).catch(() => []);
     const listCompanies = Array.isArray(companies) ? companies : [];
 
     if (companiesContainer) {
@@ -1340,7 +1380,10 @@ async function loadUpcomingRides() {
 
     tripsContainer.innerHTML = list.map((trip) => renderTripCardHtml(trip, date)).join('');
   } catch {
-    tripsContainer.innerHTML = '<div class="empty-state">Unable to load coaches.</div>';
+    tripsContainer.innerHTML = renderSectionRetryHtml(
+      state.lang === 'ur' ? 'بسیں لوڈ نہیں ہو سکیں۔' : 'Unable to load coaches right now.',
+      'loadUpcomingRides()',
+    );
   }
 }
 
@@ -1357,7 +1400,7 @@ function renderTripCardHtml(trip, travelDate) {
   const btnText = state.lang === 'ur' ? 'سیٹ منتخب کریں ←' : 'Select Seats →';
   const compName = trip.company_name || trip.operator;
   const logoHtml = trip.company_logo
-    ? `<div class="company-logo-frame" style="width:38px;height:38px;border-radius:9px;"><img src="${escapeHtml(trip.company_logo)}" alt="${escapeHtml(compName)}" onerror="this.style.display='none';this.parentElement.textContent='${escapeHtml(getCompanyInitials(compName))}'"></div>`
+    ? `<div class="company-logo-frame" style="width:38px;height:38px;border-radius:9px;"><img loading="lazy" decoding="async" src="${escapeHtml(trip.company_logo)}" alt="${escapeHtml(compName)}" onerror="this.style.display='none';this.parentElement.textContent='${escapeHtml(getCompanyInitials(compName))}'"></div>`
     : `<div class="company-logo-frame" style="width:38px;height:38px;border-radius:9px;font-size:0.8rem;">${escapeHtml(getCompanyInitials(compName))}</div>`;
 
   const stopsHtml = Array.isArray(trip.stops) && trip.stops.length > 0
@@ -2101,7 +2144,7 @@ function getCarRouteFares(routeStr) {
     : { key: 'khuzdar', label: t('car.routeKhuzdar'), front: 8500, back: 7500, complete: 30000 };
 }
 
-async function loadCars() {
+async function loadCars(forceRefresh = false) {
   const container = document.getElementById('cars-grid-container');
   if (!container) return;
   container.innerHTML = '<div class="spinner"></div>';
@@ -2110,7 +2153,7 @@ async function loadCars() {
   const date = document.getElementById('car-start-date')?.value || todayPkClient();
 
   try {
-    const cars = await apiCall('/api/cars', 'GET', null, false, true);
+    const cars = await publicGetCached('/api/cars', 30000, forceRefresh);
     if (!cars || !cars.length) {
       container.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><h3>No 2D Cars Available</h3></div>';
       return;
@@ -2127,7 +2170,10 @@ async function loadCars() {
 
     container.innerHTML = cards.join('');
   } catch {
-    container.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">Unable to load cars.</div>';
+    container.innerHTML = renderSectionRetryHtml(
+      state.lang === 'ur' ? 'کاریں لوڈ نہیں ہو سکیں۔' : 'Unable to load 2D cars right now.',
+      'loadCars(true)',
+    );
   }
 }
 
@@ -2140,7 +2186,7 @@ function renderCarCardHtml(car, route, bookedSeats = []) {
   return `
     <div class="car-card">
       <div class="car-image-box">
-        <img class="car-image" src="${escapeHtml(car.image_2d_url)}" alt="${escapeHtml(car.model)}" onerror="this.src='/assets/images/corolla-gli.jpg'">
+        <img loading="lazy" decoding="async" class="car-image" src="${escapeHtml(car.image_2d_url)}" alt="${escapeHtml(car.model)}" onerror="this.src='/assets/images/corolla-gli.jpg'">
       </div>
       <div class="car-card-body">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem; margin-bottom:0.4rem;">
@@ -2171,7 +2217,7 @@ function renderCarCardHtml(car, route, bookedSeats = []) {
 
 window.openCarModal = async function(carId) {
   try {
-    const cars = await apiCall('/api/cars', 'GET', null, false, true);
+    const cars = await publicGetCached('/api/cars');
     const car = cars.find((c) => c.car_id === carId);
     if (!car) return;
 

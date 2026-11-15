@@ -105,6 +105,18 @@ const API_BASE = (() => {
   return '/api';
 })();
 
+let adminCacheAt = {};
+const adminInflight = {};
+const ADMIN_CACHE_TTL_MS = 25000;
+
+function resetAdminCaches(keys = null) {
+  if (!keys) {
+    adminCacheAt = {};
+    return;
+  }
+  keys.forEach((k) => { delete adminCacheAt[k]; });
+}
+
 async function call(method, path, body) {
   const headers = { 'Content-Type': 'application/json' };
   if (getToken()) headers.Authorization = `Bearer ${getToken()}`;
@@ -124,6 +136,9 @@ async function call(method, path, body) {
     err.details = data.details || null;
     throw err;
   }
+  if (String(method || 'GET').toUpperCase() !== 'GET') {
+    resetAdminCaches();
+  }
   return data;
 }
 
@@ -131,6 +146,7 @@ function signOut() {
   setToken(null);
   setStoredAdmin(null);
   currentAdmin = null;
+  resetAdminCaches();
   $('panel').classList.add('hidden');
   $('login').classList.remove('hidden');
 }
@@ -341,15 +357,63 @@ function updateHeader() {
   }
 }
 
-async function syncCaches() {
-  const jobs = [];
-  if (hasPerm('view_companies') || hasPerm('manage_companies')) jobs.push(call('GET', '/admin/companies').then((r) => { cachedCompanies = r.companies || []; }).catch(() => {}));
-  if (hasPerm('view_companies') || hasPerm('view_schedules') || hasPerm('manage_schedules')) jobs.push(call('GET', '/admin/terminals').then((r) => { cachedTerminals = r.terminals || []; }).catch(() => {}));
-  jobs.push(call('GET', '/admin/bus-types').then((r) => { cachedBusTypes = r.busTypes || []; }).catch(() => {}));
-  if (hasPerm('view_buses') || hasPerm('add_buses') || hasPerm('edit_buses')) jobs.push(call('GET', '/admin/buses').then((r) => { cachedBuses = r.buses || []; }).catch(() => {}));
-  if (hasPerm('manage_seat_layouts') || hasPerm('manage_seat_availability') || hasPerm('view_buses')) jobs.push(call('GET', '/admin/seat-layouts').then((r) => { cachedLayouts = r.layouts || []; }).catch(() => {}));
-  if (hasPerm('view_schedules') || hasPerm('manage_schedules')) jobs.push(call('GET', '/admin/routes').then((r) => { cachedRoutes = r.routes || []; }).catch(() => {}));
-  await Promise.all(jobs);
+function fetchCachedKey(key, loader, force = false) {
+  const now = Date.now();
+  if (!force && adminCacheAt[key] && (now - adminCacheAt[key]) < ADMIN_CACHE_TTL_MS) {
+    return Promise.resolve();
+  }
+  if (adminInflight[key]) return adminInflight[key];
+  const pending = Promise.resolve()
+    .then(() => loader())
+    .then(() => { adminCacheAt[key] = Date.now(); })
+    .finally(() => { delete adminInflight[key]; });
+  adminInflight[key] = pending;
+  return pending;
+}
+
+async function ensureAdminData(needs = {}, options = {}) {
+  const force = Boolean(options.force);
+  const required = new Set(options.required || []);
+  const specs = [];
+
+  if (needs.companies && (hasPerm('view_companies') || hasPerm('manage_companies'))) {
+    specs.push(['companies', fetchCachedKey('companies', () => call('GET', '/admin/companies').then((r) => { cachedCompanies = r.companies || []; }), force)]);
+  }
+  if (needs.terminals && (hasPerm('view_companies') || hasPerm('view_schedules') || hasPerm('manage_schedules'))) {
+    specs.push(['terminals', fetchCachedKey('terminals', () => call('GET', '/admin/terminals').then((r) => { cachedTerminals = r.terminals || []; }), force)]);
+  }
+  if (needs.busTypes) {
+    specs.push(['busTypes', fetchCachedKey('busTypes', () => call('GET', '/admin/bus-types').then((r) => { cachedBusTypes = r.busTypes || []; }), force)]);
+  }
+  if (needs.buses && (hasPerm('view_buses') || hasPerm('add_buses') || hasPerm('edit_buses'))) {
+    specs.push(['buses', fetchCachedKey('buses', () => call('GET', '/admin/buses').then((r) => { cachedBuses = r.buses || []; }), force)]);
+  }
+  if (needs.layouts && (hasPerm('manage_seat_layouts') || hasPerm('manage_seat_availability') || hasPerm('view_buses'))) {
+    specs.push(['layouts', fetchCachedKey('layouts', () => call('GET', '/admin/seat-layouts').then((r) => { cachedLayouts = r.layouts || []; }), force)]);
+  }
+  if (needs.routes && (hasPerm('view_schedules') || hasPerm('manage_schedules'))) {
+    specs.push(['routes', fetchCachedKey('routes', () => call('GET', '/admin/routes').then((r) => { cachedRoutes = r.routes || []; }), force)]);
+  }
+
+  const settled = await Promise.allSettled(specs.map(([, p]) => p));
+  const errors = [];
+  settled.forEach((res, idx) => {
+    if (res.status === 'rejected') {
+      const key = specs[idx][0];
+      if (required.has(key)) throw res.reason;
+      errors.push({ key, error: res.reason });
+    }
+  });
+  return errors;
+}
+
+function widgetErrorHtml(message, btnId) {
+  return `<div class="rounded-xl border border-rose-200 bg-rose-50/80 p-5 text-center space-y-2.5">
+    <p class="text-xs font-bold text-rose-700">${esc(message || 'Unable to load this section right now.')}</p>
+    <button type="button" id="${esc(btnId)}" class="btn-ghost !text-xs border-rose-300 text-rose-700 hover:bg-rose-100">
+      <i class="fa-solid fa-rotate-right"></i>Retry Section
+    </button>
+  </div>`;
 }
 
 // ---------- Dashboard ----------
@@ -362,75 +426,80 @@ function chart(daily) {
 }
 
 async function dashboard() {
-  const [statsRes, bookingsRes] = await Promise.all([
+  const [statsOutcome, bookingsOutcome] = await Promise.allSettled([
     call('GET', '/admin/stats'),
     hasPerm('view_bookings') ? call('GET', '/admin/bookings?limit=150') : Promise.resolve({ bookings: [] }),
   ]);
-  const stats = statsRes.stats || {};
-  bookings = bookingsRes.bookings || [];
 
-  const cards = [
+  const statsFailed = statsOutcome.status === 'rejected';
+  const bookingsFailed = bookingsOutcome.status === 'rejected';
+  const stats = !statsFailed ? (statsOutcome.value.stats || {}) : null;
+  bookings = !bookingsFailed ? (bookingsOutcome.value.bookings || []) : [];
+
+  const cards = stats ? [
     ['Verified Revenue', money(stats.totalRevenue), 'fa-coins', 'text-[#D6A638]', 'bg-amber-50'],
     ['Total Bookings', stats.totalBookings || 0, 'fa-ticket', 'text-[#123B70]', 'bg-blue-50'],
     ['Pending Verification', stats.pendingVerification || 0, 'fa-clock', 'text-amber-600', 'bg-amber-50'],
     ['Active Companies', `${stats.activeCompanies || 0} / ${stats.totalCompanies || 0}`, 'fa-building', 'text-[#071B3A]', 'bg-slate-100'],
     ["Today's Departures", stats.todaysDepartures || 0, 'fa-bus', 'text-emerald-600', 'bg-emerald-50'],
     ['Seats Available / Occupied', `${stats.availableSeatsCount || 0} / ${stats.occupiedSeatsCount || 0}`, 'fa-couch', 'text-[#123B70]', 'bg-blue-50'],
-  ];
+  ] : [];
 
-  const weekRev = (stats.daily || []).reduce((s, d) => s + (d.revenue || 0), 0);
-  const compPerf = Array.isArray(stats.companyPerformance) ? stats.companyPerformance : [];
+  const weekRev = stats ? (stats.daily || []).reduce((s, d) => s + (d.revenue || 0), 0) : 0;
+  const compPerf = stats && Array.isArray(stats.companyPerformance) ? stats.companyPerformance : [];
 
   $('view').innerHTML = `
-    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-5">
-      ${cards.map(([t, v, i, c, bg]) => `
-        <div class="card p-4 flex flex-col justify-between">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-bold text-slate-500">${t}</span>
-            <div class="w-7 h-7 rounded-lg ${bg} flex items-center justify-center shrink-0"><i class="fa-solid ${i} ${c} text-xs"></i></div>
-          </div>
-          <div class="text-lg font-extrabold text-[#071B3A] mt-2 tabular-nums">${v}</div>
-        </div>`).join('')}
-    </div>
-
-    <div class="grid lg:grid-cols-[1fr_1.5fr] gap-4 mb-5">
-      <div class="card p-5">
-        <div class="flex justify-between items-start mb-3">
-          <div>
-            <h3 class="font-extrabold text-sm text-[#071B3A]">7-Day Booking Activity</h3>
-            <p class="text-xs text-slate-500">Confirmed revenue &amp; daily volume</p>
-          </div>
-          <div class="text-right">
-            <span class="text-[11px] text-slate-500 block">7-day Total</span>
-            <b class="text-[#071B3A] tabular-nums">${money(weekRev)}</b>
-          </div>
-        </div>
-        ${chart(stats.daily || [])}
+    ${statsFailed ? `<div class="card p-5 mb-5">${widgetErrorHtml(statsOutcome.reason && statsOutcome.reason.message, 'btn-retry-stats')}</div>` : `
+      <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-5">
+        ${cards.map(([t, v, i, c, bg]) => `
+          <div class="card p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-slate-500">${t}</span>
+              <div class="w-7 h-7 rounded-lg ${bg} flex items-center justify-center shrink-0"><i class="fa-solid ${i} ${c} text-xs"></i></div>
+            </div>
+            <div class="text-lg font-extrabold text-[#071B3A] mt-2 tabular-nums">${v}</div>
+          </div>`).join('')}
       </div>
 
-      <div class="card p-5">
-        <div class="flex justify-between items-center mb-3">
-          <div>
-            <h3 class="font-extrabold text-sm text-[#071B3A]">Company Performance Summary</h3>
-            <p class="text-xs text-slate-500">Fleet, bookings &amp; verified revenue per transport company</p>
+      <div class="grid lg:grid-cols-[1fr_1.5fr] gap-4 mb-5">
+        <div class="card p-5">
+          <div class="flex justify-between items-start mb-3">
+            <div>
+              <h3 class="font-extrabold text-sm text-[#071B3A]">7-Day Booking Activity</h3>
+              <p class="text-xs text-slate-500">Confirmed revenue &amp; daily volume</p>
+            </div>
+            <div class="text-right">
+              <span class="text-[11px] text-slate-500 block">7-day Total</span>
+              <b class="text-[#071B3A] tabular-nums">${money(weekRev)}</b>
+            </div>
           </div>
-          ${canSeeTab(TABS.find((x) => x.id === 'Companies')) ? '<button data-tab="Companies" class="text-xs font-bold text-[#123B70] hover:underline">Manage Companies</button>' : ''}
+          ${chart(stats.daily || [])}
         </div>
-        ${table(
-          ['Company', 'Status', 'Buses', 'Bookings', 'Confirmed', 'Pending', 'Verified Revenue'],
-          compPerf.map((c) => `<tr>
-            <td class="p-2.5 font-extrabold text-[#071B3A]">${esc(c.companyName)}</td>
-            <td class="p-2.5">${pill(c.status)}</td>
-            <td class="p-2.5 font-bold">${c.busesCount}</td>
-            <td class="p-2.5">${c.totalBookings}</td>
-            <td class="p-2.5 text-emerald-700 font-bold">${c.confirmedBookings}</td>
-            <td class="p-2.5 text-amber-700 font-bold">${c.pendingBookings}</td>
-            <td class="p-2.5 font-extrabold text-[#071B3A]">${money(c.confirmedRevenue)}</td>
-          </tr>`),
-          'No company performance records available.',
-        )}
+
+        <div class="card p-5">
+          <div class="flex justify-between items-center mb-3">
+            <div>
+              <h3 class="font-extrabold text-sm text-[#071B3A]">Company Performance Summary</h3>
+              <p class="text-xs text-slate-500">Fleet, bookings &amp; verified revenue per transport company</p>
+            </div>
+            ${canSeeTab(TABS.find((x) => x.id === 'Companies')) ? '<button data-tab="Companies" class="text-xs font-bold text-[#123B70] hover:underline">Manage Companies</button>' : ''}
+          </div>
+          ${table(
+            ['Company', 'Status', 'Buses', 'Bookings', 'Confirmed', 'Pending', 'Verified Revenue'],
+            compPerf.map((c) => `<tr>
+              <td class="p-2.5 font-extrabold text-[#071B3A]">${esc(c.companyName)}</td>
+              <td class="p-2.5">${pill(c.status)}</td>
+              <td class="p-2.5 font-bold">${c.busesCount}</td>
+              <td class="p-2.5">${c.totalBookings}</td>
+              <td class="p-2.5 text-emerald-700 font-bold">${c.confirmedBookings}</td>
+              <td class="p-2.5 text-amber-700 font-bold">${c.pendingBookings}</td>
+              <td class="p-2.5 font-extrabold text-[#071B3A]">${money(c.confirmedRevenue)}</td>
+            </tr>`),
+            'No company performance records available.',
+          )}
+        </div>
       </div>
-    </div>
+    `}
 
     ${hasPerm('view_bookings') ? `
       <div class="card p-5">
@@ -438,9 +507,14 @@ async function dashboard() {
           <h3 class="font-extrabold text-sm text-[#071B3A]">Recent Bookings</h3>
           <button data-tab="Bookings" class="text-xs font-bold text-[#123B70] hover:underline">Open Full Queue</button>
         </div>
-        ${table(BOOKING_HEADS, bookings.slice(0, 6).map((b) => bookingRow(b, false)), 'No bookings yet.')}
+        ${bookingsFailed
+          ? widgetErrorHtml(bookingsOutcome.reason && bookingsOutcome.reason.message, 'btn-retry-bookings')
+          : table(BOOKING_HEADS, bookings.slice(0, 6).map((b) => bookingRow(b, false)), 'No bookings yet.')}
       </div>` : ''}
   `;
+
+  $('btn-retry-stats')?.addEventListener('click', () => load());
+  $('btn-retry-bookings')?.addEventListener('click', () => load());
 }
 
 // ---------- Bookings ----------
@@ -498,8 +572,11 @@ function paintBookingRows() {
 }
 
 async function bookingsTab() {
-  await syncCaches();
-  bookings = (await call('GET', '/admin/bookings')).bookings;
+  const [, bookingsRes] = await Promise.all([
+    ensureAdminData({ companies: true }),
+    call('GET', '/admin/bookings'),
+  ]);
+  bookings = bookingsRes.bookings || [];
   $('view').innerHTML = `<div class="card p-5">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
       <div>
@@ -755,6 +832,7 @@ async function manifestTab() {
 async function companiesTab() {
   const { companies } = await call('GET', '/admin/companies');
   cachedCompanies = companies;
+  adminCacheAt.companies = Date.now();
   const canCreate = isSuper();
   const canEdit = hasPerm('manage_companies');
 
@@ -975,7 +1053,7 @@ async function companiesTab() {
 
 // ---------- Buses Fleet Management ----------
 async function busesTab() {
-  await syncCaches();
+  await ensureAdminData({ companies: true, buses: true, layouts: true, busTypes: true }, { required: ['buses'] });
   const buses = cachedBuses;
   const layoutById = new Map(cachedLayouts.map((l) => [l.id, l]));
   const canAdd = hasPerm('add_buses');
@@ -1288,7 +1366,7 @@ function seatTileClasses(status, selected) {
 }
 
 async function seatLayoutsTab() {
-  await syncCaches();
+  await ensureAdminData({ companies: true, buses: true, layouts: true, busTypes: true }, { required: ['layouts'] });
   const layouts = cachedLayouts;
   if (!selectedLayoutDraft) {
     const found = (selectedLayoutId && layouts.find((l) => l.id === selectedLayoutId)) || layouts[0] || null;
@@ -1705,7 +1783,7 @@ async function seatLayoutsTab() {
 
 // ---------- Routes & Ordered Stops ----------
 async function routesTab() {
-  await syncCaches();
+  await ensureAdminData({ companies: true, routes: true }, { required: ['routes'] });
   const routes = cachedRoutes;
   const canManage = hasPerm('manage_schedules');
   const compName = (cid) => (cachedCompanies.find((c) => c.id === cid) || {}).name || 'All Companies';
@@ -1887,8 +1965,11 @@ async function routesTab() {
 
 // ---------- Schedules ----------
 async function schedulesTab() {
-  await syncCaches();
-  const { schedules } = await call('GET', '/admin/schedules');
+  const [, schRes] = await Promise.all([
+    ensureAdminData({ companies: true, buses: true, layouts: true, routes: true }),
+    call('GET', '/admin/schedules'),
+  ]);
+  const { schedules } = schRes;
   const canManage = hasPerm('manage_schedules');
 
   $('view').innerHTML = `
@@ -2087,12 +2168,15 @@ async function schedulesTab() {
 
 // ---------- Payments Verification Ledger ----------
 async function paymentsTab() {
-  await syncCaches();
   const q = new URLSearchParams();
   if (payFilters.companyId) q.set('companyId', payFilters.companyId);
   if (payFilters.status) q.set('status', payFilters.status);
   if (payFilters.method) q.set('method', payFilters.method);
-  const { payments } = await call('GET', `/admin/payments?${q.toString()}`);
+  const [, payRes] = await Promise.all([
+    ensureAdminData({ companies: true }),
+    call('GET', `/admin/payments?${q.toString()}`),
+  ]);
+  const { payments } = payRes;
   const canVerify = hasPerm('verify_payments');
 
   $('view').innerHTML = `
@@ -2188,13 +2272,15 @@ async function paymentsTab() {
 
 // ---------- Reports & Export ----------
 async function reportsTab() {
-  await syncCaches();
   const q = new URLSearchParams();
   if (reportFilters.companyId) q.set('companyId', reportFilters.companyId);
   if (reportFilters.dateFrom) q.set('dateFrom', reportFilters.dateFrom);
   if (reportFilters.dateTo) q.set('dateTo', reportFilters.dateTo);
   if (reportFilters.paymentStatus) q.set('paymentStatus', reportFilters.paymentStatus);
-  const report = await call('GET', `/admin/reports?${q.toString()}`);
+  const [, report] = await Promise.all([
+    ensureAdminData({ companies: true }),
+    call('GET', `/admin/reports?${q.toString()}`),
+  ]);
   const summary = report.summary || {};
 
   $('view').innerHTML = `
@@ -2251,8 +2337,11 @@ async function reportsTab() {
 
 // ---------- Sub-Admins, Staff & 20-Permission Matrix ----------
 async function subAdminsTab() {
-  await syncCaches();
-  const { admins } = await call('GET', '/admin/subadmins');
+  const [, admRes] = await Promise.all([
+    ensureAdminData({ companies: true }),
+    call('GET', '/admin/subadmins'),
+  ]);
+  const { admins } = admRes;
 
   $('view').innerHTML = `
     <div class="card p-5">
@@ -2403,8 +2492,8 @@ async function subAdminsTab() {
 
 let selectedPermAdminId = null;
 async function permissionsTab() {
-  await syncCaches();
-  const [admRes, catRes] = await Promise.all([
+  const [, admRes, catRes] = await Promise.all([
+    ensureAdminData({ companies: true }),
     call('GET', '/admin/subadmins'),
     call('GET', '/admin/permissions'),
   ]);
@@ -2499,7 +2588,7 @@ async function permissionsTab() {
 
 // ---------- Terminals ----------
 async function terminalsTab() {
-  await syncCaches();
+  await ensureAdminData({ companies: true, terminals: true }, { required: ['terminals'] });
   const terminals = cachedTerminals;
   const canEdit = hasPerm('manage_companies') || hasPerm('manage_schedules');
 
@@ -2899,7 +2988,11 @@ async function load() {
   try {
     await views[tab]();
   } catch (e) {
-    $('view').innerHTML = `<div class="card p-8 text-center text-sm font-bold text-rose-600">${esc(e.message)}</div>`;
+    $('view').innerHTML = `<div class="card p-8 text-center space-y-3">
+      <div class="text-sm font-bold text-rose-600">${esc(e.message || 'Unable to load module right now.')}</div>
+      <button type="button" id="btn-retry-tab" class="btn-ghost text-xs"><i class="fa-solid fa-rotate-right"></i>Retry Module</button>
+    </div>`;
+    $('btn-retry-tab')?.addEventListener('click', () => load());
   }
 }
 

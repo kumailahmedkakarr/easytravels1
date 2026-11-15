@@ -7,6 +7,7 @@ const { phoneKey } = require('../utils/phone');
 const { isPast, todayPk } = require('../utils/dates');
 const { isCustomerOwner, canDownloadTicket, sanitizePublicBookingSummary, isValidPkPhone } = require('../utils/ticket-security');
 const logger = require('../utils/logger');
+const { cacheFor, invalidateCacheFor } = require('../utils/cache');
 const {
   DEFAULT_BUS_TYPES,
   DEFAULT_COMPANIES,
@@ -119,26 +120,60 @@ const demoUser = {
 };
 users.push(demoUser);
 
-async function getLiveCatalog() {
-  if (!currentStore) {
-    return {
-      companies: DEFAULT_COMPANIES,
-      buses: DEFAULT_BUSES,
-      schedules: SCHEDULES,
-      routes: DEFAULT_ROUTES,
-      layouts: DEFAULT_SEAT_LAYOUTS,
-      busTypes: DEFAULT_BUS_TYPES,
-      cars: CARS,
-    };
+const getStoreCache = () => cacheFor(currentStore);
+
+function getCachedCompanies() {
+  if (!currentStore || typeof currentStore.listCompanies !== 'function') return Promise.resolve(DEFAULT_COMPANIES);
+  return getStoreCache().remember('portal:companies', () => currentStore.listCompanies());
+}
+
+function getCachedBuses() {
+  if (!currentStore || typeof currentStore.listBuses !== 'function') return Promise.resolve(DEFAULT_BUSES);
+  return getStoreCache().remember('portal:buses', () => currentStore.listBuses());
+}
+
+function getCachedSchedules() {
+  if (!currentStore || typeof currentStore.listSchedules !== 'function') return Promise.resolve(SCHEDULES);
+  return getStoreCache().remember('portal:schedules', () => currentStore.listSchedules());
+}
+
+function getCachedRoutes() {
+  if (!currentStore || typeof currentStore.listRoutes !== 'function') return Promise.resolve(DEFAULT_ROUTES);
+  return getStoreCache().remember('portal:routes', () => currentStore.listRoutes());
+}
+
+function getCachedBusTypes() {
+  if (!currentStore || typeof currentStore.listBusTypes !== 'function') return Promise.resolve(DEFAULT_BUS_TYPES);
+  return getStoreCache().remember('portal:bus-types', () => currentStore.listBusTypes());
+}
+
+function getCachedCars() {
+  if (!currentStore || typeof currentStore.listCars !== 'function') return Promise.resolve(CARS);
+  return getStoreCache().remember('portal:cars', () => currentStore.listCars());
+}
+
+function getCachedLayoutSummaries() {
+  if (!currentStore) return Promise.resolve(DEFAULT_SEAT_LAYOUTS);
+  if (typeof currentStore.listSeatLayoutSummaries === 'function') {
+    return getStoreCache().remember('portal:layout-summaries', () => currentStore.listSeatLayoutSummaries());
   }
+  if (typeof currentStore.listSeatLayouts === 'function') {
+    return getStoreCache().remember('portal:layouts', () => currentStore.listSeatLayouts());
+  }
+  return Promise.resolve(DEFAULT_SEAT_LAYOUTS);
+}
+
+async function getLiveCatalog() {
   const [companies, buses, schedules, routes, layouts, busTypes, cars] = await Promise.all([
-    typeof currentStore.listCompanies === 'function' ? currentStore.listCompanies() : Promise.resolve(DEFAULT_COMPANIES),
-    typeof currentStore.listBuses === 'function' ? currentStore.listBuses() : Promise.resolve(DEFAULT_BUSES),
-    typeof currentStore.listSchedules === 'function' ? currentStore.listSchedules() : Promise.resolve(SCHEDULES),
-    typeof currentStore.listRoutes === 'function' ? currentStore.listRoutes() : Promise.resolve(DEFAULT_ROUTES),
-    typeof currentStore.listSeatLayouts === 'function' ? currentStore.listSeatLayouts() : Promise.resolve(DEFAULT_SEAT_LAYOUTS),
-    typeof currentStore.listBusTypes === 'function' ? currentStore.listBusTypes() : Promise.resolve(DEFAULT_BUS_TYPES),
-    typeof currentStore.listCars === 'function' ? currentStore.listCars() : Promise.resolve(CARS),
+    getCachedCompanies(),
+    getCachedBuses(),
+    getCachedSchedules(),
+    getCachedRoutes(),
+    !currentStore || typeof currentStore.listSeatLayouts !== 'function'
+      ? Promise.resolve(DEFAULT_SEAT_LAYOUTS)
+      : getStoreCache().remember('portal:layouts', () => currentStore.listSeatLayouts()),
+    getCachedBusTypes(),
+    getCachedCars(),
   ]);
   return { companies, buses, schedules, routes, layouts, busTypes, cars };
 }
@@ -361,6 +396,8 @@ async function buildSeatMap(schedule, currentUserId, travelDate, bus = null, exp
 
 const controller = {
   setStore(storeInstance) {
+    invalidateCacheFor(currentStore);
+    invalidateCacheFor(storeInstance);
     currentStore = storeInstance;
     seatLocks.clear();
     if (storeInstance && storeInstance.findUserByEmail) {
@@ -381,14 +418,20 @@ const controller = {
 
   // GET /api/bus-types
   async busTypes() {
-    const { busTypes } = await getLiveCatalog();
+    const busTypes = await getCachedBusTypes();
     return busTypes.filter((bt) => (bt.status || 'Active') === 'Active');
   },
 
   // GET /api/companies?from=&to=&date=&type=
   async companies(ctx) {
     const { from, to, date, type } = (ctx && ctx.query) || {};
-    const { companies, buses, schedules, routes } = await getLiveCatalog();
+    const needRouteStops = Boolean(from || to);
+    const [companies, buses, schedules, routes] = await Promise.all([
+      getCachedCompanies(),
+      getCachedBuses(),
+      getCachedSchedules(),
+      needRouteStops ? getCachedRoutes() : Promise.resolve([]),
+    ]);
     const routeById = new Map(routes.map((r) => [r.id, r]));
 
     const activeCompanies = companies.filter((c) => (c.status || 'Active') === 'Active');
@@ -455,7 +498,11 @@ const controller = {
 
   // GET /api/routes/popular
   async popularRoutes() {
-    const { companies, routes, schedules } = await getLiveCatalog();
+    const [companies, routes, schedules] = await Promise.all([
+      getCachedCompanies(),
+      getCachedRoutes(),
+      getCachedSchedules(),
+    ]);
     const activeCompanyIds = new Set(companies.filter((c) => (c.status || 'Active') === 'Active').map((c) => c.id));
     const cards = [];
     for (const s of schedules) {
@@ -489,10 +536,17 @@ const controller = {
   // GET /api/trips/search?from=&to=&date=&category=&layout=&companyId=&operator=&busId=
   async searchTrips(ctx) {
     const { from, to, date, category, layout, time, companyId, operator, busId } = ctx.query || {};
-    const { companies, buses, schedules, routes, layouts } = await getLiveCatalog();
+    const [companies, buses, schedules, routes, layouts] = await Promise.all([
+      getCachedCompanies(),
+      getCachedBuses(),
+      getCachedSchedules(),
+      getCachedRoutes(),
+      getCachedLayoutSummaries(),
+    ]);
     const routeById = new Map(routes.map((r) => [r.id, r]));
     const busById = new Map(buses.map((b) => [b.id, b]));
     const layoutById = new Map(layouts.map((l) => [l.id, l]));
+    const layoutByBusId = new Map(layouts.filter((l) => l.busId).map((l) => [l.busId, l]));
 
     const enriched = [];
     for (const s of schedules) {
@@ -534,11 +588,16 @@ const controller = {
 
       const seatLayout = (s.seatLayoutId && layoutById.get(s.seatLayoutId))
         || (bus && bus.seatLayoutId && layoutById.get(bus.seatLayoutId))
+        || (bus && layoutByBusId.get(bus.id))
         || null;
 
       let seatsAvailable = Number(s.seats_available) || 32;
-      if (seatLayout && Array.isArray(seatLayout.seats) && seatLayout.seats.length) {
-        seatsAvailable = seatLayout.seats.filter((st) => st.status === 'Available').length;
+      if (seatLayout) {
+        if (typeof seatLayout.availableSeats === 'number' && seatLayout.totalSeats > 0) {
+          seatsAvailable = seatLayout.availableSeats;
+        } else if (Array.isArray(seatLayout.seats) && seatLayout.seats.length) {
+          seatsAvailable = seatLayout.seats.filter((st) => st.status === 'Available').length;
+        }
       }
 
       enriched.push({
@@ -571,7 +630,7 @@ const controller = {
   // GET /api/cars and GET /api/cars?start=&end=
   async cars(ctx) {
     const { start, end } = (ctx && ctx.query) || {};
-    const { cars } = await getLiveCatalog();
+    const cars = await getCachedCars();
     return cars.filter((car) => car.available !== false && (car.status || 'Active') === 'Active').map((car) => ({
       ...car,
       rental_start: start || null,
@@ -583,11 +642,14 @@ const controller = {
   async tripSeats(ctx) {
     const scheduleId = ctx.params.scheduleId;
     const travelDate = ctx.query && ctx.query.date ? ctx.query.date : todayPk();
-    const { schedules, buses, companies, layouts } = await getLiveCatalog();
 
-    let schedule = schedules.find((s) => s.schedule_id === scheduleId);
-    if (!schedule && currentStore && typeof currentStore.getSchedule === 'function') {
+    let schedule = null;
+    if (currentStore && typeof currentStore.getSchedule === 'function') {
       schedule = await currentStore.getSchedule(scheduleId);
+    }
+    if (!schedule) {
+      const schedules = await getCachedSchedules();
+      schedule = schedules.find((s) => s.schedule_id === scheduleId) || null;
     }
     if (!schedule) {
       schedule = {
@@ -606,11 +668,14 @@ const controller = {
       };
     }
 
-    const bus = schedule.busId ? buses.find((b) => b.id === schedule.busId) : null;
+    const [bus, companies] = await Promise.all([
+      schedule.busId && currentStore && typeof currentStore.getBus === 'function'
+        ? currentStore.getBus(schedule.busId)
+        : (schedule.busId ? getCachedBuses().then((list) => list.find((b) => b.id === schedule.busId) || null) : Promise.resolve(null)),
+      getCachedCompanies(),
+    ]);
     const comp = matchCompanyForRecord(schedule, companies);
-    const explicitLayout = (schedule.seatLayoutId && layouts.find((l) => l.id === schedule.seatLayoutId))
-      || (bus && bus.seatLayoutId && layouts.find((l) => l.id === bus.seatLayoutId))
-      || null;
+    const explicitLayout = await resolveSeatLayoutForSchedule(schedule, bus);
 
     const authUser = getAuthUser(ctx);
     const map = await buildSeatMap(schedule, authUser ? authUser.id : null, travelDate, bus, explicitLayout);

@@ -113,7 +113,34 @@ function createAdminAuthService(store) {
       if (ensurePromise) return ensurePromise;
 
       ensurePromise = (async () => {
-        const row = await store.findAdminByEmail(email);
+        const defaultSubAdmins = [
+          {
+            name: 'Bilal Khan (Al Munir Quetta Terminal Manager)',
+            email: 'almunir.quetta@easetraveling.pk',
+            password: 'Terminal@123',
+            role: 'sub_admin',
+            company: 'Al Munir',
+            companyIds: ['comp-1'],
+            terminal: 'Saryab Road Terminal, Quetta',
+            phone: '0300-1234567',
+          },
+          {
+            name: 'Tariq Mahmood (Shandar Daiwoo Karachi Terminal Manager)',
+            email: 'shandar.karachi@easetraveling.pk',
+            password: 'Terminal@123',
+            role: 'sub_admin',
+            company: 'Shandar Daiwoo',
+            companyIds: ['comp-2'],
+            terminal: 'Saddar Terminal, Karachi',
+            phone: '0321-7654321',
+          },
+        ];
+
+        const [row, ...subRows] = await Promise.all([
+          store.findAdminByEmail(email),
+          ...defaultSubAdmins.map((sub) => store.findAdminByEmail(sub.email)),
+        ]);
+
         if (!row) {
           try {
             await store.createAdmin({
@@ -140,53 +167,25 @@ function createAdminAuthService(store) {
           }
         }
 
-        const defaultSubAdmins = [
-          {
-            name: 'Bilal Khan (Al Munir Quetta Terminal Manager)',
-            email: 'almunir.quetta@easetraveling.pk',
-            password: 'Terminal@123',
-            role: 'sub_admin',
-            company: 'Al Munir',
-            companyIds: ['comp-1'],
-            terminal: 'Saryab Road Terminal, Quetta',
-            phone: '0300-1234567',
-          },
-          {
-            name: 'Tariq Mahmood (Shandar Daiwoo Karachi Terminal Manager)',
-            email: 'shandar.karachi@easetraveling.pk',
-            password: 'Terminal@123',
-            role: 'sub_admin',
-            company: 'Shandar Daiwoo',
-            companyIds: ['comp-2'],
-            terminal: 'Saddar Terminal, Karachi',
-            phone: '0321-7654321',
-          },
-        ];
-
-        const existingList = store.listAdmins ? await store.listAdmins() : [];
-        const existingEmails = new Set(existingList.map((a) => String(a.email || '').toLowerCase()));
-
-        for (const sub of defaultSubAdmins) {
-          if (existingEmails.has(sub.email.toLowerCase())) continue;
-          const existing = await store.findAdminByEmail(sub.email);
-          if (!existing) {
-            try {
-              await store.createAdmin({
-                id: uid(),
-                name: sub.name,
-                email: sub.email,
-                passwordHash: hashPassword(sub.password),
-                role: sub.role,
-                company: sub.company,
-                companyIds: sub.companyIds,
-                terminal: sub.terminal,
-                phone: sub.phone,
-                status: 'Active',
-                createdAt: new Date().toISOString(),
-              });
-            } catch (err) {
-              if (!(err instanceof DuplicateKeyError)) throw err;
-            }
+        for (let i = 0; i < defaultSubAdmins.length; i++) {
+          if (subRows[i]) continue;
+          const sub = defaultSubAdmins[i];
+          try {
+            await store.createAdmin({
+              id: uid(),
+              name: sub.name,
+              email: sub.email,
+              passwordHash: hashPassword(sub.password),
+              role: sub.role,
+              company: sub.company,
+              companyIds: sub.companyIds,
+              terminal: sub.terminal,
+              phone: sub.phone,
+              status: 'Active',
+              createdAt: new Date().toISOString(),
+            });
+          } catch (err) {
+            if (!(err instanceof DuplicateKeyError)) throw err;
           }
         }
         ensured = true;

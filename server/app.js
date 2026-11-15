@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const config = require('./config');
 const logger = require('./utils/logger');
 const { createStore } = require('./db');
-const { DatabaseUnavailableError } = require('./db/errors');
+const { DatabaseUnavailableError, DatabaseSchemaError } = require('./db/errors');
 const { seedDemoBookings } = require('./services/seed');
 const { createAdminAuthService } = require('./services/admin-auth.service');
 const { createBookingService } = require('./services/booking.service');
@@ -95,10 +95,13 @@ async function createApp({
       logger.error(`[${reqId}] DB init failed`, {
         driver: config.dbDriver,
         code: (err && err.code) || null,
+        table: (err && err.table) || null,
+        column: (err && err.column) || null,
+        constraint: (err && err.constraint) || null,
         name: (err && err.name) || 'Error',
         message: err && err.message ? String(err.message).slice(0, 180) : 'Unknown error',
       });
-      if (err instanceof DatabaseUnavailableError) throw err;
+      if (err instanceof DatabaseUnavailableError || err instanceof DatabaseSchemaError) throw err;
       if (config.dbDriver === 'postgres' || config.dbDriver === 'postgresql' || config.dbDriver === 'mysql') {
         throw new DatabaseUnavailableError(err && err.message ? err.message : 'Database initialization failed', {
           code: (err && err.code) || 'DB_INIT_FAILED',
@@ -197,11 +200,30 @@ async function createApp({
           ...(err.details ? { details: err.details } : {}),
         });
       }
+      if (err instanceof DatabaseSchemaError) {
+        logger.error(`[${reqId}] Database schema mismatch`, {
+          path: url.pathname,
+          method: req.method,
+          code: err.code || null,
+          table: err.table || null,
+          column: err.column || null,
+          constraint: err.constraint || null,
+          durationMs: Date.now() - started,
+          hint: 'Run Supabase migrations (0006/0007) or npm run db:migrate',
+        });
+        return sendJson(res, 500, {
+          error: 'Unable to complete your request right now. Please try again shortly.',
+          code: 'DB_SCHEMA_MISMATCH',
+          requestId: reqId,
+        });
+      }
       if (err instanceof DatabaseUnavailableError) {
         logger.error(`[${reqId}] Database unavailable`, {
           path: url.pathname,
           method: req.method,
           code: err.code || null,
+          table: err.table || null,
+          column: err.column || null,
           durationMs: Date.now() - started,
         });
         return sendJson(res, 503, {
@@ -215,6 +237,9 @@ async function createApp({
         method: req.method,
         name: err && err.name ? err.name : 'Error',
         code: err && err.code ? err.code : null,
+        table: err && err.table ? err.table : null,
+        column: err && err.column ? err.column : null,
+        constraint: err && err.constraint ? err.constraint : null,
         durationMs: Date.now() - started,
         message: err && err.message ? String(err.message).slice(0, 180) : 'Unknown error',
       });

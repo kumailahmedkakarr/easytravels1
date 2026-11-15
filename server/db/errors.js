@@ -42,6 +42,20 @@ class DatabaseUnavailableError extends Error {
     super(message);
     this.name = 'DatabaseUnavailableError';
     this.code = meta.code || '08006';
+    this.table = meta.table || null;
+    this.column = meta.column || null;
+  }
+}
+
+/** Thrown when a required table or column is missing (e.g. unapplied Supabase SQL migration). */
+class DatabaseSchemaError extends Error {
+  constructor(message, meta = {}) {
+    super(message);
+    this.name = 'DatabaseSchemaError';
+    this.code = meta.code || '42P01';
+    this.table = meta.table || null;
+    this.column = meta.column || null;
+    this.constraint = meta.constraint || null;
   }
 }
 
@@ -50,4 +64,5 @@ module.exports = {
   SerializationFailureError,
   DatabaseConstraintError,
   DatabaseUnavailableError,
+  DatabaseSchemaError,
 };

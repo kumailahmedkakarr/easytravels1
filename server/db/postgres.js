@@ -13,6 +13,7 @@ const {
   SerializationFailureError,
   DatabaseConstraintError,
   DatabaseUnavailableError,
+  DatabaseSchemaError,
 } = require('./errors');
 const logger = require('../utils/logger');
 
@@ -30,7 +31,13 @@ function withTimeout(promise, ms, label) {
 
 function wrap(err) {
   if (!err) return err;
-  if (err instanceof DatabaseUnavailableError || err instanceof DuplicateKeyError || err instanceof SerializationFailureError || err instanceof DatabaseConstraintError) {
+  if (
+    err instanceof DatabaseUnavailableError ||
+    err instanceof DuplicateKeyError ||
+    err instanceof SerializationFailureError ||
+    err instanceof DatabaseConstraintError ||
+    err instanceof DatabaseSchemaError
+  ) {
     return err;
   }
   const code = String(err.code || '');
@@ -50,6 +57,9 @@ function wrap(err) {
   if (code === '22001' || code === '22P02' || code === '23502' || code === '23503' || code === '23514') {
     return new DatabaseConstraintError(err.message, meta);
   }
+  if (code === '42P01' || code === '42703' || code === '42883') {
+    return new DatabaseSchemaError(err.message, meta);
+  }
   if (
     /^08/.test(code) ||
     ['57P01', '57P02', '57P03', '57014', 'ECONNRESET', 'ECONNREFUSED', 'ECONNABORTED', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'EPIPE'].includes(code) ||
@@ -57,7 +67,21 @@ function wrap(err) {
   ) {
     return new DatabaseUnavailableError(err.message, meta);
   }
+  if (err && typeof err === 'object') {
+    err.table = err.table || meta.table;
+    err.column = err.column || meta.column;
+    err.constraint = err.constraint || meta.constraint;
+  }
   return err;
+}
+
+function isTransientReadError(err) {
+  const code = String((err && err.code) || '');
+  const msg = String((err && err.message) || '');
+  return (
+    ['57P01', '57P02', '57P03', '08006', '08003', '08001', 'ECONNRESET', 'EPIPE', 'ECONNABORTED'].includes(code) ||
+    /connection terminated unexpectedly|Client has encountered a connection error/i.test(msg)
+  );
 }
 
 function toPgSql(sql) {
@@ -69,16 +93,17 @@ function buildPgPoolConfig(connCfg, { isDirect = false } = {}) {
   const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
   const queryTimeoutMs = Math.max(2000, Number(process.env.PG_QUERY_TIMEOUT_MS) || 8000);
   const connectTimeoutMs = isDirect ? 8000 : (isServerless ? 5000 : 8000);
+  const serverlessMax = Math.min(10, Math.max(4, Number(process.env.PG_POOL_MAX) || 5));
   return {
     host: connCfg.host,
     port: Number(connCfg.port) || 5432,
     user: connCfg.user,
     password: String(connCfg.password || ''),
     database: connCfg.name || 'postgres',
-    max: isDirect ? 1 : (isServerless ? 2 : 10),
+    max: isDirect ? 1 : (isServerless ? serverlessMax : 10),
     connectionTimeoutMillis: connectTimeoutMs,
     query_timeout: queryTimeoutMs,
-    idleTimeoutMillis: isDirect ? 2000 : (isServerless ? 5000 : 30000),
+    idleTimeoutMillis: isDirect ? 2000 : (isServerless ? 10000 : 30000),
     allowExitOnIdle: isDirect || isServerless,
     ssl: connCfg.ssl ? { rejectUnauthorized: false } : false,
   };
@@ -94,13 +119,23 @@ function createPostgres(cfg, { PoolClass = null, autoMigrate = null } = {}) {
     return pool;
   };
 
-  const bind = (target) => ({
+  const bind = (target, allowReadRetry = false) => ({
     async query(sql, params = []) {
+      const pgSql = toPgSql(sql);
+      const isReadOnly = allowReadRetry && /^\s*SELECT\b/i.test(pgSql);
       try {
-        const pgSql = toPgSql(sql);
         const res = await target().query(pgSql, params);
         return res.rows;
       } catch (e) {
+        if (isReadOnly && isTransientReadError(e)) {
+          await new Promise((r) => setTimeout(r, 35));
+          try {
+            const retryRes = await target().query(pgSql, params);
+            return retryRes.rows;
+          } catch (retryErr) {
+            throw wrap(retryErr);
+          }
+        }
         throw wrap(e);
       }
     },
@@ -115,7 +150,7 @@ function createPostgres(cfg, { PoolClass = null, autoMigrate = null } = {}) {
     },
   });
 
-  const api = bind(requirePool);
+  const api = bind(requirePool, true);
 
   return {
     driver: 'postgres',

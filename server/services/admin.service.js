@@ -9,6 +9,7 @@ const {
   DEFAULT_TERMINALS,
   buildSeatsFromLayout,
 } = require('../data/default-platform-seed');
+const { cacheFor, invalidateCacheFor } = require('../utils/cache');
 
 const lastDays = (n = 7) => Array.from({ length: n }, (_, i) => new Date(Date.now() - (n - 1 - i) * 86400000).toISOString().slice(0, 10));
 
@@ -56,8 +57,27 @@ function assertCompanyAccess(record, admin, resourceLabel = 'resource') {
 }
 
 function createAdminService(store) {
+  const cache = cacheFor(store);
+  const rawCompanies = () => cache.remember('catalog:companies', () => store.listCompanies());
+  const rawTerminals = () => cache.remember('catalog:terminals', () => store.listTerminals());
+  const rawBusTypes = () => cache.remember('catalog:busTypes', () => store.listBusTypes());
+  const rawBuses = () => cache.remember('catalog:buses', () => store.listBuses());
+  const rawRoutes = () => cache.remember('catalog:routes', () => store.listRoutes());
+  const rawSchedules = () => cache.remember('catalog:schedules', () => store.listSchedules());
+  const rawLayouts = () => cache.remember('catalog:seatLayouts', () => store.listSeatLayouts());
+  const rawLayoutSummaries = () => cache.remember(
+    'catalog:seatLayoutSummaries',
+    () => (typeof store.listSeatLayoutSummaries === 'function' ? store.listSeatLayoutSummaries() : store.listSeatLayouts()),
+  );
+  const rawCars = () => cache.remember('catalog:cars', () => store.listCars());
+  const rawSettings = () => cache.remember(
+    'catalog:settings',
+    () => (typeof store.getSettings === 'function' ? store.getSettings() : Promise.resolve({})),
+  );
+  const invalidateCatalog = () => invalidateCacheFor(store);
+
   async function resolveCompany(data = {}, admin = null) {
-    const companies = await store.listCompanies();
+    const companies = await rawCompanies();
     if (admin && !isSuperAdmin(admin)) {
       const allowedIds = admin.companyIds || [];
       const requestedId = data.companyId || null;
@@ -88,13 +108,16 @@ function createAdminService(store) {
       const todayUtc = new Date().toISOString().slice(0, 10);
       const todayP = todayPk();
       const days = lastDays();
-      const [allCompanies, allBuses, allRoutes, allSchedules, allBookings, allLayouts, baseStats] = await Promise.all([
-        store.listCompanies(),
-        store.listBuses(),
-        store.listRoutes(),
-        store.listSchedules(),
-        store.listBookings(2000),
-        store.listSeatLayouts(),
+      const bookingsLoader = typeof store.listBookingsStatsProjection === 'function'
+        ? store.listBookingsStatsProjection(2000)
+        : store.listBookings(2000);
+      const [allCompanies, allBuses, allRoutes, allSchedules, allBookings, layoutSummaries, baseStats] = await Promise.all([
+        rawCompanies(),
+        rawBuses(),
+        rawRoutes(),
+        rawSchedules(),
+        bookingsLoader,
+        rawLayoutSummaries(),
         store.stats({ todayUtc, todayPk: todayP, days }),
       ]);
 
@@ -115,16 +138,19 @@ function createAdminService(store) {
         (s) => (s.status || 'Active') === 'Active' && (!s.scheduleDate || s.scheduleDate === 'daily' || s.scheduleDate === todayP),
       ).length;
 
-      // Seat capacity & occupancy summary
-      const layoutById = new Map(allLayouts.map((l) => [l.id, l]));
+      // Seat capacity & occupancy summary (supports both lightweight SQL summaries and full layout objects)
+      const layoutById = new Map(layoutSummaries.map((l) => [l.id, l]));
       let totalSeatCapacity = 0;
       let blockedSeatsCount = 0;
       for (const bus of scopedBuses) {
         if ((bus.status || 'Active') !== 'Active') continue;
-        const layout = (bus.seatLayoutId && layoutById.get(bus.seatLayoutId)) || allLayouts.find((l) => l.busId === bus.id);
+        const layout = (bus.seatLayoutId && layoutById.get(bus.seatLayoutId)) || layoutSummaries.find((l) => l.busId === bus.id);
         if (layout && Array.isArray(layout.seats) && layout.seats.length) {
           totalSeatCapacity += layout.seats.length;
           blockedSeatsCount += layout.seats.filter((s) => ['Unavailable', 'Maintenance', 'Reserved', 'Booked'].includes(s.status)).length;
+        } else if (layout && Number(layout.totalSeats) > 0) {
+          totalSeatCapacity += Number(layout.totalSeats);
+          blockedSeatsCount += Number(layout.blockedSeats) || 0;
         } else {
           totalSeatCapacity += Number(bus.totalSeats) || 32;
         }
@@ -286,7 +312,7 @@ function createAdminService(store) {
 
     // ---------- Companies ----------
     async listCompanies(admin = null) {
-      const companies = await store.listCompanies();
+      const companies = await rawCompanies();
       return companies.filter((c) => matchesCompanyScope(c, admin));
     },
 
@@ -315,7 +341,9 @@ function createAdminService(store) {
         createdAt: nowIso,
         updatedAt: nowIso,
       };
-      return await store.saveCompany(company);
+      const saved = await store.saveCompany(company);
+      invalidateCatalog();
+      return saved;
     },
 
     async updateCompany(id, data = {}, admin = null) {
@@ -323,7 +351,7 @@ function createAdminService(store) {
       if (!existing) throw notFound('Company not found');
       assertCompanyAccess(existing, admin, 'company');
       if (data.name && data.name.trim().toLowerCase() !== existing.name.toLowerCase()) {
-        const all = await store.listCompanies();
+        const all = await rawCompanies();
         if (all.some((c) => c.id !== id && c.name.toLowerCase() === data.name.trim().toLowerCase())) {
           throw conflict('Another transport company already uses this name');
         }
@@ -338,7 +366,9 @@ function createAdminService(store) {
         address: data.address !== undefined ? String(data.address).trim() : existing.address,
         updatedAt: new Date().toISOString(),
       };
-      return await store.saveCompany(updated);
+      const saved = await store.saveCompany(updated);
+      invalidateCatalog();
+      return saved;
     },
 
     async setCompanyStatus(id, status, admin = null) {
@@ -361,6 +391,7 @@ function createAdminService(store) {
         );
       }
       await store.deleteCompany(id);
+      invalidateCatalog();
       return existing;
     },
 
@@ -381,7 +412,7 @@ function createAdminService(store) {
 
     // ---------- Terminals ----------
     async listTerminals(admin = null) {
-      const terminals = await store.listTerminals();
+      const terminals = await rawTerminals();
       return terminals.filter((t) => matchesCompanyScope(t, admin));
     },
 
@@ -400,7 +431,9 @@ function createAdminService(store) {
         phone: data.phone ? String(data.phone).trim() : '',
         status: data.status || 'Active',
       };
-      return await store.saveTerminal(terminal);
+      const saved = await store.saveTerminal(terminal);
+      invalidateCatalog();
+      return saved;
     },
 
     async updateTerminal(id, data = {}, admin = null) {
@@ -408,13 +441,15 @@ function createAdminService(store) {
       if (!existing) throw notFound('Terminal not found');
       assertCompanyAccess(existing, admin, 'terminal');
       const company = data.companyId || data.company ? await resolveCompany(data, admin) : null;
-      return await store.saveTerminal({
+      const saved = await store.saveTerminal({
         ...existing,
         ...data,
         id,
         companyId: company ? company.id : existing.companyId,
         company: company ? company.name : (data.company ? String(data.company).trim() : existing.company),
       });
+      invalidateCatalog();
+      return saved;
     },
 
     async deleteTerminal(id, admin = null) {
@@ -422,12 +457,13 @@ function createAdminService(store) {
       if (!existing) throw notFound('Terminal not found');
       assertCompanyAccess(existing, admin, 'terminal');
       await store.deleteTerminal(id);
+      invalidateCatalog();
       return existing;
     },
 
     // ---------- Bus Types ----------
     async listBusTypes() {
-      return await store.listBusTypes();
+      return await rawBusTypes();
     },
 
     async createBusType(data = {}, admin = null) {
@@ -447,7 +483,9 @@ function createAdminService(store) {
         status: data.status || 'Active',
         createdAt: new Date().toISOString(),
       };
-      return await store.saveBusType(bt);
+      const saved = await store.saveBusType(bt);
+      invalidateCatalog();
+      return saved;
     },
 
     async deleteBusType(id, admin = null) {
@@ -456,12 +494,13 @@ function createAdminService(store) {
       }
       const ok = await store.deleteBusType(id);
       if (!ok) throw badRequest('Built-in system bus types cannot be deleted');
+      invalidateCatalog();
       return { success: true, id };
     },
 
     // ---------- Buses Fleet CRUD ----------
     async listBuses(admin = null) {
-      const buses = await store.listBuses();
+      const buses = await rawBuses();
       return buses.filter((b) => matchesCompanyScope(b, admin));
     },
 
@@ -531,7 +570,9 @@ function createAdminService(store) {
         createdAt: nowIso,
         updatedAt: nowIso,
       };
-      return await store.saveBus(bus);
+      const saved = await store.saveBus(bus);
+      invalidateCatalog();
+      return saved;
     },
 
     async updateBus(id, data = {}, admin = null) {
@@ -563,7 +604,9 @@ function createAdminService(store) {
         facilities,
         updatedAt: new Date().toISOString(),
       };
-      return await store.saveBus(updated);
+      const saved = await store.saveBus(updated);
+      invalidateCatalog();
+      return saved;
     },
 
     async getBusHistory(id, admin = null) {
@@ -585,12 +628,13 @@ function createAdminService(store) {
         );
       }
       await store.deleteBus(id);
+      invalidateCatalog();
       return existing;
     },
 
     // ---------- Visual Seat Layouts & Per-Seat Status ----------
     async listSeatLayouts(admin = null) {
-      const layouts = await store.listSeatLayouts();
+      const layouts = await rawLayouts();
       if (!admin || isSuperAdmin(admin)) return layouts;
       const buses = await this.listBuses(admin);
       const busIds = new Set(buses.map((b) => b.id));
@@ -675,7 +719,9 @@ function createAdminService(store) {
         }))
         : buildSeatsFromLayout(layout, existing ? existing.seats : []);
 
-      return await store.saveSeatLayout(layout);
+      const saved = await store.saveSeatLayout(layout);
+      invalidateCatalog();
+      return saved;
     },
 
     async updateSeatStatus(layoutId, seatId, updates = {}, admin = null) {
@@ -711,6 +757,7 @@ function createAdminService(store) {
         updatedBy: admin ? admin.email : 'admin',
       });
       if (!saved) throw notFound('Seat not found');
+      invalidateCatalog();
       return saved;
     },
 
@@ -721,12 +768,13 @@ function createAdminService(store) {
         throw conflict(`Cannot delete seat layout with ${activeCount} active customer booking(s)`);
       }
       await store.deleteSeatLayout(id);
+      invalidateCatalog();
       return existing;
     },
 
     // ---------- Routes & Stops CRUD ----------
     async listRoutes(admin = null) {
-      const routes = await store.listRoutes();
+      const routes = await rawRoutes();
       return routes.filter((r) => isSuperAdmin(admin) || !r.companyId || matchesCompanyScope(r, admin));
     },
 
@@ -772,7 +820,9 @@ function createAdminService(store) {
         status: data.status || 'Active',
         stops,
       };
-      return await store.saveRoute(route);
+      const saved = await store.saveRoute(route);
+      invalidateCatalog();
+      return saved;
     },
 
     async deleteRoute(id, admin = null) {
@@ -780,12 +830,13 @@ function createAdminService(store) {
       if (!existing) throw notFound('Route not found');
       assertCompanyAccess(existing, admin, 'route');
       await store.deleteRoute(id);
+      invalidateCatalog();
       return existing;
     },
 
     // ---------- Schedules (Trips) CRUD with Overlap Prevention ----------
     async listSchedules(admin = null) {
-      const schedules = await store.listSchedules();
+      const schedules = await rawSchedules();
       return schedules.filter((s) => matchesCompanyScope(s, admin));
     },
 
@@ -854,7 +905,9 @@ function createAdminService(store) {
         seats_available: Number(data.seats_available) || defaultSeatsCount,
         status: data.status || 'Active',
       };
-      return await store.saveSchedule(schedule);
+      const saved = await store.saveSchedule(schedule);
+      invalidateCatalog();
+      return saved;
     },
 
     async updateSchedule(id, data = {}, admin = null) {
@@ -896,7 +949,9 @@ function createAdminService(store) {
         ticket_price: data.ticket_price !== undefined ? Number(data.ticket_price) : existing.ticket_price,
         seats_available: data.seats_available !== undefined ? Number(data.seats_available) : existing.seats_available,
       };
-      return await store.saveSchedule(updated);
+      const saved = await store.saveSchedule(updated);
+      invalidateCatalog();
+      return saved;
     },
 
     async deleteSchedule(id, admin = null) {
@@ -909,12 +964,13 @@ function createAdminService(store) {
         throw conflict(`Cannot delete schedule ${id} because ${activeBookings.length} booking(s) reference it. Set status to Inactive instead.`);
       }
       await store.deleteSchedule(id);
+      invalidateCatalog();
       return existing;
     },
 
     // ---------- 2D Cars CRUD ----------
     async listCars() {
-      return await store.listCars();
+      return await rawCars();
     },
 
     async createCar(data = {}) {
@@ -932,7 +988,9 @@ function createAdminService(store) {
         available: data.available !== false,
         status: data.status || 'Active',
       };
-      return await store.saveCar(car);
+      const saved = await store.saveCar(car);
+      invalidateCatalog();
+      return saved;
     },
 
     async updateCar(id, data = {}) {
@@ -948,19 +1006,22 @@ function createAdminService(store) {
           ? data.features
           : (data.features ? String(data.features).split(',').map((f) => f.trim()).filter(Boolean) : existing.features),
       };
-      return await store.saveCar(updated);
+      const saved = await store.saveCar(updated);
+      invalidateCatalog();
+      return saved;
     },
 
     async deleteCar(id) {
       const existing = await store.getCar(id);
       if (!existing) throw notFound('Car not found');
       await store.deleteCar(id);
+      invalidateCatalog();
       return existing;
     },
 
     // ---------- Settings & Scoped Audit Logs ----------
     async getSettings() {
-      return typeof store.getSettings === 'function' ? await store.getSettings() : {};
+      return await rawSettings();
     },
 
     async saveSettings(patch = {}, admin = null) {
@@ -968,7 +1029,9 @@ function createAdminService(store) {
         throw forbidden('Only Super Admin can change global platform settings');
       }
       if (typeof store.saveSettings !== 'function') return {};
-      return await store.saveSettings(patch);
+      const saved = await store.saveSettings(patch);
+      invalidateCatalog();
+      return saved;
     },
 
     async listAuditLogs({ limit = 200, companyId = null } = {}, admin = null) {
