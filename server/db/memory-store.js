@@ -652,8 +652,8 @@ function createMemoryStore({ file = null } = {}) {
       }
 
       const slot = data.slots[slotKey] || {};
-      const taken = new Set([...baseline.map(String), ...Object.keys(slot)]);
-      const clash = booking.seats.filter((s) => taken.has(String(s)));
+      const taken = new Set([...baseline, ...Object.keys(slot)].map((s) => String(s).trim().toUpperCase()));
+      const clash = booking.seats.filter((s) => taken.has(String(s).trim().toUpperCase()));
       if (clash.length) throw conflict('Some seats were just booked by someone else', { unavailable: clash });
 
       let id = booking.id;
@@ -728,11 +728,33 @@ function createMemoryStore({ file = null } = {}) {
       return out;
     },
 
+    async findBookingByRef(ref) {
+      const clean = String(ref || '').trim().toUpperCase();
+      if (!clean) return null;
+      const b = data.bookings.find((x) => String(x.id || x.booking_ref || '').trim().toUpperCase() === clean);
+      if (!b) return null;
+      const { slotKey: _omit, ...out } = clone(b);
+      return out;
+    },
+
+    async findBookingByTicketOrRef(refOrTicket) {
+      const clean = String(refOrTicket || '').trim().toUpperCase();
+      if (!clean) return null;
+      const b = data.bookings.find(
+        (x) => String(x.id || x.booking_ref || '').trim().toUpperCase() === clean
+          || String(x.ticketNumber || x.ticket_number || '').trim().toUpperCase() === clean,
+      );
+      if (!b) return null;
+      const { slotKey: _omit, ...out } = clone(b);
+      return out;
+    },
+
     async cancelBooking(id, whenIso) {
       const b = data.bookings.find((x) => x.id === id);
       if (!b || b.status === 'Cancelled') return null;
       b.status = 'Cancelled';
       b.booking_status = 'Cancelled';
+      b.ticket_status = 'Cancelled';
       b.cancelledAt = whenIso;
       const slot = data.slots[b.slotKey] || {};
       Object.keys(slot).forEach((seat) => { if (slot[seat] === id) delete slot[seat]; });
@@ -918,6 +940,22 @@ function createMemoryStore({ file = null } = {}) {
 
     async listBookings(limit = 200) {
       return [...data.bookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit)
+        .map(({ slotKey: _omit, ...rest }) => clone(rest));
+    },
+
+    async listBookingsByUser({ userId = null, email = null, limit = 500 } = {}) {
+      const cleanId = userId ? String(userId).trim() : null;
+      const cleanEmail = email ? String(email).trim().toLowerCase() : null;
+      if (!cleanId && !cleanEmail) return [];
+      return [...data.bookings]
+        .filter((b) => {
+          const bUid = b.userId || b.user_id || null;
+          if (bUid) return Boolean(cleanId && String(bUid) === cleanId);
+          const bEmail = String(b.email || b.user_email || '').trim().toLowerCase();
+          return Boolean(cleanEmail && bEmail === cleanEmail);
+        })
+        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+        .slice(0, limit)
         .map(({ slotKey: _omit, ...rest }) => clone(rest));
     },
 

@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS admin_permissions (
 
 CREATE TABLE IF NOT EXISTS terminals (
   id VARCHAR(36) NOT NULL PRIMARY KEY,
-  company_id VARCHAR(36) NULL,
+  company_id VARCHAR(64) NULL,
   company VARCHAR(100) NOT NULL,
   city VARCHAR(60) NOT NULL,
   name VARCHAR(100) NOT NULL,
@@ -115,7 +115,7 @@ CREATE TABLE IF NOT EXISTS terminals (
 
 CREATE TABLE IF NOT EXISTS routes (
   id VARCHAR(36) NOT NULL PRIMARY KEY,
-  company_id VARCHAR(36) NULL,
+  company_id VARCHAR(64) NULL,
   mode VARCHAR(20) NOT NULL DEFAULT 'bus',
   from_city VARCHAR(40) NOT NULL,
   to_city VARCHAR(40) NOT NULL,
@@ -203,14 +203,14 @@ CREATE TABLE IF NOT EXISTS bus_seats (
 
 CREATE TABLE IF NOT EXISTS buses (
   id VARCHAR(36) NOT NULL PRIMARY KEY,
-  company_id VARCHAR(36) NULL,
+  company_id VARCHAR(64) NULL,
   operator VARCHAR(100) NOT NULL,
   bus_name VARCHAR(100) NULL,
   registration_number VARCHAR(40) NULL,
   model VARCHAR(80) NULL,
   type VARCHAR(50) NOT NULL,
   total_seats INT NOT NULL DEFAULT 32,
-  seat_layout_id VARCHAR(36) NULL,
+  seat_layout_id VARCHAR(64) NULL,
   from_city VARCHAR(40) NOT NULL,
   to_city VARCHAR(40) NOT NULL,
   via VARCHAR(60) NULL,
@@ -227,11 +227,11 @@ CREATE TABLE IF NOT EXISTS buses (
 
 CREATE TABLE IF NOT EXISTS schedules (
   schedule_id VARCHAR(36) NOT NULL PRIMARY KEY,
-  company_id VARCHAR(36) NULL,
-  bus_id VARCHAR(36) NULL,
-  seat_layout_id VARCHAR(36) NULL,
-  route_id VARCHAR(36) NULL,
-  vehicle_id VARCHAR(36) NULL,
+  company_id VARCHAR(64) NULL,
+  bus_id VARCHAR(64) NULL,
+  seat_layout_id VARCHAR(64) NULL,
+  route_id VARCHAR(64) NULL,
+  vehicle_id VARCHAR(64) NULL,
   operator VARCHAR(100) NOT NULL,
   bus_name VARCHAR(100) NOT NULL,
   category VARCHAR(30) NOT NULL,
@@ -320,7 +320,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   total_amount INT NOT NULL,
   user_id VARCHAR(64) NULL,
   user_email VARCHAR(120) NULL,
-  payment_verified INT NOT NULL DEFAULT 1,
+  payment_verified INT NOT NULL DEFAULT 0,
   verified_at VARCHAR(30) NULL,
   verified_by VARCHAR(120) NULL,
   is_archived INT NOT NULL DEFAULT 0,
@@ -384,7 +384,7 @@ CREATE TABLE IF NOT EXISTS seat_locks (
 CREATE TABLE IF NOT EXISTS payments (
   id VARCHAR(36) NOT NULL PRIMARY KEY,
   booking_id VARCHAR(20) NOT NULL UNIQUE,
-  company_id VARCHAR(36) NULL,
+  company_id VARCHAR(64) NULL,
   customer_profile_id VARCHAR(64) NULL,
   method VARCHAR(40) NOT NULL,
   transaction_ref VARCHAR(80) NULL,
@@ -440,7 +440,7 @@ CREATE TABLE IF NOT EXISTS security_audit_logs (
   event_type VARCHAR(60) NOT NULL,
   actor_type VARCHAR(30) NOT NULL,
   actor_id VARCHAR(120) NULL,
-  company_id VARCHAR(36) NULL,
+  company_id VARCHAR(64) NULL,
   entity_type VARCHAR(40) NULL,
   entity_id VARCHAR(64) NULL,
   booking_id VARCHAR(30) NULL,

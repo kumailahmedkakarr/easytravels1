@@ -1025,6 +1025,7 @@ function createAdminService(store) {
         features: Array.isArray(data.features)
           ? data.features
           : (data.features ? String(data.features).split(',').map((f) => f.trim()).filter(Boolean) : ['Chilled AC', 'Fuel Efficient', 'Experienced Chauffeur']),
+        fares: data.fares && typeof data.fares === 'object' ? data.fares : null,
         available: data.available !== false,
         status: data.status || 'Active',
       };

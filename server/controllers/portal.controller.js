@@ -1363,16 +1363,18 @@ const controller = {
       throw conflict(`Seat(s) ${clash.map((s) => (s === 1 ? 'Front Seat' : `Back Seat (${s})`)).join(', ')} already reserved for this date. Please choose another seat.`);
     }
 
+    const routeFareKey = isSukkur ? 'sukkur' : 'khuzdar';
+    const configuredFares = (car && car.fares && typeof car.fares === 'object' && (car.fares[routeFareKey] || car.fares)) || {};
+    const frontFare = Number(configuredFares.frontSeat) || (isSukkur ? 11000 : 8500);
+    const backFare = Number(configuredFares.backSeat) || (isSukkur ? 10000 : 7500);
+    const completeCarFare = Number(configuredFares.completeCar) || (isSukkur ? 40000 : 30000);
+
     let totalFare = 0;
     if (seatList.length === 4 || isCompleteCar || seatType === 'complete') {
-      totalFare = isSukkur ? 40000 : 30000;
+      totalFare = completeCarFare;
     } else {
       for (const s of seatList) {
-        if (s === 1) {
-          totalFare += isSukkur ? 11000 : 8500;
-        } else {
-          totalFare += isSukkur ? 10000 : 7500;
-        }
+        totalFare += s === 1 ? frontFare : backFare;
       }
     }
 
@@ -1550,14 +1552,16 @@ const controller = {
 
     const authUser = await resolveAuthUser(ctx);
 
-    const all = currentStore && typeof currentStore.listBookings === 'function'
-      ? await currentStore.listBookings(500)
-      : portalBookings;
-
-    const matches = all.filter((b) => {
-      const bRef = String(b.booking_ref || b.id || '').toUpperCase();
-      return bRef === refClean;
-    });
+    let matches = [];
+    if (currentStore && typeof currentStore.findBookingByRef === 'function') {
+      const hit = await currentStore.findBookingByRef(refClean);
+      if (hit) matches = [hit];
+    } else {
+      const all = currentStore && typeof currentStore.listBookings === 'function'
+        ? await currentStore.listBookings(500)
+        : portalBookings;
+      matches = all.filter((b) => String(b.booking_ref || b.id || '').toUpperCase() === refClean);
+    }
 
     if (matches.length === 0) {
       throw notFound('No booking found matching your reference number.');
@@ -1578,11 +1582,13 @@ const controller = {
       throw unauthorized('Please sign in to view your bookings');
     }
 
-    const all = currentStore && typeof currentStore.listBookings === 'function'
-      ? await currentStore.listBookings(500)
-      : portalBookings;
+    const mine = currentStore && typeof currentStore.listBookingsByUser === 'function'
+      ? await currentStore.listBookingsByUser({ userId: authUser.id, email: authUser.email, limit: 500 })
+      : (currentStore && typeof currentStore.listBookings === 'function'
+        ? await currentStore.listBookings(500)
+        : portalBookings);
 
-    return all
+    return mine
       .filter((b) => isCustomerOwner(b, authUser))
       .map((b) => ({
         ...b,
@@ -1602,7 +1608,9 @@ const controller = {
     if (!ticketNumber) throw badRequest('ticketNumber is required');
 
     let booking = null;
-    if (currentStore && typeof currentStore.listBookings === 'function') {
+    if (currentStore && typeof currentStore.findBookingByTicketOrRef === 'function') {
+      booking = await currentStore.findBookingByTicketOrRef(ticketNumber);
+    } else if (currentStore && typeof currentStore.listBookings === 'function') {
       const all = await currentStore.listBookings(500);
       booking = all.find((b) => b.ticket_number === ticketNumber || b.ticketNumber === ticketNumber || b.booking_ref === ticketNumber || b.id === ticketNumber);
     } else {
@@ -1840,9 +1848,11 @@ const controller = {
     }
     if (!profile) throw notFound('Account profile was not found.');
 
-    const allBookings = currentStore && typeof currentStore.listBookings === 'function'
-      ? await currentStore.listBookings(500)
-      : portalBookings;
+    const allBookings = currentStore && typeof currentStore.listBookingsByUser === 'function'
+      ? await currentStore.listBookingsByUser({ userId: authUser.id, email: authUser.email, limit: 500 })
+      : (currentStore && typeof currentStore.listBookings === 'function'
+        ? await currentStore.listBookings(500)
+        : portalBookings);
     const myBookings = allBookings.filter((b) => isCustomerOwner(b, authUser));
     const stats = computeAccountStats(myBookings, todayPk());
 
@@ -2220,9 +2230,11 @@ const controller = {
     const authUser = await resolveAuthUser(ctx);
     if (!authUser) throw unauthorized('Please sign in to view your bookings.');
 
-    const all = currentStore && typeof currentStore.listBookings === 'function'
-      ? await currentStore.listBookings(500)
-      : portalBookings;
+    const all = currentStore && typeof currentStore.listBookingsByUser === 'function'
+      ? await currentStore.listBookingsByUser({ userId: authUser.id, email: authUser.email, limit: 500 })
+      : (currentStore && typeof currentStore.listBookings === 'function'
+        ? await currentStore.listBookings(500)
+        : portalBookings);
 
     const mine = all.filter((b) => isCustomerOwner(b, authUser));
     const enriched = mine.map((b) => {

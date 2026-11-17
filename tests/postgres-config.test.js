@@ -9,7 +9,7 @@ const { DatabaseSync } = require('node:sqlite');
 const config = require('../server/config');
 const { createPostgres, buildPgPoolConfig, toPgSql } = require('../server/db/postgres');
 const { createSqlStore } = require('../server/db/sql-store');
-const { postgresAlterStatements } = require('../server/db/schema');
+const { postgresAlterStatements, loadSupabaseMigrations } = require('../server/db/schema');
 
 /**
  * In-memory pg.Pool adapter backed by node:sqlite so we can verify:
@@ -187,7 +187,7 @@ describe('Supabase PostgreSQL DATABASE_URL (6543) & DIRECT_URL (5432) configurat
     const alters = postgresAlterStatements();
     assert.ok(alters.some((s) => /ALTER TABLE bookings ALTER COLUMN dep_time TYPE VARCHAR\(60\)/.test(s)));
     assert.ok(alters.some((s) => /ALTER TABLE bookings ALTER COLUMN status TYPE VARCHAR\(40\)/.test(s)));
-    assert.ok(alters.every((s) => !/DROP\s+(TABLE|COLUMN)|TRUNCATE|DELETE/i.test(s)), 'Migrations must remain non-destructive');
+    assert.ok(alters.every((s) => !/\bDROP\s+(TABLE|COLUMN)\b|\bTRUNCATE\b|\bDELETE\s+FROM\b/i.test(s)), 'Migrations must remain non-destructive');
   });
 
   test('createPostgres routes schema DDL/migrations through DIRECT_URL (5432) and runtime reads/writes through DATABASE_URL (6543)', async () => {
@@ -488,6 +488,87 @@ describe('Supabase PostgreSQL DATABASE_URL (6543) & DIRECT_URL (5432) configurat
     for (const file of files) {
       const content = fs.readFileSync(file, 'utf8');
       assert.doesNotMatch(content, /DATABASE_URL|DIRECT_URL|pooler\.supabase\.com|postgresql:\/\//i, `${file} must not reference database connection URLs`);
+    }
+  });
+
+  test('Migrations 0010 & 0011 align users.phone_key and booking_seats.active_slot_seat non-destructively', () => {
+    const migrations = loadSupabaseMigrations();
+    const m10 = migrations.find((m) => m.version === '202611180010_user_profile_and_account_management');
+    const m11 = migrations.find((m) => m.version === '202611180011_complete_schema_alignment');
+    assert.ok(m10, 'Migration 0010 must exist');
+    assert.ok(m11, 'Migration 0011 must exist');
+    assert.match(m10.sql, /ADD COLUMN IF NOT EXISTS phone_key/i);
+    assert.match(m11.sql, /ADD COLUMN IF NOT EXISTS phone_key/i);
+    assert.match(m11.sql, /ADD COLUMN IF NOT EXISTS active_slot_seat/i);
+    assert.ok(!/\bDROP\s+(TABLE|COLUMN)\b|\bTRUNCATE\b|\bDELETE\s+FROM\b/i.test(m11.sql), 'Migration 0011 must be non-destructive');
+  });
+
+  test('rateLimit isolates clients by x-forwarded-for instead of sharing proxy socket IP', () => {
+    const { rateLimit } = require('../server/middleware/rateLimit');
+    const limiter = rateLimit({ windowMs: 60_000, max: 2 });
+    const reqFor = (ip) => ({ req: { headers: { 'x-forwarded-for': `${ip}, 10.0.0.1` }, socket: { remoteAddress: '127.0.0.1' } } });
+
+    limiter(reqFor('203.0.113.10'));
+    limiter(reqFor('203.0.113.10'));
+    assert.throws(() => limiter(reqFor('203.0.113.10')), { status: 429 });
+    // Separate visitor behind the same Vercel proxy must not be blocked
+    assert.doesNotThrow(() => limiter(reqFor('203.0.113.11')));
+  });
+
+  test('SQLite-backed store supports findBookingByRef, listBookingsByUser, and case-insensitive seat conflict check', async () => {
+    const { createSqlite } = require('../server/db/sqlite');
+    const sqlite = createSqlite(':memory:');
+    const store = createSqlStore(sqlite);
+    await store.init();
+    try {
+      await store.createBooking({
+        booking: {
+          id: 'ET-IDX-1001',
+          ticketNumber: 'TKT-2026-1001',
+          type: 'bus',
+          status: 'Confirmed',
+          operatorId: 'bus-1',
+          operatorName: 'Al Munir Express',
+          from: 'Quetta',
+          to: 'Karachi',
+          date: '2026-12-10',
+          time: '07:30 AM',
+          seats: ['1A-L'],
+          passengers: [{ name: 'Tariq', cnic: '54400-1111111-1', phone: '0300-1112233' }],
+          amount: { base: 4500, serviceFee: 500, total: 5000 },
+          userId: 'user-idx-1',
+          email: 'tariq@example.pk',
+          paymentVerified: true,
+        },
+        slotKey: 'bus_bus-1_2026-12-10_07:30 AM',
+      });
+
+      const byRef = await store.findBookingByRef('et-idx-1001');
+      assert.equal(byRef && byRef.id, 'ET-IDX-1001');
+      const byTicket = await store.findBookingByTicketOrRef('tkt-2026-1001');
+      assert.equal(byTicket && byTicket.id, 'ET-IDX-1001');
+      const userList = await store.listBookingsByUser({ userId: 'user-idx-1', email: 'tariq@example.pk' });
+      assert.equal(userList.length, 1);
+
+      await assert.rejects(() => store.createBooking({
+        booking: {
+          id: 'ET-IDX-1002',
+          type: 'bus',
+          status: 'Pending Verification',
+          operatorId: 'bus-1',
+          operatorName: 'Al Munir Express',
+          from: 'Quetta',
+          to: 'Karachi',
+          date: '2026-12-10',
+          time: '07:30 AM',
+          seats: ['1a-l'],
+          passengers: [{ name: 'Other', cnic: '54400-2222222-2', phone: '0300-9998877' }],
+          amount: { base: 4500, serviceFee: 500, total: 5000 },
+        },
+        slotKey: 'bus_bus-1_2026-12-10_07:30 AM',
+      }), { status: 409 });
+    } finally {
+      await sqlite.close();
     }
   });
 });

@@ -1936,8 +1936,8 @@ function createSqlStore(db) {
               }
             }
 
-            const taken = new Set([...baseline.map(String), ...(await takenSeats(tx, slotKey))]);
-            const clash = requestedSeats.filter((s) => taken.has(s));
+            const taken = new Set([...baseline, ...(await takenSeats(tx, slotKey))].map((s) => String(s).trim().toUpperCase()));
+            const clash = requestedSeats.filter((s) => taken.has(String(s).trim().toUpperCase()));
             if (clash.length) {
               throw conflict('Some seats were just booked by someone else', { unavailable: clash });
             }
@@ -2035,6 +2035,21 @@ function createSqlStore(db) {
 
     async getBooking(id) { return mapBooking((await db.query(`SELECT ${COLUMNS} FROM bookings WHERE id = ? AND is_archived = 0`, [id]))[0]); },
 
+    async findBookingByRef(ref) {
+      const clean = String(ref || '').trim();
+      if (!clean) return null;
+      return mapBooking((await db.query(`SELECT ${COLUMNS} FROM bookings WHERE UPPER(TRIM(id)) = UPPER(TRIM(?)) AND is_archived = 0 LIMIT 1`, [clean]))[0]);
+    },
+
+    async findBookingByTicketOrRef(refOrTicket) {
+      const clean = String(refOrTicket || '').trim();
+      if (!clean) return null;
+      return mapBooking((await db.query(
+        `SELECT ${COLUMNS} FROM bookings WHERE (UPPER(TRIM(id)) = UPPER(TRIM(?)) OR UPPER(TRIM(COALESCE(ticket_number, ''))) = UPPER(TRIM(?))) AND is_archived = 0 LIMIT 1`,
+        [clean, clean],
+      ))[0]);
+    },
+
     async cancelBooking(id, whenIso) {
       return db.transaction(async (tx) => {
         const changed = await tx.execute(
@@ -2050,6 +2065,7 @@ function createSqlStore(db) {
           "UPDATE payments SET status = ?, updated_at = ? WHERE booking_id = ? AND status NOT IN ('Verified', 'Refunded')",
           ['Cancelled', whenIso, id],
         );
+        await tx.execute('UPDATE tickets SET status = ?, updated_at = ? WHERE booking_id = ?', ['Cancelled', whenIso, id]);
         return mapBooking((await tx.query(`SELECT ${COLUMNS} FROM bookings WHERE id = ? AND is_archived = 0`, [id]))[0]);
       });
     },
@@ -2076,6 +2092,7 @@ function createSqlStore(db) {
             [nowIso, id],
           );
         }
+        await tx.execute('UPDATE tickets SET status = ?, updated_at = ? WHERE booking_id = ?', [status, nowIso, id]);
         return mapBooking((await tx.query(`SELECT ${COLUMNS} FROM bookings WHERE id = ? AND is_archived = 0`, [id]))[0]);
       });
     },
@@ -2156,6 +2173,9 @@ function createSqlStore(db) {
         }
 
         const updatedBooking = mapBooking((await tx.query(`SELECT ${COLUMNS} FROM bookings WHERE id = ?`, [bookingId]))[0]);
+        if (updatedBooking && updatedBooking.status) {
+          await tx.execute('UPDATE tickets SET status = ?, updated_at = ? WHERE booking_id = ?', [updatedBooking.status, nowIso, bookingId]);
+        }
         const updatedPayment = (await tx.query(`SELECT ${PAYMENT_SINGLE_COLS} FROM payments WHERE booking_id = ?`, [bookingId]))[0];
         return {
           booking: updatedBooking,
@@ -2199,6 +2219,27 @@ function createSqlStore(db) {
 
     async listBookings(limit = 200) {
       return (await db.query(`SELECT ${COLUMNS} FROM bookings WHERE is_archived = 0 ORDER BY created_at DESC LIMIT ${Number(limit) || 200}`)).map(mapBooking);
+    },
+
+    async listBookingsByUser({ userId = null, email = null, limit = 500 } = {}) {
+      const cleanId = userId ? String(userId).trim() : null;
+      const cleanEmail = email ? String(email).trim().toLowerCase() : null;
+      if (!cleanId && !cleanEmail) return [];
+      const clauses = [];
+      const params = [];
+      if (cleanId) {
+        clauses.push('user_id = ?');
+        params.push(cleanId);
+      }
+      if (cleanEmail) {
+        clauses.push("(user_id IS NULL AND LOWER(COALESCE(user_email, '')) = ?)");
+        params.push(cleanEmail);
+      }
+      const rows = await db.query(
+        `SELECT ${COLUMNS} FROM bookings WHERE is_archived = 0 AND (${clauses.join(' OR ')}) ORDER BY created_at DESC LIMIT ${Number(limit) || 500}`,
+        params,
+      );
+      return rows.map(mapBooking);
     },
 
     // ---------- ticket OTPs & security audit logs ----------

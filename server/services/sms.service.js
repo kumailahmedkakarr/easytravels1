@@ -72,6 +72,7 @@ function createSmsService({ customSender = null, otpConfig = null } = {}) {
               'Content-Type': 'application/x-www-form-urlencoded',
             },
             body: form.toString(),
+            signal: AbortSignal.timeout(8000),
           });
         } catch (err) {
           logger.error(`Twilio SMS network failure for ${maskPhone(to)}: ${err.message}`);
@@ -107,6 +108,7 @@ function createSmsService({ customSender = null, otpConfig = null } = {}) {
             bookingRef,
             otp,
           }),
+          signal: AbortSignal.timeout(8000),
         });
       } catch (err) {
         logger.error(`SMS Gateway network failure for ${maskPhone(to)}: ${err.message}`);

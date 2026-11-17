@@ -57,8 +57,8 @@ describe('User Profile & Account Management — Full Verification Suite', () => 
   before(async () => {
     sqliteDb = createSqlite(':memory:');
     sqlStore = createSqlStore(sqliteDb);
-    const app = createApp(sqlStore);
-    ({ server, baseUrl } = await startEphemeralServer(app));
+    const app = await createApp({ store: sqlStore });
+    ({ server, baseUrl } = await startEphemeralServer(app.handler));
   });
 
   after(async () => {
@@ -464,9 +464,9 @@ describe('User Profile & Account Management — Full Verification Suite', () => 
 
   test('Memory store mirrors account profile, email OTP, password revocation, avatar & soft delete cleanly', async () => {
     const tmpFile = path.join(os.tmpdir(), `et-mem-profile-${Date.now()}.json`);
-    const memStore = createMemoryStore(tmpFile);
-    const app = createApp(memStore);
-    const { server: mServer, baseUrl: mUrl } = await startEphemeralServer(app);
+    const memStore = createMemoryStore({ file: tmpFile });
+    const app = await createApp({ store: memStore });
+    const { server: mServer, baseUrl: mUrl } = await startEphemeralServer(app.handler);
     try {
       const reg = await reqJson(mUrl, '/api/auth/register', {
         method: 'POST',

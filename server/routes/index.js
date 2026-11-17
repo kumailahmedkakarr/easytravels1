@@ -19,7 +19,8 @@ function buildApiRouter({ adminAuth, bookingService, adminService, store, auth, 
 
   const { requireAdmin, requirePermission, requireAnyPermission, requireSuperAdmin } = auth;
   const strict = rateLimit({ windowMs: 60_000, max: 25 });            // lookups, cancel, contact form
-  const loginLimit = rateLimit({ windowMs: 60_000, max: 10 });        // login & auth brute-force guard
+  const loginLimit = rateLimit({ windowMs: 60_000, max: 15 });        // login & auth brute-force guard
+  const accountSecurityLimit = rateLimit({ windowMs: 60_000, max: 25 }); // authenticated email/password/account mutations
   const otpReqLimit = rateLimit({ windowMs: 15 * 60_000, max: 12 });  // OTP SMS request guard per IP
   const otpVerifyLimit = rateLimit({ windowMs: 15 * 60_000, max: 20 }); // OTP code verification guard per IP
   const aiLimit = rateLimit({ windowMs: 60_000, max: 20 });           // AI assistant rate guard
@@ -70,13 +71,13 @@ function buildApiRouter({ adminAuth, bookingService, adminService, store, auth, 
   // Customer Profile & Account Settings (authenticated)
   api.get('/account/profile', portalCtl.getAccountProfile);
   api.patch('/account/profile', strict, portalCtl.updateAccountProfile);
-  api.post('/account/email/request', loginLimit, portalCtl.requestEmailChange);
-  api.post('/account/email/confirm', loginLimit, portalCtl.confirmEmailChange);
-  api.post('/account/password', loginLimit, portalCtl.changePassword);
+  api.post('/account/email/request', accountSecurityLimit, portalCtl.requestEmailChange);
+  api.post('/account/email/confirm', accountSecurityLimit, portalCtl.confirmEmailChange);
+  api.post('/account/password', accountSecurityLimit, portalCtl.changePassword);
   api.post('/account/avatar', strict, portalCtl.uploadAvatar);
   api.delete('/account/avatar', strict, portalCtl.removeAvatar);
   api.get('/account/bookings', portalCtl.getAccountBookings);
-  api.post('/account/delete', loginLimit, portalCtl.deleteAccount);
+  api.post('/account/delete', accountSecurityLimit, portalCtl.deleteAccount);
 
   api.post('/ai/chat', aiLimit, aiCtl.chat);
 

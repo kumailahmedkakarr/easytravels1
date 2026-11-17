@@ -338,8 +338,20 @@ module.exports = (adminService, bookingService, adminAuth, ticketAccess = null, 
 
     // Cars
     listCars: async () => ({ cars: await adminService.listCars() }),
-    createCar: async (ctx) => ({ car: await adminService.createCar(ctx.body || {}) }),
-    updateCar: async (ctx) => ({ car: await adminService.updateCar(ctx.params.id, ctx.body || {}) }),
-    deleteCar: async (ctx) => ({ car: await adminService.deleteCar(ctx.params.id) }),
+    createCar: async (ctx) => {
+      const car = await adminService.createCar(ctx.body || {}, ctx ? ctx.admin : null);
+      await audit(ctx, 'CAR_CREATED', null, { model: car.model, type: car.type }, { entityType: 'car', entityId: car.car_id });
+      return { car };
+    },
+    updateCar: async (ctx) => {
+      const car = await adminService.updateCar(ctx.params.id, ctx.body || {}, ctx ? ctx.admin : null);
+      await audit(ctx, 'CAR_UPDATED', null, { model: car.model, status: car.status, available: car.available }, { entityType: 'car', entityId: car.car_id });
+      return { car };
+    },
+    deleteCar: async (ctx) => {
+      const car = await adminService.deleteCar(ctx.params.id, ctx ? ctx.admin : null);
+      await audit(ctx, 'CAR_DELETED', null, { model: car.model }, { entityType: 'car', entityId: car.car_id });
+      return { car };
+    },
   };
 };

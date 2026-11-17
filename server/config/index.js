@@ -18,6 +18,9 @@ loadEnvFile();
 
 const env = process.env.NODE_ENV || 'development';
 const isProduction = env === 'production';
+if (isProduction && !process.env.AUTH_SECRET) {
+  console.warn('[config] AUTH_SECRET is not set in production; using built-in fallback session key. Set AUTH_SECRET in Vercel Environment Variables.');
+}
 const authSecret = process.env.AUTH_SECRET || (isProduction ? 'easetraveling-production-auth-secret-session-key-2026' : 'dev-only-secret-change-me');
 
 // Graceful setting loader with safe fallbacks (never crashes the server if a setting is omitted on Vercel)
@@ -87,7 +90,6 @@ const hasExplicitDbVars = Boolean(
   dbHost
   || (process.env.DB_DATABASE && process.env.DB_DATABASE.trim())
   || (process.env.DB_NAME && process.env.DB_NAME.trim())
-  || (process.env.DB_USERNAME && process.env.DB_USER_UNUSED)
   || (process.env.DB_USERNAME && process.env.DB_USERNAME.trim())
   || (process.env.DB_USER && process.env.DB_USER.trim()),
 );

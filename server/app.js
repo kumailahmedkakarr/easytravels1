@@ -91,15 +91,15 @@ async function createApp({
     dbInitPromise = (async () => {
       const started = Date.now();
       const tStore = Date.now();
-      await withInitTimeout(activeStore.init(), 10000, 'Database initialization');
+      await withInitTimeout(activeStore.init(), 8000, 'Database initialization');
       const storeMs = Date.now() - tStore;
 
       const tAdmin = Date.now();
-      await withInitTimeout(adminAuth.ensureAdmin(config.adminEmail, config.adminPassword), 6000, 'Admin initialization');
+      await withInitTimeout(adminAuth.ensureAdmin(config.adminEmail, config.adminPassword), 5000, 'Admin initialization');
       const adminMs = Date.now() - tAdmin;
 
       if (config.seedDemo) {
-        await withInitTimeout(seedDemoBookings(activeStore), 5000, 'Demo seed');
+        await withInitTimeout(seedDemoBookings(activeStore), 4000, 'Demo seed');
       }
 
       dbReady = true;
@@ -184,7 +184,7 @@ async function createApp({
             },
           });
         }
-      } else {
+      } else if (url.pathname !== '/api/realtime/config') {
         await ensureDbReady(reqId);
       }
 

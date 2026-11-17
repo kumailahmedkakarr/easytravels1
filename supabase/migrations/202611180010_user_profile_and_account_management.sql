@@ -7,6 +7,7 @@
 -- ============================================================================
 
 ALTER TABLE IF EXISTS users
+  ADD COLUMN IF NOT EXISTS phone_key VARCHAR(25) NULL,
   ADD COLUMN IF NOT EXISTS session_version INT NOT NULL DEFAULT 1,
   ADD COLUMN IF NOT EXISTS updated_at VARCHAR(30) NULL;
 
