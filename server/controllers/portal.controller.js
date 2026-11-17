@@ -11,6 +11,19 @@ const logger = require('../utils/logger');
 const { cacheFor, invalidateCacheFor } = require('../utils/cache');
 const { parseCookies, isSecureRequest, verifyPassword: safeVerifyPassword } = require('../services/admin-auth.service');
 const {
+  scryptHashPassword,
+  validatePasswordStrength,
+  validateEmailAddress,
+  validateAndDecodeAvatarImage,
+  uploadAvatarToSupabaseStorage,
+  deleteAvatarFromSupabaseStorage,
+  validateProfilePatch,
+  generateEmailVerificationCode,
+  hashEmailVerificationCode,
+  verifyEmailVerificationCodeHash,
+  computeAccountStats,
+} = require('../services/account.service');
+const {
   DEFAULT_BUS_TYPES,
   DEFAULT_COMPANIES,
   DEFAULT_ROUTES,
@@ -61,8 +74,32 @@ function buildClearCustomerCookie(req) {
 }
 
 function issueCustomerToken(user) {
-  const body = b64({ sub: user.id, role: 'customer', email: user.email, name: user.name, exp: Date.now() + CUSTOMER_TOKEN_TTL_MS });
+  const body = b64({
+    sub: user.id,
+    role: 'customer',
+    email: user.email,
+    name: user.name,
+    sv: Number(user.sessionVersion || 1),
+    exp: Date.now() + CUSTOMER_TOKEN_TTL_MS,
+  });
   return `${body}.${sign(body)}`;
+}
+
+function publicUserShape(user) {
+  if (!user) return null;
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    phone: user.phone || '',
+    cnic: user.cnic || '',
+    currentAddress: user.currentAddress || '',
+    city: user.city || '',
+    avatarUrl: user.avatarUrl || '',
+    status: user.status || 'Active',
+    emailVerified: user.emailVerified !== false,
+    createdAt: user.createdAt || null,
+  };
 }
 
 function verifyCustomerToken(token) {
@@ -96,6 +133,7 @@ async function resolveAuthUser(ctx) {
     if (!user) return null;
     const statusLower = String(user.status || 'Active').toLowerCase();
     if (statusLower === 'suspended' || statusLower === 'archived') return null;
+    if (payload.sv !== undefined && Number(payload.sv) !== Number(user.sessionVersion || 1)) return null;
     return user;
   }
 
@@ -103,10 +141,11 @@ async function resolveAuthUser(ctx) {
   if (memUser) {
     const statusLower = String(memUser.status || 'Active').toLowerCase();
     if (statusLower === 'suspended' || statusLower === 'archived') return null;
+    if (payload.sv !== undefined && Number(payload.sv) !== Number(memUser.sessionVersion || 1)) return null;
     return memUser;
   }
   const safeId = String(payload.sub || '').length <= 36 ? payload.sub : `usr-${crypto.createHash('sha256').update(String(payload.sub)).digest('hex').slice(0, 24)}`;
-  return { id: safeId, email: payload.email, name: payload.name, role: 'customer' };
+  return { id: safeId, email: payload.email, name: payload.name, role: 'customer', sessionVersion: Number(payload.sv || 1) };
 }
 
 function getMemBooking(id) {
@@ -1689,14 +1728,7 @@ const controller = {
       status: 201,
       body: {
         token,
-        user: {
-          id: createdUser.id,
-          name: createdUser.name,
-          email: createdUser.email,
-          phone: createdUser.phone,
-          cnic: createdUser.cnic,
-          currentAddress: createdUser.currentAddress || '',
-        },
+        user: publicUserShape(createdUser),
       },
     };
   },
@@ -1755,14 +1787,7 @@ const controller = {
     }
     return {
       token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        cnic: user.cnic,
-        currentAddress: user.currentAddress || '',
-      },
+      user: publicUserShape(user),
     };
   },
 
@@ -1772,14 +1797,7 @@ const controller = {
     if (!user) throw unauthorized('Not signed in');
     return {
       authenticated: true,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone || '',
-        cnic: user.cnic || '',
-        currentAddress: user.currentAddress || '',
-      },
+      user: publicUserShape(user),
     };
   },
 
@@ -1789,6 +1807,510 @@ const controller = {
       ctx.res.setHeader('Set-Cookie', buildClearCustomerCookie(ctx.req));
     }
     return { success: true };
+  },
+
+  // ============================================================================
+  // Authenticated Customer Account & Profile Management (/api/account/*)
+  // ============================================================================
+
+  // GET /api/account/profile
+  async getAccountProfile(ctx) {
+    const authUser = await resolveAuthUser(ctx);
+    if (!authUser) throw unauthorized('Please sign in to access your profile.');
+
+    let profile = null;
+    if (currentStore && typeof currentStore.getUserProfile === 'function') {
+      profile = await currentStore.getUserProfile(authUser.id);
+    } else {
+      const mem = users.find((u) => u.id === authUser.id) || authUser;
+      const { passwordHash: _omit, pendingEmailCodeHash: _omit2, ...safeMem } = mem;
+      profile = {
+        city: '',
+        gender: '',
+        dateOfBirth: '',
+        emergencyContact: '',
+        avatarUrl: '',
+        notificationPreferences: { bookingEmail: true, bookingSms: true, promoUpdates: false },
+        emailVerified: true,
+        pendingEmail: null,
+        status: 'Active',
+        sessionVersion: 1,
+        ...safeMem,
+      };
+    }
+    if (!profile) throw notFound('Account profile was not found.');
+
+    const allBookings = currentStore && typeof currentStore.listBookings === 'function'
+      ? await currentStore.listBookings(500)
+      : portalBookings;
+    const myBookings = allBookings.filter((b) => isCustomerOwner(b, authUser));
+    const stats = computeAccountStats(myBookings, todayPk());
+
+    let activity = [];
+    if (currentStore && typeof currentStore.listUserAuditLogs === 'function') {
+      activity = await currentStore.listUserAuditLogs(authUser.id, profile.email, 20).catch(() => []);
+    }
+
+    return {
+      profile,
+      stats,
+      activity,
+      user: publicUserShape(profile),
+    };
+  },
+
+  // PATCH /api/account/profile
+  async updateAccountProfile(ctx) {
+    const authUser = await resolveAuthUser(ctx);
+    if (!authUser) throw unauthorized('Please sign in to update your profile.');
+
+    const patch = validateProfilePatch(ctx.body, authUser);
+
+    let updatedProfile = null;
+    if (currentStore && typeof currentStore.updateUserProfile === 'function') {
+      updatedProfile = await currentStore.updateUserProfile(authUser.id, patch);
+    } else {
+      const mem = users.find((u) => u.id === authUser.id);
+      if (!mem) throw notFound('Account not found');
+      if (patch.phone !== undefined && patch.phone !== mem.phone) {
+        const pk = phoneKey(patch.phone);
+        const dup = users.find((o) => o.id !== authUser.id && ((pk && phoneKey(o.phone) === pk) || o.phone === patch.phone));
+        if (dup) throw conflict('Another account is already registered with this mobile number.');
+      }
+      Object.assign(mem, patch, { updatedAt: new Date().toISOString() });
+      const { passwordHash: _omit, ...safeMem } = mem;
+      updatedProfile = safeMem;
+    }
+
+    if (currentTicketAccess) {
+      await currentTicketAccess.recordAudit({
+        eventType: 'ACCOUNT_PROFILE_UPDATED',
+        actorType: 'customer',
+        actorId: authUser.id,
+        entityType: 'user',
+        entityId: authUser.id,
+        ipAddress: (ctx.req && ctx.req.socket && ctx.req.socket.remoteAddress) || '',
+        details: { updatedFields: Object.keys(patch) },
+      }).catch(() => {});
+    }
+
+    return {
+      success: true,
+      message: 'Your personal information has been saved.',
+      profile: updatedProfile,
+      user: publicUserShape(updatedProfile),
+    };
+  },
+
+  // POST /api/account/email/request
+  async requestEmailChange(ctx) {
+    const authUser = await resolveAuthUser(ctx);
+    if (!authUser) throw unauthorized('Please sign in to change your email address.');
+
+    const { newEmail, currentPassword } = ctx.body || {};
+    if (!currentPassword) {
+      throw badRequest('Current password is required to verify an email change.');
+    }
+    const cleanEmail = validateEmailAddress(newEmail);
+    if (cleanEmail === String(authUser.email || '').trim().toLowerCase()) {
+      throw badRequest('The new email address matches your current email address.');
+    }
+
+    const fullUser = currentStore && typeof currentStore.findUserById === 'function'
+      ? await currentStore.findUserById(authUser.id)
+      : users.find((u) => u.id === authUser.id);
+    if (!fullUser || !safeVerifyPassword(String(currentPassword), fullUser.passwordHash)) {
+      throw unauthorized('Current password is incorrect.');
+    }
+
+    if (currentStore && typeof currentStore.findUserByEmail === 'function') {
+      const existing = await currentStore.findUserByEmail(cleanEmail);
+      if (existing && existing.id !== authUser.id) {
+        throw conflict('This email address is already registered to another account.');
+      }
+    } else if (users.some((u) => u.id !== authUser.id && u.email.toLowerCase() === cleanEmail)) {
+      throw conflict('This email address is already registered to another account.');
+    }
+
+    const code = generateEmailVerificationCode();
+    const codeHash = hashEmailVerificationCode(authUser.id, cleanEmail, code);
+    const expiresAt = Date.now() + 15 * 60 * 1000;
+
+    if (currentStore && typeof currentStore.setPendingEmailChange === 'function') {
+      await currentStore.setPendingEmailChange(authUser.id, { pendingEmail: cleanEmail, codeHash, expiresAt });
+    } else {
+      fullUser.pendingEmail = cleanEmail;
+      fullUser.pendingEmailCodeHash = codeHash;
+      fullUser.pendingEmailExpiresAt = expiresAt;
+    }
+
+    if (currentTicketAccess) {
+      await currentTicketAccess.recordAudit({
+        eventType: 'ACCOUNT_EMAIL_CHANGE_REQUESTED',
+        actorType: 'customer',
+        actorId: authUser.id,
+        entityType: 'user',
+        entityId: authUser.id,
+        details: { pendingEmail: cleanEmail },
+      }).catch(() => {});
+    }
+
+    return {
+      success: true,
+      pendingEmail: cleanEmail,
+      expiresAt,
+      expiresInSeconds: 900,
+      deliveryMode: 'verification_challenge',
+      verificationCode: code,
+      message: `Enter the 6-digit verification code to confirm switching your email to ${cleanEmail}.`,
+    };
+  },
+
+  // POST /api/account/email/confirm
+  async confirmEmailChange(ctx) {
+    const authUser = await resolveAuthUser(ctx);
+    if (!authUser) throw unauthorized('Please sign in to confirm your email change.');
+
+    const code = String((ctx.body && (ctx.body.verificationCode || ctx.body.code)) || '').trim();
+    if (!/^\d{6}$/.test(code)) {
+      throw badRequest('Please enter the 6-digit verification code.');
+    }
+
+    let pending = null;
+    if (currentStore && typeof currentStore.getPendingEmailVerification === 'function') {
+      pending = await currentStore.getPendingEmailVerification(authUser.id);
+    } else {
+      const mem = users.find((u) => u.id === authUser.id);
+      if (mem && mem.pendingEmail) {
+        pending = {
+          pendingEmail: mem.pendingEmail,
+          codeHash: mem.pendingEmailCodeHash,
+          expiresAt: Number(mem.pendingEmailExpiresAt || 0),
+        };
+      }
+    }
+
+    if (!pending || !pending.pendingEmail) {
+      throw badRequest('No pending email change request found. Request a new code.');
+    }
+    if (Date.now() > pending.expiresAt) {
+      throw badRequest('Verification code has expired. Please request a new code.');
+    }
+    if (!verifyEmailVerificationCodeHash(authUser.id, pending.pendingEmail, code, pending.codeHash)) {
+      throw badRequest('Invalid verification code. Please check the code and try again.');
+    }
+
+    let updatedProfile = null;
+    if (currentStore && typeof currentStore.confirmEmailChange === 'function') {
+      updatedProfile = await currentStore.confirmEmailChange(authUser.id, pending.pendingEmail);
+    } else {
+      const mem = users.find((u) => u.id === authUser.id);
+      if (!mem) throw notFound('Account not found');
+      mem.email = pending.pendingEmail;
+      mem.emailVerified = true;
+      mem.pendingEmail = null;
+      mem.pendingEmailCodeHash = null;
+      mem.pendingEmailExpiresAt = null;
+      mem.sessionVersion = Number(mem.sessionVersion || 1) + 1;
+      updatedProfile = mem;
+    }
+
+    const token = issueCustomerToken(updatedProfile);
+    if (ctx.res && typeof ctx.res.setHeader === 'function') {
+      ctx.res.setHeader('Set-Cookie', buildCustomerCookie(token, ctx.req));
+    }
+
+    if (currentTicketAccess) {
+      await currentTicketAccess.recordAudit({
+        eventType: 'ACCOUNT_EMAIL_CHANGED',
+        actorType: 'customer',
+        actorId: authUser.id,
+        entityType: 'user',
+        entityId: authUser.id,
+        details: { newEmail: updatedProfile.email },
+      }).catch(() => {});
+    }
+
+    return {
+      success: true,
+      message: 'Email address updated and verified.',
+      token,
+      profile: updatedProfile,
+      user: publicUserShape(updatedProfile),
+    };
+  },
+
+  // POST /api/account/password
+  async changePassword(ctx) {
+    const authUser = await resolveAuthUser(ctx);
+    if (!authUser) throw unauthorized('Please sign in to change your password.');
+
+    const { currentPassword, newPassword, confirmPassword } = ctx.body || {};
+    if (!currentPassword) {
+      throw badRequest('Current password is required.');
+    }
+    if (!newPassword || !confirmPassword) {
+      throw badRequest('New password and confirm password are required.');
+    }
+    if (String(newPassword) !== String(confirmPassword)) {
+      throw badRequest('New password and confirm password do not match.');
+    }
+    validatePasswordStrength(newPassword, 'New password');
+    if (String(newPassword) === String(currentPassword)) {
+      throw badRequest('New password must be different from your current password.');
+    }
+
+    const fullUser = currentStore && typeof currentStore.findUserById === 'function'
+      ? await currentStore.findUserById(authUser.id)
+      : users.find((u) => u.id === authUser.id);
+    if (!fullUser || !safeVerifyPassword(String(currentPassword), fullUser.passwordHash)) {
+      if (currentTicketAccess) {
+        await currentTicketAccess.recordAudit({
+          eventType: 'ACCOUNT_PASSWORD_CHANGE_FAILED',
+          actorType: 'customer',
+          actorId: authUser.id,
+          details: { reason: 'bad_current_password' },
+        }).catch(() => {});
+      }
+      throw unauthorized('Current password is incorrect.');
+    }
+
+    const nextHash = scryptHashPassword(newPassword);
+    let sessionVersion = Number(fullUser.sessionVersion || 1) + 1;
+
+    if (currentStore && typeof currentStore.updateUserPassword === 'function') {
+      const updated = await currentStore.updateUserPassword(authUser.id, nextHash);
+      if (updated && updated.sessionVersion != null) {
+        sessionVersion = Number(updated.sessionVersion);
+      }
+    } else {
+      fullUser.passwordHash = nextHash;
+      fullUser.sessionVersion = sessionVersion;
+      fullUser.updatedAt = new Date().toISOString();
+    }
+
+    const refreshedUser = { ...fullUser, sessionVersion };
+    const newToken = issueCustomerToken(refreshedUser);
+    if (ctx.res && typeof ctx.res.setHeader === 'function') {
+      ctx.res.setHeader('Set-Cookie', buildCustomerCookie(newToken, ctx.req));
+    }
+
+    if (currentTicketAccess) {
+      await currentTicketAccess.recordAudit({
+        eventType: 'ACCOUNT_PASSWORD_CHANGED',
+        actorType: 'customer',
+        actorId: authUser.id,
+        entityType: 'user',
+        entityId: authUser.id,
+        details: { sessionVersion, otherSessionsRevoked: true },
+      }).catch(() => {});
+    }
+
+    return {
+      success: true,
+      message: 'Password updated successfully. All other signed-in sessions have been logged out.',
+      token: newToken,
+      sessionVersion,
+      user: publicUserShape(refreshedUser),
+    };
+  },
+
+  // POST /api/account/avatar
+  async uploadAvatar(ctx) {
+    const authUser = await resolveAuthUser(ctx);
+    if (!authUser) throw unauthorized('Please sign in to upload a profile picture.');
+
+    const { dataUrl, fileName } = ctx.body || {};
+    const validated = validateAndDecodeAvatarImage({ dataUrl, fileName });
+
+    let existingProfile = null;
+    if (currentStore && typeof currentStore.getUserProfile === 'function') {
+      existingProfile = await currentStore.getUserProfile(authUser.id);
+    }
+    const previousPath = (existingProfile && existingProfile.avatarPath) || '';
+
+    const storageResult = await uploadAvatarToSupabaseStorage({
+      userId: authUser.id,
+      buffer: validated.buffer,
+      mime: validated.mime,
+      ext: validated.ext,
+      previousPath,
+    });
+
+    const avatarUrl = storageResult ? storageResult.avatarUrl : validated.dataUrl;
+    const avatarPath = storageResult ? storageResult.avatarPath : '';
+    const storageMode = storageResult ? 'supabase' : 'inline';
+
+    let updatedProfile = null;
+    if (currentStore && typeof currentStore.updateUserAvatar === 'function') {
+      updatedProfile = await currentStore.updateUserAvatar(authUser.id, { avatarUrl, avatarPath });
+    } else {
+      const mem = users.find((u) => u.id === authUser.id);
+      if (!mem) throw notFound('Account not found');
+      mem.avatarUrl = avatarUrl;
+      mem.avatarPath = avatarPath;
+      mem.updatedAt = new Date().toISOString();
+      updatedProfile = mem;
+    }
+
+    if (currentTicketAccess) {
+      await currentTicketAccess.recordAudit({
+        eventType: 'ACCOUNT_AVATAR_UPDATED',
+        actorType: 'customer',
+        actorId: authUser.id,
+        entityType: 'user',
+        entityId: authUser.id,
+        details: { mime: validated.mime, sizeBytes: validated.sizeBytes, storageMode },
+      }).catch(() => {});
+    }
+
+    return {
+      success: true,
+      message: 'Profile picture updated.',
+      avatarUrl,
+      storageMode,
+      profile: updatedProfile,
+      user: publicUserShape(updatedProfile),
+    };
+  },
+
+  // DELETE /api/account/avatar
+  async removeAvatar(ctx) {
+    const authUser = await resolveAuthUser(ctx);
+    if (!authUser) throw unauthorized('Please sign in to remove your profile picture.');
+
+    let updatedProfile = null;
+    if (currentStore && typeof currentStore.getUserProfile === 'function') {
+      const current = await currentStore.getUserProfile(authUser.id);
+      if (current && current.avatarPath) {
+        await deleteAvatarFromSupabaseStorage(current.avatarPath).catch(() => false);
+      }
+      updatedProfile = await currentStore.updateUserAvatar(authUser.id, { avatarUrl: null, avatarPath: null });
+    } else {
+      const mem = users.find((u) => u.id === authUser.id);
+      if (mem) {
+        mem.avatarUrl = '';
+        mem.avatarPath = '';
+        mem.updatedAt = new Date().toISOString();
+      }
+      updatedProfile = mem || authUser;
+    }
+
+    if (currentTicketAccess) {
+      await currentTicketAccess.recordAudit({
+        eventType: 'ACCOUNT_AVATAR_REMOVED',
+        actorType: 'customer',
+        actorId: authUser.id,
+        entityType: 'user',
+        entityId: authUser.id,
+        details: {},
+      }).catch(() => {});
+    }
+
+    return {
+      success: true,
+      message: 'Profile picture removed.',
+      profile: updatedProfile,
+      user: publicUserShape(updatedProfile),
+    };
+  },
+
+  // GET /api/account/bookings
+  async getAccountBookings(ctx) {
+    const authUser = await resolveAuthUser(ctx);
+    if (!authUser) throw unauthorized('Please sign in to view your bookings.');
+
+    const all = currentStore && typeof currentStore.listBookings === 'function'
+      ? await currentStore.listBookings(500)
+      : portalBookings;
+
+    const mine = all.filter((b) => isCustomerOwner(b, authUser));
+    const enriched = mine.map((b) => {
+      const status = b.ticket_status || b.booking_status || b.status || 'Pending Verification';
+      const paymentStatus = b.paymentStatus || b.payment_status || (b.paymentVerified ? 'Verified' : (status === 'Rejected' ? 'Rejected' : 'Pending Verification'));
+      const firstItem = Array.isArray(b.items) && b.items[0] ? b.items[0] : {};
+      const fromCity = b.from_city || b.from || b.sourceCity || firstItem.source_city || '';
+      const toCity = b.to_city || b.to || b.destinationCity || firstItem.destination_city || '';
+      const route = b.route || (fromCity && toCity ? `${fromCity} → ${toCity}` : firstItem.route || '');
+      return {
+        ...b,
+        bookingRef: b.booking_ref || b.id,
+        ticketNumber: b.ticket_number || b.ticketNumber || '',
+        bookingType: b.booking_type || b.type || 'bus',
+        route,
+        fromCity,
+        toCity,
+        travelDate: b.travelDate || b.travel_date || b.date || '',
+        departureTime: b.departure_time || b.departureTime || b.time || firstItem.departure_time || 'Scheduled when full',
+        companyName: b.operatorName || b.operator || b.carModel || firstItem.car_model || 'EasyTravel',
+        bookingStatus: status,
+        paymentStatus,
+        totalAmount: Number(b.total_amount || b.totalAmount || (b.amount && b.amount.total) || 0),
+        downloadable: canDownloadTicket(b),
+      };
+    });
+
+    return {
+      bookings: enriched,
+      stats: computeAccountStats(mine, todayPk()),
+    };
+  },
+
+  // POST /api/account/delete
+  async deleteAccount(ctx) {
+    const authUser = await resolveAuthUser(ctx);
+    if (!authUser) throw unauthorized('Please sign in to delete your account.');
+
+    const { currentPassword, confirmationText } = ctx.body || {};
+    if (String(confirmationText || '').trim().toUpperCase() !== 'DELETE') {
+      throw badRequest('Type DELETE to permanently confirm account deletion.');
+    }
+    if (!currentPassword) {
+      throw badRequest('Your current password is required to delete your account.');
+    }
+
+    const fullUser = currentStore && typeof currentStore.findUserById === 'function'
+      ? await currentStore.findUserById(authUser.id)
+      : users.find((u) => u.id === authUser.id);
+    if (!fullUser || !safeVerifyPassword(String(currentPassword), fullUser.passwordHash)) {
+      throw unauthorized('Current password is incorrect.');
+    }
+
+    if (currentStore && typeof currentStore.getUserProfile === 'function') {
+      const prof = await currentStore.getUserProfile(authUser.id).catch(() => null);
+      if (prof && prof.avatarPath) {
+        await deleteAvatarFromSupabaseStorage(prof.avatarPath).catch(() => false);
+      }
+      await currentStore.softDeleteUserAccount(authUser.id);
+    } else {
+      const mem = users.find((u) => u.id === authUser.id);
+      if (mem) {
+        mem.status = 'Archived';
+        mem.passwordHash = '!deleted';
+        mem.sessionVersion = Number(mem.sessionVersion || 1) + 1;
+        mem.email = `deleted-${mem.id}@archived.easetraveling.pk`;
+      }
+    }
+
+    if (currentTicketAccess) {
+      await currentTicketAccess.recordAudit({
+        eventType: 'ACCOUNT_DELETED',
+        actorType: 'customer',
+        actorId: authUser.id,
+        entityType: 'user',
+        entityId: authUser.id,
+        details: { previousEmail: authUser.email },
+      }).catch(() => {});
+    }
+
+    if (ctx.res && typeof ctx.res.setHeader === 'function') {
+      ctx.res.setHeader('Set-Cookie', buildClearCustomerCookie(ctx.req));
+    }
+
+    return {
+      success: true,
+      message: 'Your EasyTravel account has been permanently deleted and all active sessions have been signed out.',
+    };
   },
 
   resolveAuthUser,

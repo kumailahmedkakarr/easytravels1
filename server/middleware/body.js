@@ -4,14 +4,15 @@ const config = require('../config');
 const { HttpError, badRequest } = require('../utils/errors');
 
 /** Reads and parses a JSON request body (size limited). */
-function readJsonBody(req) {
+function readJsonBody(req, maxBytes = config.maxBodyBytes) {
   return new Promise((resolve, reject) => {
     if (!['POST', 'PATCH', 'PUT'].includes(req.method)) return resolve({});
+    const limit = Number(maxBytes) || config.maxBodyBytes;
     const chunks = [];
     let size = 0;
     req.on('data', (chunk) => {
       size += chunk.length;
-      if (size > config.maxBodyBytes) { reject(new HttpError(413, 'Request body too large')); req.destroy(); return; }
+      if (size > limit) { reject(new HttpError(413, 'Request body too large')); req.destroy(); return; }
       chunks.push(chunk);
     });
     req.on('end', () => {

@@ -905,7 +905,7 @@ function createSqlStore(db) {
       return normalizePermissionsMap('sub_admin', PERMISSION_KEYS.map((k) => ({ permissionKey: k, granted: permissionMap[k] ? 1 : 0 })));
     },
 
-    // ---------- users (customers) ----------
+    // ---------- users (customers & profile management) ----------
     async listUsers(limit = 500) {
       const rows = await db.query(
         `SELECT id, name, email, phone, cnic, current_address, status, created_at FROM users ORDER BY created_at DESC LIMIT ${Number(limit) || 500}`,
@@ -924,15 +924,63 @@ function createSqlStore(db) {
     countUsers: () => count('SELECT COUNT(*) AS n FROM users'),
     async findUserById(id) {
       const r = (await db.query(`SELECT ${USERS_COLS} FROM users WHERE id = ? LIMIT 1`, [id]))[0];
-      return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, phone: r.phone, cnic: r.cnic, currentAddress: r.current_address || '', status: r.status || 'Active', createdAt: r.created_at };
+      if (!r) return null;
+      let extra = null;
+      try {
+        extra = (await db.query(
+          `SELECT u.session_version, cp.avatar_url, cp.city, cp.gender, cp.date_of_birth, cp.emergency_contact,
+                  cp.notify_booking_email, cp.notify_booking_sms, cp.notify_promo_updates, cp.email_verified, cp.pending_email
+           FROM users u LEFT JOIN customer_profiles cp ON cp.user_id = u.id WHERE u.id = ? LIMIT 1`,
+          [r.id],
+        ))[0] || null;
+      } catch {
+        extra = null;
+      }
+      return {
+        id: r.id,
+        name: r.name,
+        email: r.email,
+        passwordHash: r.password_hash,
+        phone: r.phone,
+        cnic: r.cnic,
+        currentAddress: r.current_address || '',
+        status: r.status || 'Active',
+        createdAt: r.created_at,
+        sessionVersion: extra && extra.session_version != null ? Number(extra.session_version) : 1,
+        avatarUrl: (extra && extra.avatar_url) || '',
+        city: (extra && extra.city) || '',
+      };
     },
     async findUserByEmail(email) {
       const r = (await db.query(`SELECT ${USERS_COLS} FROM users WHERE LOWER(email) = ? LIMIT 1`, [String(email || '').trim().toLowerCase()]))[0];
-      return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, phone: r.phone, cnic: r.cnic, currentAddress: r.current_address || '', status: r.status || 'Active', createdAt: r.created_at };
+      if (!r) return null;
+      let extra = null;
+      try {
+        extra = (await db.query(
+          'SELECT u.session_version, cp.avatar_url, cp.city FROM users u LEFT JOIN customer_profiles cp ON cp.user_id = u.id WHERE u.id = ? LIMIT 1',
+          [r.id],
+        ))[0] || null;
+      } catch {
+        extra = null;
+      }
+      return {
+        id: r.id,
+        name: r.name,
+        email: r.email,
+        passwordHash: r.password_hash,
+        phone: r.phone,
+        cnic: r.cnic,
+        currentAddress: r.current_address || '',
+        status: r.status || 'Active',
+        createdAt: r.created_at,
+        sessionVersion: extra && extra.session_version != null ? Number(extra.session_version) : 1,
+        avatarUrl: (extra && extra.avatar_url) || '',
+        city: (extra && extra.city) || '',
+      };
     },
     async findUserByCnic(cnic) {
       const r = (await db.query(`SELECT ${USERS_COLS} FROM users WHERE cnic = ? LIMIT 1`, [String(cnic || '').trim()]))[0];
-      return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, phone: r.phone, cnic: r.cnic, currentAddress: r.current_address || '', status: r.status || 'Active', createdAt: r.created_at };
+      return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, phone: r.phone, cnic: r.cnic, currentAddress: r.current_address || '', status: r.status || 'Active', createdAt: r.created_at, sessionVersion: 1 };
     },
     async findUserByPhone(phone) {
       const raw = String(phone || '').trim();
@@ -944,7 +992,7 @@ function createSqlStore(db) {
         const all = await db.query('SELECT id, name, email, password_hash, phone, cnic, current_address, status, created_at FROM users LIMIT 1000');
         r = all.find((u) => phoneKey(u.phone) === pk) || null;
       }
-      return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, phone: r.phone, cnic: r.cnic, currentAddress: r.current_address || '', status: r.status || 'Active', createdAt: r.created_at };
+      return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, phone: r.phone, cnic: r.cnic, currentAddress: r.current_address || '', status: r.status || 'Active', createdAt: r.created_at, sessionVersion: 1 };
     },
     async createUser(u) {
       const nowIso = clamp(u.createdAt || new Date().toISOString(), 30);
@@ -989,7 +1037,203 @@ function createSqlStore(db) {
         throw err;
       }
       const { passwordHash: _omit, ...rest } = u;
-      return { ...rest, email: cleanEmail, status: u.status || 'Active', createdAt: nowIso };
+      return { ...rest, email: cleanEmail, status: u.status || 'Active', sessionVersion: 1, avatarUrl: '', createdAt: nowIso };
+    },
+    async getUserProfile(userId) {
+      const u = (await db.query(`SELECT ${USERS_COLS} FROM users WHERE id = ? LIMIT 1`, [userId]))[0];
+      if (!u) return null;
+      let cp = null;
+      let sessionVersion = 1;
+      let userUpdatedAt = null;
+      try {
+        const uExt = (await db.query('SELECT session_version, updated_at FROM users WHERE id = ? LIMIT 1', [userId]))[0];
+        if (uExt) {
+          if (uExt.session_version != null) sessionVersion = Number(uExt.session_version) || 1;
+          userUpdatedAt = uExt.updated_at || null;
+        }
+        cp = (await db.query(
+          `SELECT id, user_id, full_name, email, phone, cnic, current_address, city, gender, date_of_birth,
+                  emergency_contact, avatar_url, avatar_path, notify_booking_email, notify_booking_sms,
+                  notify_promo_updates, email_verified, pending_email, pending_email_expires_at, status, deleted_at,
+                  created_at, updated_at
+           FROM customer_profiles WHERE user_id = ? LIMIT 1`,
+          [userId],
+        ))[0] || null;
+      } catch {
+        cp = (await db.query(
+          'SELECT id, user_id, full_name, email, phone, cnic, current_address, status, created_at, updated_at FROM customer_profiles WHERE user_id = ? LIMIT 1',
+          [userId],
+        ).catch(() => []))[0] || null;
+      }
+      return {
+        id: u.id,
+        name: (cp && cp.full_name) || u.name,
+        email: u.email,
+        phone: u.phone,
+        cnic: u.cnic,
+        currentAddress: (cp && cp.current_address !== undefined && cp.current_address !== null) ? cp.current_address : (u.current_address || ''),
+        city: (cp && cp.city) || '',
+        gender: (cp && cp.gender) || '',
+        dateOfBirth: (cp && cp.date_of_birth) || '',
+        emergencyContact: (cp && cp.emergency_contact) || '',
+        avatarUrl: (cp && cp.avatar_url) || '',
+        avatarPath: (cp && cp.avatar_path) || '',
+        notificationPreferences: {
+          bookingEmail: cp && cp.notify_booking_email != null ? Number(cp.notify_booking_email) === 1 : true,
+          bookingSms: cp && cp.notify_booking_sms != null ? Number(cp.notify_booking_sms) === 1 : true,
+          promoUpdates: cp && cp.notify_promo_updates != null ? Number(cp.notify_promo_updates) === 1 : false,
+        },
+        emailVerified: cp && cp.email_verified != null ? Number(cp.email_verified) === 1 : true,
+        pendingEmail: (cp && cp.pending_email) || null,
+        pendingEmailExpiresAt: cp && cp.pending_email_expires_at ? Number(cp.pending_email_expires_at) : null,
+        status: u.status || 'Active',
+        sessionVersion,
+        createdAt: u.created_at,
+        updatedAt: (cp && cp.updated_at) || userUpdatedAt || u.created_at,
+      };
+    },
+    async updateUserProfile(userId, patch) {
+      const nowIso = new Date().toISOString().slice(0, 30);
+      await db.transaction(async (tx) => {
+        const existing = (await tx.query(`SELECT ${USERS_COLS} FROM users WHERE id = ? LIMIT 1`, [userId]))[0];
+        if (!existing) throw new HttpError(404, 'Account not found');
+
+        const nextName = patch.name !== undefined ? clamp(patch.name, 100) : existing.name;
+        const nextPhone = patch.phone !== undefined ? clamp(patch.phone, 25) : existing.phone;
+        const nextPk = clamp(phoneKey(nextPhone), 25) || clamp(nextPhone, 25);
+        const nextAddress = patch.currentAddress !== undefined ? (patch.currentAddress ? clamp(patch.currentAddress, 400) : null) : existing.current_address;
+
+        if (patch.phone !== undefined && nextPhone !== existing.phone) {
+          const dupPhone = await tx.query(
+            "SELECT id FROM users WHERE id <> ? AND (phone_key = ? OR phone = ?) AND COALESCE(status, 'Active') <> 'Archived' LIMIT 1",
+            [userId, nextPk, nextPhone],
+          );
+          if (dupPhone.length) {
+            throw conflict('Another account is already registered with this mobile number.');
+          }
+        }
+
+        await tx.execute(
+          'UPDATE users SET name = ?, phone = ?, phone_key = ?, current_address = ?, updated_at = ? WHERE id = ?',
+          [nextName, nextPhone, nextPk, nextAddress, nowIso, userId],
+        );
+
+        const existingProf = (await tx.query('SELECT id FROM customer_profiles WHERE user_id = ? LIMIT 1', [userId]))[0];
+        if (!existingProf) {
+          await tx.execute(
+            'INSERT INTO customer_profiles (id, user_id, full_name, email, phone, phone_key, cnic, current_address, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [clamp(`prof-${userId}`, 64), userId, nextName, existing.email, nextPhone, clamp(nextPk, 20), existing.cnic, nextAddress, existing.status || 'Active', existing.created_at || nowIso, nowIso],
+          );
+        }
+
+        const prefs = patch.notificationPreferences || {};
+        const sets = ['full_name = ?', 'phone = ?', 'phone_key = ?', 'current_address = ?', 'updated_at = ?'];
+        const params = [nextName, nextPhone, clamp(nextPk, 20), nextAddress, nowIso];
+        if (patch.city !== undefined) { sets.push('city = ?'); params.push(patch.city ? clamp(patch.city, 80) : null); }
+        if (patch.gender !== undefined) { sets.push('gender = ?'); params.push(patch.gender ? clamp(patch.gender, 24) : null); }
+        if (patch.dateOfBirth !== undefined) { sets.push('date_of_birth = ?'); params.push(patch.dateOfBirth ? clamp(patch.dateOfBirth, 10) : null); }
+        if (patch.emergencyContact !== undefined) { sets.push('emergency_contact = ?'); params.push(patch.emergencyContact ? clamp(patch.emergencyContact, 30) : null); }
+        if (prefs.bookingEmail !== undefined) { sets.push('notify_booking_email = ?'); params.push(prefs.bookingEmail ? 1 : 0); }
+        if (prefs.bookingSms !== undefined) { sets.push('notify_booking_sms = ?'); params.push(prefs.bookingSms ? 1 : 0); }
+        if (prefs.promoUpdates !== undefined) { sets.push('notify_promo_updates = ?'); params.push(prefs.promoUpdates ? 1 : 0); }
+        params.push(userId);
+        await tx.execute(`UPDATE customer_profiles SET ${sets.join(', ')} WHERE user_id = ?`, params);
+      });
+      return this.getUserProfile(userId);
+    },
+    async setPendingEmailChange(userId, { pendingEmail, codeHash, expiresAt }) {
+      const nowIso = new Date().toISOString().slice(0, 30);
+      await db.execute(
+        'UPDATE customer_profiles SET pending_email = ?, pending_email_code_hash = ?, pending_email_expires_at = ?, updated_at = ? WHERE user_id = ?',
+        [clamp(pendingEmail, 120), clamp(codeHash, 128), Number(expiresAt), nowIso, userId],
+      );
+      return true;
+    },
+    async getPendingEmailVerification(userId) {
+      const row = (await db.query(
+        'SELECT pending_email, pending_email_code_hash, pending_email_expires_at FROM customer_profiles WHERE user_id = ? LIMIT 1',
+        [userId],
+      ))[0];
+      if (!row || !row.pending_email) return null;
+      return {
+        pendingEmail: row.pending_email,
+        codeHash: row.pending_email_code_hash || '',
+        expiresAt: Number(row.pending_email_expires_at) || 0,
+      };
+    },
+    async confirmEmailChange(userId, newEmail) {
+      const cleanEmail = clamp(String(newEmail || '').trim().toLowerCase(), 120);
+      const nowIso = new Date().toISOString().slice(0, 30);
+      await db.transaction(async (tx) => {
+        const dup = await tx.query('SELECT id FROM users WHERE LOWER(email) = ? AND id <> ? LIMIT 1', [cleanEmail, userId]);
+        if (dup.length) throw conflict('This email address is already registered to another account.');
+
+        await tx.execute(
+          'UPDATE users SET email = ?, session_version = COALESCE(session_version, 1) + 1, updated_at = ? WHERE id = ?',
+          [cleanEmail, nowIso, userId],
+        );
+        await tx.execute(
+          'UPDATE customer_profiles SET email = ?, email_verified = 1, pending_email = NULL, pending_email_code_hash = NULL, pending_email_expires_at = NULL, updated_at = ? WHERE user_id = ?',
+          [cleanEmail, nowIso, userId],
+        );
+        await tx.execute(
+          'UPDATE bookings SET user_email = ? WHERE user_id = ?',
+          [cleanEmail, userId],
+        );
+      });
+      return this.getUserProfile(userId);
+    },
+    async updateUserPassword(userId, newPasswordHash) {
+      const nowIso = new Date().toISOString().slice(0, 30);
+      let nextVersion = 2;
+      await db.transaction(async (tx) => {
+        await tx.execute(
+          'UPDATE users SET password_hash = ?, session_version = COALESCE(session_version, 1) + 1, updated_at = ? WHERE id = ?',
+          [newPasswordHash, nowIso, userId],
+        );
+        const row = (await tx.query('SELECT session_version FROM users WHERE id = ? LIMIT 1', [userId]))[0];
+        if (row && row.session_version != null) nextVersion = Number(row.session_version) || 2;
+      });
+      return { sessionVersion: nextVersion, updatedAt: nowIso };
+    },
+    async updateUserAvatar(userId, { avatarUrl = null, avatarPath = null }) {
+      const nowIso = new Date().toISOString().slice(0, 30);
+      await db.transaction(async (tx) => {
+        const existingProf = (await tx.query('SELECT id FROM customer_profiles WHERE user_id = ? LIMIT 1', [userId]))[0];
+        if (!existingProf) {
+          const u = (await tx.query(`SELECT ${USERS_COLS} FROM users WHERE id = ? LIMIT 1`, [userId]))[0];
+          if (!u) throw new HttpError(404, 'Account not found');
+          const pk = clamp(phoneKey(u.phone), 20) || clamp(u.phone, 20);
+          await tx.execute(
+            'INSERT INTO customer_profiles (id, user_id, full_name, email, phone, phone_key, cnic, current_address, avatar_url, avatar_path, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [clamp(`prof-${userId}`, 64), userId, u.name, u.email, u.phone, pk, u.cnic, u.current_address || null, avatarUrl, avatarPath ? clamp(avatarPath, 255) : null, u.status || 'Active', u.created_at || nowIso, nowIso],
+          );
+          return;
+        }
+        await tx.execute(
+          'UPDATE customer_profiles SET avatar_url = ?, avatar_path = ?, updated_at = ? WHERE user_id = ?',
+          [avatarUrl, avatarPath ? clamp(avatarPath, 255) : null, nowIso, userId],
+        );
+      });
+      return this.getUserProfile(userId);
+    },
+    async softDeleteUserAccount(userId) {
+      const nowIso = new Date().toISOString().slice(0, 30);
+      const token = shortUid('del').toLowerCase();
+      const archivedEmail = clamp(`deleted-${token}@archived.easetraveling.pk`, 120);
+      const archivedCnic = clamp(`DEL-${token.slice(0, 15)}`, 20);
+      const archivedPhone = clamp(`000-${token.slice(0, 12)}`, 25);
+      await db.transaction(async (tx) => {
+        await tx.execute(
+          "UPDATE users SET name = 'Deleted Account', email = ?, password_hash = '!deleted', phone = ?, phone_key = NULL, cnic = ?, current_address = NULL, status = 'Archived', session_version = COALESCE(session_version, 1) + 1, updated_at = ? WHERE id = ?",
+          [archivedEmail, archivedPhone, archivedCnic, nowIso, userId],
+        );
+        await tx.execute(
+          "UPDATE customer_profiles SET full_name = 'Deleted Account', email = ?, phone = ?, phone_key = '0000000000', cnic = ?, current_address = NULL, city = NULL, gender = NULL, date_of_birth = NULL, emergency_contact = NULL, avatar_url = NULL, avatar_path = NULL, pending_email = NULL, pending_email_code_hash = NULL, pending_email_expires_at = NULL, status = 'Archived', deleted_at = ?, updated_at = ? WHERE user_id = ?",
+          [archivedEmail, archivedPhone, archivedCnic, nowIso, nowIso, userId],
+        );
+      });
+      return true;
     },
 
     // ---------- seat locks ----------
@@ -2052,6 +2296,23 @@ function createSqlStore(db) {
         entityId: r.entity_id || null,
         bookingId: r.booking_id,
         ipAddress: r.ip_address,
+        details: r.details ? safeJsonParse(r.details, null) : null,
+        createdAt: r.created_at,
+      }));
+    },
+    async listUserAuditLogs(userId, email, limit = 25) {
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const rows = await db.query(
+        `SELECT ${AUDIT_COLS} FROM security_audit_logs
+         WHERE actor_type = 'customer'
+           AND (actor_id = ? OR LOWER(actor_id) = ? OR entity_id = ?)
+         ORDER BY created_at DESC LIMIT ${Number(limit) || 25}`,
+        [userId, cleanEmail, userId],
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        eventType: r.event_type,
+        entityType: r.entity_type || null,
         details: r.details ? safeJsonParse(r.details, null) : null,
         createdAt: r.created_at,
       }));

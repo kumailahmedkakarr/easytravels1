@@ -59,11 +59,39 @@
           <div id="auth-guest">
             <button type="button" id="btn-open-login" class="btn btn-secondary btn-sm" data-i18n="nav.login">Login / Account</button>
           </div>
-          <div id="auth-logged-in" style="display: none;" class="user-badge-wrap">
-            <div class="user-badge">
-              <span id="user-display-name">User</span>
+          <div id="auth-logged-in" style="display: none;" class="account-menu-wrap">
+            <button type="button" id="account-menu-trigger" class="account-trigger-btn" aria-expanded="false" aria-haspopup="menu">
+              <span id="header-avatar-slot" class="account-trigger-avatar">U</span>
+              <span id="user-display-name" class="account-trigger-name">User</span>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div id="account-menu-dropdown" class="account-dropdown" role="menu" aria-hidden="true">
+              <div class="account-dropdown-head">
+                <strong id="dropdown-user-name">Passenger</strong>
+                <span id="dropdown-user-email">account@easetraveling.pk</span>
+              </div>
+              <a href="#account/overview" class="account-dropdown-item" data-account-link="overview" role="menuitem">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <span data-i18n="account.menuProfile">My Profile</span>
+              </a>
+              <a href="#account/personal" class="account-dropdown-item" data-account-link="personal" role="menuitem">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                <span data-i18n="account.menuSettings">Account Settings</span>
+              </a>
+              <a href="#account/security" class="account-dropdown-item" data-account-link="security" role="menuitem">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span data-i18n="account.menuSecurity">Security &amp; Password</span>
+              </a>
+              <a href="#account/bookings" class="account-dropdown-item" data-account-link="bookings" role="menuitem">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>
+                <span data-i18n="nav.myBookings">My Bookings</span>
+              </a>
+              <div class="account-dropdown-divider"></div>
+              <button type="button" id="btn-logout" class="account-dropdown-item danger" role="menuitem">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                <span data-i18n="nav.logout">Logout</span>
+              </button>
             </div>
-            <button type="button" id="btn-logout" class="btn btn-secondary btn-sm" data-i18n="nav.logout">Logout</button>
           </div>
         </div>
 
@@ -90,6 +118,7 @@
       <a href="#contact" class="mobile-nav-link" data-nav="contact" data-i18n="nav.contact">Contact</a>
       <div id="mobile-auth-section" class="mobile-auth-box">
         <button type="button" id="mobile-lang-btn" class="btn btn-secondary btn-sm" style="width: 100%;" data-i18n="nav.switchLang">اردو میں دیکھیں / English</button>
+        <button type="button" id="mobile-account-btn" class="btn btn-secondary btn-sm" style="width: 100%; display: none;" data-i18n="account.menuProfile">My Profile</button>
         <button type="button" id="mobile-login-btn" class="btn btn-primary btn-sm" style="width: 100%;" data-i18n="nav.login">Login / Account</button>
       </div>
     </div>
@@ -1061,6 +1090,395 @@
       </div>
     </section>
 
+    <!-- 11. USER PROFILE & ACCOUNT SETTINGS VIEW -->
+    <section id="view-account" class="spa-view" style="display: none;">
+      <div class="container section">
+        <div id="account-auth-required" class="empty-state" style="display: none;">
+          <div class="empty-icon">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
+          <h3 data-i18n="account.signInTitle">Sign In to Manage Your Account</h3>
+          <p data-i18n="account.signInDesc">Access your EasyTravel profile, update contact details, change your password, and manage your bookings.</p>
+          <button type="button" onclick="openAuthModal('login')" class="btn btn-primary" style="margin-top: 0.9rem;" data-i18n="auth.signIn">Sign In</button>
+        </div>
+
+        <div id="account-dashboard-shell" style="display: none;">
+          <div class="account-page-head">
+            <div>
+              <span class="kicker-label" data-i18n="account.kicker">Passenger Account</span>
+              <h2 data-i18n="account.pageTitle">Profile &amp; Account Settings</h2>
+              <p data-i18n="account.pageSubtitle">Manage your personal information, profile photo, security settings, and booking records.</p>
+            </div>
+            <div class="account-head-actions">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="navigateTo('rides')" data-i18n="hero.ctaBus">Book Bus Seat</button>
+              <button type="button" id="account-refresh-btn" class="btn btn-primary btn-sm" data-i18n="account.refreshBtn">Refresh Profile</button>
+            </div>
+          </div>
+
+          <div class="account-shell">
+            <aside class="account-sidebar" aria-label="Account sections">
+              <div class="account-sidebar-profile">
+                <div id="account-sidebar-avatar" class="account-avatar-circle md">U</div>
+                <div class="account-sidebar-meta">
+                  <strong id="account-sidebar-name">Passenger</strong>
+                  <span id="account-sidebar-email">email@example.com</span>
+                </div>
+              </div>
+              <nav class="account-nav-list">
+                <button type="button" class="account-nav-btn active" data-account-tab="overview">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                  <span data-i18n="account.tabOverview">Profile Overview</span>
+                </button>
+                <button type="button" class="account-nav-btn" data-account-tab="personal">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                  <span data-i18n="account.tabPersonal">Personal &amp; Contact</span>
+                </button>
+                <button type="button" class="account-nav-btn" data-account-tab="avatar">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                  <span data-i18n="account.tabAvatar">Profile Picture</span>
+                </button>
+                <button type="button" class="account-nav-btn" data-account-tab="security">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  <span data-i18n="account.tabSecurity">Security &amp; Password</span>
+                </button>
+                <button type="button" class="account-nav-btn" data-account-tab="bookings">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>
+                  <span data-i18n="account.tabBookings">My Bookings</span>
+                </button>
+                <button type="button" class="account-nav-btn" data-account-tab="notifications">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                  <span data-i18n="account.tabNotifications">Notifications</span>
+                </button>
+                <button type="button" class="account-nav-btn" data-account-tab="activity">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                  <span data-i18n="account.tabActivity">Activity &amp; Delete</span>
+                </button>
+              </nav>
+            </aside>
+
+            <div class="account-main">
+              <div id="account-feedback-banner" class="account-alert" style="display: none;" role="status"></div>
+
+              <!-- SECTION 1: PROFILE OVERVIEW -->
+              <div id="account-panel-overview" class="account-panel active">
+                <div class="account-card account-identity-card">
+                  <div class="account-identity-left">
+                    <div id="overview-avatar-box" class="account-avatar-circle lg">U</div>
+                    <div>
+                      <div class="account-name-row">
+                        <h3 id="overview-full-name">Passenger Name</h3>
+                        <span id="overview-status-text" class="account-status-chip">Active</span>
+                      </div>
+                      <p class="account-identity-sub" id="overview-contact-line">email@example.com · 0300-0000000</p>
+                      <p class="account-identity-meta" id="overview-member-since">Member since — · City —</p>
+                    </div>
+                  </div>
+                  <div class="account-identity-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="switchAccountTab('avatar')" data-i18n="account.changePhotoBtn">Change Photo</button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="switchAccountTab('personal', true)" data-i18n="account.editProfileBtn">Edit Profile</button>
+                  </div>
+                </div>
+
+                <div class="account-metrics-grid">
+                  <div class="account-metric-card">
+                    <span class="account-metric-label" data-i18n="account.statTotal">Total Bookings</span>
+                    <strong class="account-metric-value" id="stat-total-bookings">0</strong>
+                    <span class="account-metric-sub" id="stat-total-spent">PKR 0 confirmed spend</span>
+                  </div>
+                  <div class="account-metric-card">
+                    <span class="account-metric-label" data-i18n="account.statUpcoming">Upcoming Bookings</span>
+                    <strong class="account-metric-value" id="stat-upcoming-bookings">0</strong>
+                    <span class="account-metric-sub" id="stat-pending-note">0 pending verification</span>
+                  </div>
+                  <div class="account-metric-card">
+                    <span class="account-metric-label" data-i18n="account.statCompleted">Completed Bookings</span>
+                    <strong class="account-metric-value" id="stat-completed-bookings">0</strong>
+                    <span class="account-metric-sub" id="stat-cancelled-note">0 cancelled</span>
+                  </div>
+                </div>
+
+                <div class="account-card">
+                  <div class="account-card-head">
+                    <div>
+                      <h4 data-i18n="account.snapshotTitle">Account Details Snapshot</h4>
+                      <p data-i18n="account.snapshotSub">Verified passenger registration and contact records</p>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="switchAccountTab('bookings')" data-i18n="account.viewBookingsBtn">View All Bookings</button>
+                  </div>
+                  <div class="account-kv-grid" id="overview-kv-grid"></div>
+                </div>
+              </div>
+
+              <!-- SECTION 2: EDIT PERSONAL & CONTACT INFO + VERIFIED EMAIL -->
+              <div id="account-panel-personal" class="account-panel" style="display: none;">
+                <div class="account-card">
+                  <div class="account-card-head">
+                    <div>
+                      <h4 data-i18n="account.personalTitle">Personal &amp; Contact Information</h4>
+                      <p data-i18n="account.personalSub">Keep your passenger name, mobile number, city, and emergency contact up to date.</p>
+                    </div>
+                    <button type="button" id="btn-toggle-profile-edit" class="btn btn-secondary btn-sm" data-i18n="account.editProfileBtn">Edit Profile</button>
+                  </div>
+
+                  <form id="account-profile-form">
+                    <div class="account-form-grid">
+                      <div class="form-group">
+                        <label for="prof-name" class="form-label" data-i18n="auth.fullName">Full Name</label>
+                        <input type="text" id="prof-name" class="form-control" required minlength="2" maxlength="100" readonly>
+                      </div>
+                      <div class="form-group">
+                        <label for="prof-phone" class="form-label" data-i18n="auth.phone">Mobile Number</label>
+                        <input type="tel" id="prof-phone" class="form-control" placeholder="0300-1234567" required readonly>
+                      </div>
+                      <div class="form-group">
+                        <label for="prof-city" class="form-label" data-i18n="account.cityLabel">City</label>
+                        <input type="text" id="prof-city" class="form-control" list="pk-city-list" placeholder="Quetta, Karachi, Khuzdar..." maxlength="80" readonly>
+                        <datalist id="pk-city-list">
+                          <option value="Quetta"></option>
+                          <option value="Khuzdar"></option>
+                          <option value="Karachi"></option>
+                          <option value="Sukkur"></option>
+                          <option value="Lahore"></option>
+                          <option value="Islamabad"></option>
+                          <option value="Multan"></option>
+                        </datalist>
+                      </div>
+                      <div class="form-group">
+                        <label for="prof-gender" class="form-label" data-i18n="account.genderLabel">Gender (Optional)</label>
+                        <select id="prof-gender" class="form-control" disabled>
+                          <option value="">Prefer not to specify</option>
+                          <option value="Male">Male</option>
+                          <option value="Female">Female</option>
+                          <option value="Other">Other</option>
+                          <option value="Prefer not to say">Prefer not to say</option>
+                        </select>
+                      </div>
+                      <div class="form-group">
+                        <label for="prof-dob" class="form-label" data-i18n="account.dobLabel">Date of Birth (Optional)</label>
+                        <input type="date" id="prof-dob" class="form-control" readonly>
+                      </div>
+                      <div class="form-group">
+                        <label for="prof-emergency" class="form-label" data-i18n="account.emergencyLabel">Emergency Contact (Optional)</label>
+                        <input type="tel" id="prof-emergency" class="form-control" placeholder="0300-7654321" readonly>
+                      </div>
+                      <div class="form-group full-span">
+                        <label for="prof-address" class="form-label" data-i18n="auth.address">Street Address (Optional)</label>
+                        <input type="text" id="prof-address" class="form-control" placeholder="House / street / neighborhood" maxlength="400" readonly>
+                      </div>
+                      <div class="form-group">
+                        <label for="prof-cnic" class="form-label" data-i18n="auth.cnic">Verified CNIC (Locked)</label>
+                        <input type="text" id="prof-cnic" class="form-control" readonly disabled>
+                      </div>
+                      <div class="form-group">
+                        <label for="prof-email-readonly" class="form-label" data-i18n="auth.email">Current Email Address</label>
+                        <input type="email" id="prof-email-readonly" class="form-control" readonly disabled>
+                      </div>
+                    </div>
+
+                    <div id="account-profile-edit-actions" class="account-form-actions" style="display: none;">
+                      <button type="button" id="btn-cancel-profile-edit" class="btn btn-secondary btn-sm" data-i18n="account.cancelBtn">Cancel</button>
+                      <button type="submit" id="btn-save-profile" class="btn btn-primary btn-sm" data-i18n="account.saveChangesBtn">Save Changes</button>
+                    </div>
+                  </form>
+                </div>
+
+                <!-- Email Verification Workflow Card -->
+                <div class="account-card">
+                  <div class="account-card-head">
+                    <div>
+                      <h4 data-i18n="account.emailSectionTitle">Email Address &amp; Verification</h4>
+                      <p data-i18n="account.emailSectionSub">Changing your email requires password confirmation and a 6-digit verification code.</p>
+                    </div>
+                  </div>
+                  <form id="account-email-request-form" class="account-form-grid">
+                    <div class="form-group">
+                      <label for="email-change-new" class="form-label" data-i18n="account.newEmailLabel">New Email Address</label>
+                      <input type="email" id="email-change-new" class="form-control" placeholder="new.email@example.com" required>
+                    </div>
+                    <div class="form-group">
+                      <label for="email-change-password" class="form-label" data-i18n="account.currentPasswordLabel">Current Password</label>
+                      <div class="pw-input-wrap">
+                        <input type="password" id="email-change-password" class="form-control" placeholder="Enter current password" required>
+                        <button type="button" class="pw-toggle-btn" data-toggle-pw="email-change-password" aria-label="Show password">Show</button>
+                      </div>
+                    </div>
+                    <div class="form-group full-span" style="display:flex; justify-content:flex-end;">
+                      <button type="submit" id="btn-request-email-change" class="btn btn-secondary btn-sm" data-i18n="account.sendEmailCodeBtn">Send Verification Code</button>
+                    </div>
+                  </form>
+
+                  <div id="email-verify-step-box" class="account-email-verify-box" style="display: none;">
+                    <p id="email-verify-hint" style="font-size:0.86rem; color:var(--navy); font-weight:600; margin-bottom:0.65rem;"></p>
+                    <form id="account-email-confirm-form" style="display:flex; flex-wrap:wrap; gap:0.65rem; align-items:flex-end;">
+                      <div class="form-group" style="flex:1; min-width:190px;">
+                        <label for="email-verify-code" class="form-label" data-i18n="account.verifyCodeLabel">6-Digit Verification Code</label>
+                        <input type="text" id="email-verify-code" class="form-control" maxlength="6" pattern="^\d{6}$" placeholder="123456" required style="font-family:monospace; letter-spacing:0.2em; font-weight:700;">
+                      </div>
+                      <button type="submit" id="btn-confirm-email-change" class="btn btn-primary btn-sm" data-i18n="account.confirmEmailBtn">Verify &amp; Update Email</button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+
+              <!-- SECTION 3: PROFILE PICTURE -->
+              <div id="account-panel-avatar" class="account-panel" style="display: none;">
+                <div class="account-card">
+                  <div class="account-card-head">
+                    <div>
+                      <h4 data-i18n="account.avatarTitle">Profile Picture</h4>
+                      <p data-i18n="account.avatarSub">Upload a JPG, PNG, or WebP photo up to 2 MB. Executables and script files are automatically blocked.</p>
+                    </div>
+                  </div>
+                  <div class="avatar-manager-layout">
+                    <div class="avatar-preview-stage">
+                      <div id="avatar-preview-circle" class="account-avatar-circle xl">U</div>
+                      <span id="avatar-file-meta" style="font-size:0.78rem; color:var(--text-muted);">No unsaved photo selected</span>
+                    </div>
+                    <div class="avatar-controls">
+                      <div class="form-group" style="margin-bottom:0.85rem;">
+                        <label for="avatar-file-input" class="form-label" data-i18n="account.chooseImageLabel">Choose Image (JPG, PNG, WebP · Max 2 MB)</label>
+                        <input type="file" id="avatar-file-input" class="form-control" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
+                      </div>
+                      <div style="display:flex; flex-wrap:wrap; gap:0.6rem;">
+                        <button type="button" id="btn-upload-avatar" class="btn btn-primary btn-sm" disabled data-i18n="account.savePhotoBtn">Save Profile Picture</button>
+                        <button type="button" id="btn-cancel-avatar-preview" class="btn btn-secondary btn-sm" style="display:none;" data-i18n="account.cancelBtn">Cancel</button>
+                        <button type="button" id="btn-remove-avatar" class="btn btn-danger btn-sm" data-i18n="account.removePhotoBtn">Remove Picture</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- SECTION 4: SECURITY & PASSWORD -->
+              <div id="account-panel-security" class="account-panel" style="display: none;">
+                <div class="account-card">
+                  <div class="account-card-head">
+                    <div>
+                      <h4 data-i18n="account.securityTitle">Change Password</h4>
+                      <p data-i18n="account.securitySub">Requires your current password. Changing your password logs out all other active sessions.</p>
+                    </div>
+                  </div>
+                  <form id="account-password-form" class="account-form-grid" style="max-width:640px;">
+                    <div class="form-group full-span">
+                      <label for="sec-current-pw" class="form-label" data-i18n="account.currentPasswordLabel">Current Password</label>
+                      <div class="pw-input-wrap">
+                        <input type="password" id="sec-current-pw" class="form-control" required autocomplete="current-password">
+                        <button type="button" class="pw-toggle-btn" data-toggle-pw="sec-current-pw" aria-label="Show current password">Show</button>
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label for="sec-new-pw" class="form-label" data-i18n="account.newPasswordLabel">New Password</label>
+                      <div class="pw-input-wrap">
+                        <input type="password" id="sec-new-pw" class="form-control" required minlength="8" autocomplete="new-password">
+                        <button type="button" class="pw-toggle-btn" data-toggle-pw="sec-new-pw" aria-label="Show new password">Show</button>
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label for="sec-confirm-pw" class="form-label" data-i18n="account.confirmPasswordLabel">Confirm New Password</label>
+                      <div class="pw-input-wrap">
+                        <input type="password" id="sec-confirm-pw" class="form-control" required minlength="8" autocomplete="new-password">
+                        <button type="button" class="pw-toggle-btn" data-toggle-pw="sec-confirm-pw" aria-label="Show confirm password">Show</button>
+                      </div>
+                    </div>
+                    <div class="full-span account-security-hint">
+                      Minimum 8 characters including letters and numbers. All other signed-in browsers or devices will be required to sign in again.
+                    </div>
+                    <div class="full-span" style="display:flex; justify-content:flex-end;">
+                      <button type="submit" id="btn-change-password" class="btn btn-primary btn-sm" data-i18n="account.updatePasswordBtn">Update Password</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+
+              <!-- SECTION 5: MY BOOKINGS INTEGRATION -->
+              <div id="account-panel-bookings" class="account-panel" style="display: none;">
+                <div class="account-card">
+                  <div class="account-card-head">
+                    <div>
+                      <h4 data-i18n="account.bookingsTitle">My Bookings</h4>
+                      <p data-i18n="account.bookingsSub">Only bookings linked to your authenticated passenger account are shown here.</p>
+                    </div>
+                    <div class="account-bookings-toolbar">
+                      <input type="search" id="account-bookings-search" class="form-control" placeholder="Search ref, route, company..." style="min-height:38px; padding:0.4rem 0.7rem;">
+                      <select id="account-bookings-filter" class="form-control" style="min-height:38px; padding:0.4rem 0.7rem;">
+                        <option value="all">All Bookings</option>
+                        <option value="upcoming">Upcoming</option>
+                        <option value="completed">Completed</option>
+                        <option value="pending">Pending Verification</option>
+                        <option value="cancelled">Cancelled / Rejected</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div id="account-bookings-list"></div>
+                </div>
+              </div>
+
+              <!-- SECTION 6: NOTIFICATION PREFERENCES -->
+              <div id="account-panel-notifications" class="account-panel" style="display: none;">
+                <div class="account-card">
+                  <div class="account-card-head">
+                    <div>
+                      <h4 data-i18n="account.notifTitle">Notification Preferences</h4>
+                      <p data-i18n="account.notifSub">Choose how EasyTravel notifies you about ticket confirmations and route alerts.</p>
+                    </div>
+                  </div>
+                  <form id="account-notif-form" class="notif-list">
+                    <label class="notif-row">
+                      <div>
+                        <strong>Booking Confirmation Emails</strong>
+                        <span>Receive receipts, payment verification updates, and departure changes by email.</span>
+                      </div>
+                      <input type="checkbox" id="pref-booking-email" checked>
+                    </label>
+                    <label class="notif-row">
+                      <div>
+                        <strong>SMS Trip &amp; OTP Alerts</strong>
+                        <span>Receive ticket verification OTP codes and boarding reminders on your mobile.</span>
+                      </div>
+                      <input type="checkbox" id="pref-booking-sms" checked>
+                    </label>
+                    <label class="notif-row">
+                      <div>
+                        <strong>Route Announcements &amp; Promotions</strong>
+                        <span>Occasional updates when new Sleeper coaches or seasonal discounts launch.</span>
+                      </div>
+                      <input type="checkbox" id="pref-promo-updates">
+                    </label>
+                    <div style="display:flex; justify-content:flex-end; padding-top:0.5rem;">
+                      <button type="submit" id="btn-save-notifs" class="btn btn-primary btn-sm" data-i18n="account.saveNotifsBtn">Save Preferences</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+
+              <!-- SECTION 7: ACCOUNT ACTIVITY & DELETE ACCOUNT -->
+              <div id="account-panel-activity" class="account-panel" style="display: none;">
+                <div class="account-card">
+                  <div class="account-card-head">
+                    <div>
+                      <h4 data-i18n="account.activityTitle">Recent Account Activity</h4>
+                      <p data-i18n="account.activitySub">Security audit trail for sign-ins, profile edits, and password updates.</p>
+                    </div>
+                  </div>
+                  <div id="account-activity-list"></div>
+                </div>
+
+                <div class="account-card account-danger-card">
+                  <div class="account-card-head" style="margin-bottom:0.5rem;">
+                    <div>
+                      <h4 style="color:var(--danger);" data-i18n="account.deleteTitle">Delete Account</h4>
+                      <p data-i18n="account.deleteSub">Permanently deactivate your customer profile and revoke all active sessions. Existing ticket records are preserved for accounting audits.</p>
+                    </div>
+                    <button type="button" id="btn-open-delete-account" class="btn btn-danger btn-sm" data-i18n="account.deleteBtn">Delete Account</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <!-- Login / Register Modal -->
@@ -1241,6 +1659,49 @@
           <button type="submit" id="btn-submit-car" class="btn btn-primary btn-lg" style="width: 100%;" data-i18n="car.submitBooking">
             Submit Car Booking for Verification
           </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Booking Details Modal -->
+  <div id="booking-detail-modal" class="modal-overlay">
+    <div class="modal-content" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3 id="booking-detail-title">Booking Details</h3>
+        <button type="button" class="modal-close" id="btn-close-booking-detail" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-body" id="booking-detail-body"></div>
+    </div>
+  </div>
+
+  <!-- Delete Account Confirmation Modal -->
+  <div id="delete-account-modal" class="modal-overlay">
+    <div class="modal-content" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3 style="color: var(--danger);" data-i18n="account.deleteModalTitle">Confirm Account Deletion</h3>
+        <button type="button" class="modal-close" id="btn-close-delete-modal" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.9rem; margin-bottom: 1rem;">
+          This permanently disables your account, removes your profile picture and personal details, and signs out all active sessions.
+        </p>
+        <form id="delete-account-form">
+          <div class="form-group" style="margin-bottom: 0.85rem;">
+            <label for="delete-acct-password" class="form-label" data-i18n="account.currentPasswordLabel">Current Password</label>
+            <div class="pw-input-wrap">
+              <input type="password" id="delete-acct-password" class="form-control" required>
+              <button type="button" class="pw-toggle-btn" data-toggle-pw="delete-acct-password" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom: 1.15rem;">
+            <label for="delete-acct-confirm" class="form-label">Type <strong>DELETE</strong> to confirm</label>
+            <input type="text" id="delete-acct-confirm" class="form-control" placeholder="DELETE" required autocomplete="off">
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 0.6rem;">
+            <button type="button" id="btn-cancel-delete-modal" class="btn btn-secondary btn-sm">Cancel</button>
+            <button type="submit" id="btn-confirm-delete-account" class="btn btn-danger btn-sm">Permanently Delete</button>
+          </div>
         </form>
       </div>
     </div>

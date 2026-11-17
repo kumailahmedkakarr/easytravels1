@@ -188,13 +188,14 @@ async function createApp({
         await ensureDbReady(reqId);
       }
 
+      const bodyLimit = url.pathname === '/api/account/avatar' ? config.maxAvatarBodyBytes : config.maxBodyBytes;
       const ctx = {
         req,
         res,
         reqId,
         params,
         query: Object.fromEntries(url.searchParams),
-        body: await readJsonBody(req),
+        body: await readJsonBody(req, bodyLimit),
         admin: null,
       };
       let result;

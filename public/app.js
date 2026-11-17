@@ -278,6 +278,67 @@ const I18N = {
     'ai.q3': 'Payment & Tickets',
     'ai.p1': 'What bus routes and fares are available from Quetta to Karachi?',
     'ai.p2': 'What are the 2D car fares for Quetta to Khuzdar and Sukkur?',
+
+    'account.menuProfile': 'My Profile',
+    'account.menuSettings': 'Account Settings',
+    'account.menuSecurity': 'Security & Password',
+    'account.signInTitle': 'Sign In to Manage Your Account',
+    'account.signInDesc': 'Access your EasyTravel profile, update contact details, change your password, and manage your bookings.',
+    'account.kicker': 'Passenger Account',
+    'account.pageTitle': 'Profile & Account Settings',
+    'account.pageSubtitle': 'Manage your personal information, profile photo, security settings, and booking records.',
+    'account.refreshBtn': 'Refresh Profile',
+    'account.tabOverview': 'Profile Overview',
+    'account.tabPersonal': 'Personal & Contact',
+    'account.tabAvatar': 'Profile Picture',
+    'account.tabSecurity': 'Security & Password',
+    'account.tabBookings': 'My Bookings',
+    'account.tabNotifications': 'Notifications',
+    'account.tabActivity': 'Activity & Delete',
+    'account.changePhotoBtn': 'Change Photo',
+    'account.editProfileBtn': 'Edit Profile',
+    'account.statTotal': 'Total Bookings',
+    'account.statUpcoming': 'Upcoming Bookings',
+    'account.statCompleted': 'Completed Bookings',
+    'account.snapshotTitle': 'Account Details Snapshot',
+    'account.snapshotSub': 'Verified passenger registration and contact records',
+    'account.viewBookingsBtn': 'View All Bookings',
+    'account.personalTitle': 'Personal & Contact Information',
+    'account.personalSub': 'Keep your passenger name, mobile number, city, and emergency contact up to date.',
+    'account.cityLabel': 'City',
+    'account.genderLabel': 'Gender (Optional)',
+    'account.dobLabel': 'Date of Birth (Optional)',
+    'account.emergencyLabel': 'Emergency Contact (Optional)',
+    'account.cancelBtn': 'Cancel',
+    'account.saveChangesBtn': 'Save Changes',
+    'account.emailSectionTitle': 'Email Address & Verification',
+    'account.emailSectionSub': 'Changing your email requires password confirmation and a 6-digit verification code.',
+    'account.newEmailLabel': 'New Email Address',
+    'account.currentPasswordLabel': 'Current Password',
+    'account.sendEmailCodeBtn': 'Send Verification Code',
+    'account.verifyCodeLabel': '6-Digit Verification Code',
+    'account.confirmEmailBtn': 'Verify & Update Email',
+    'account.avatarTitle': 'Profile Picture',
+    'account.avatarSub': 'Upload a JPG, PNG, or WebP photo up to 2 MB. Executables and script files are automatically blocked.',
+    'account.chooseImageLabel': 'Choose Image (JPG, PNG, WebP · Max 2 MB)',
+    'account.savePhotoBtn': 'Save Profile Picture',
+    'account.removePhotoBtn': 'Remove Picture',
+    'account.securityTitle': 'Change Password',
+    'account.securitySub': 'Requires your current password. Changing your password logs out all other active sessions.',
+    'account.newPasswordLabel': 'New Password',
+    'account.confirmPasswordLabel': 'Confirm New Password',
+    'account.updatePasswordBtn': 'Update Password',
+    'account.bookingsTitle': 'My Bookings',
+    'account.bookingsSub': 'Only bookings linked to your authenticated passenger account are shown here.',
+    'account.notifTitle': 'Notification Preferences',
+    'account.notifSub': 'Choose how EasyTravel notifies you about ticket confirmations and route alerts.',
+    'account.saveNotifsBtn': 'Save Preferences',
+    'account.activityTitle': 'Recent Account Activity',
+    'account.activitySub': 'Security audit trail for sign-ins, profile edits, and password updates.',
+    'account.deleteTitle': 'Delete Account',
+    'account.deleteSub': 'Permanently deactivate your customer profile and revoke all active sessions. Existing ticket records are preserved for accounting audits.',
+    'account.deleteBtn': 'Delete Account',
+    'account.deleteModalTitle': 'Confirm Account Deletion',
     'ai.p3': 'How do EasyPaisa, Bank Alfalah payments and ticket verification work?',
     'ai.thinking': 'Checking live catalog...',
   },
@@ -547,6 +608,67 @@ const I18N = {
     'ai.p2': 'خضدار اور سکھر کے لیے 2D کار کا کرایہ کیا ہے؟',
     'ai.p3': 'ایزی پیسہ، بینک الفلاح ادائیگی اور ٹکٹ تصدیق کا طریقہ کیا ہے؟',
     'ai.thinking': 'کیٹلاگ دیکھا جا رہا ہے...',
+
+    'account.menuProfile': 'میرا پروفائل',
+    'account.menuSettings': 'اکاؤنٹ سیٹنگز',
+    'account.menuSecurity': 'سیکیورٹی اور پاس ورڈ',
+    'account.signInTitle': 'اکاؤنٹ منظم کرنے کے لیے سائن ان کریں',
+    'account.signInDesc': 'اپنا پروفائل دیکھیں، رابطہ تفصیلات اپ ڈیٹ کریں، پاس ورڈ بدلیں اور بکنگز دیکھیں۔',
+    'account.kicker': 'مسافر اکاؤنٹ',
+    'account.pageTitle': 'پروفائل اور اکاؤنٹ سیٹنگز',
+    'account.pageSubtitle': 'اپنی ذاتی معلومات، تصویر، سیکیورٹی اور بکنگ ریکارڈ منظم کریں۔',
+    'account.refreshBtn': 'پروفائل تازہ کریں',
+    'account.tabOverview': 'پروفائل خلاصہ',
+    'account.tabPersonal': 'ذاتی و رابطہ معلومات',
+    'account.tabAvatar': 'پروفائل تصویر',
+    'account.tabSecurity': 'سیکیورٹی اور پاس ورڈ',
+    'account.tabBookings': 'میری بکنگز',
+    'account.tabNotifications': 'اطلاعات کی ترجیحات',
+    'account.tabActivity': 'سرگرمی اور اکاؤنٹ حذف',
+    'account.changePhotoBtn': 'تصویر بدلیں',
+    'account.editProfileBtn': 'پروفائل ترمیم کریں',
+    'account.statTotal': 'کل بکنگز',
+    'account.statUpcoming': 'آنے والے سفر',
+    'account.statCompleted': 'مکمل سفر',
+    'account.snapshotTitle': 'اکاؤنٹ تفصیلات',
+    'account.snapshotSub': 'تصدیق شدہ مسافر رجسٹریشن اور رابطہ ریکارڈ',
+    'account.viewBookingsBtn': 'تمام بکنگز دیکھیں',
+    'account.personalTitle': 'ذاتی اور رابطہ معلومات',
+    'account.personalSub': 'اپنا نام، موبائل نمبر، شہر اور ہنگامی رابطہ اپ ڈیٹ رکھیں۔',
+    'account.cityLabel': 'شہر',
+    'account.genderLabel': 'جنس (اختیاری)',
+    'account.dobLabel': 'تاریخ پیدائش (اختیاری)',
+    'account.emergencyLabel': 'ہنگامی رابطہ نمبر (اختیاری)',
+    'account.cancelBtn': 'منسوخ کریں',
+    'account.saveChangesBtn': 'تبدیلیاں محفوظ کریں',
+    'account.emailSectionTitle': 'ای میل اور تصدیق',
+    'account.emailSectionSub': 'ای میل تبدیل کرنے کے لیے موجودہ پاس ورڈ اور 6 ہندسوں کا تصدیقی کوڈ درکار ہے۔',
+    'account.newEmailLabel': 'نیا ای میل ایڈریس',
+    'account.currentPasswordLabel': 'موجودہ پاس ورڈ',
+    'account.sendEmailCodeBtn': 'تصدیقی کوڈ بھیجیں',
+    'account.verifyCodeLabel': '6 ہندسوں کا تصدیقی کوڈ',
+    'account.confirmEmailBtn': 'ای میل کی تصدیق و اپ ڈیٹ',
+    'account.avatarTitle': 'پروفائل تصویر',
+    'account.avatarSub': 'JPG، PNG یا WebP تصویر (زیادہ سے زیادہ 2 MB) اپ لوڈ کریں۔',
+    'account.chooseImageLabel': 'تصویر منتخب کریں (JPG, PNG, WebP · زیادہ سے زیادہ 2 MB)',
+    'account.savePhotoBtn': 'پروفائل تصویر محفوظ کریں',
+    'account.removePhotoBtn': 'تصویر ہٹائیں',
+    'account.securityTitle': 'پاس ورڈ تبدیل کریں',
+    'account.securitySub': 'موجودہ پاس ورڈ درکار ہے۔ تبدیلی کے بعد دیگر سیشنز لاگ آؤٹ ہو جائیں گے۔',
+    'account.newPasswordLabel': 'نیا پاس ورڈ',
+    'account.confirmPasswordLabel': 'نئے پاس ورڈ کی تصدیق',
+    'account.updatePasswordBtn': 'پاس ورڈ اپ ڈیٹ کریں',
+    'account.bookingsTitle': 'میری بکنگز',
+    'account.bookingsSub': 'یہاں صرف آپ کے اکاؤنٹ سے منسلک بکنگز دکھائی جا رہی ہیں۔',
+    'account.notifTitle': 'اطلاعات کی ترجیحات',
+    'account.notifSub': 'ٹکٹ تصدیق اور روٹ الرٹس کے لیے ترجیحات منتخب کریں۔',
+    'account.saveNotifsBtn': 'ترجیحات محفوظ کریں',
+    'account.activityTitle': 'حالیہ اکاؤنٹ سرگرمی',
+    'account.activitySub': 'سائن ان، پروفائل ترمیم اور پاس ورڈ تبدیلیوں کا ریکارڈ۔',
+    'account.deleteTitle': 'اکاؤنٹ حذف کریں',
+    'account.deleteSub': 'اپنا صارف اکاؤنٹ مستقل طور پر غیر فعال کریں اور تمام فعال سیشن ختم کریں۔',
+    'account.deleteBtn': 'اکاؤنٹ حذف کریں',
+    'account.deleteModalTitle': 'اکاؤنٹ حذف کرنے کی تصدیق',
   },
 };
 
@@ -578,6 +700,14 @@ const state = {
   otpExpiryInterval: null,
   otpCooldownInterval: null,
   aiHistory: [],
+  accountTab: 'overview',
+  accountEditing: false,
+  accountProfile: null,
+  accountStats: null,
+  accountBookings: [],
+  accountActivity: [],
+  pendingAvatarDataUrl: '',
+  pendingAvatarFileName: '',
 };
 
 try {
@@ -900,10 +1030,12 @@ function navigateTo(hash) {
 
 function handleRoute() {
   const fullHash = window.location.hash.slice(1) || 'home';
-  const [route, param] = fullHash.split('/');
+  const [rawRoute, param] = fullHash.split('/');
+  const route = rawRoute === 'profile' ? 'account' : rawRoute;
 
   const mobileNav = document.getElementById('mobile-nav');
   if (mobileNav) mobileNav.classList.remove('open');
+  closeAccountMenuDropdown();
 
   document.querySelectorAll('.nav-link, .mobile-nav-link').forEach((link) => {
     const navKey = link.getAttribute('data-nav');
@@ -972,6 +1104,9 @@ function handleRoute() {
         loadMyBookings();
       }
       break;
+    case 'account':
+      loadAccountDashboard(param || state.accountTab || 'overview');
+      break;
     default:
       break;
   }
@@ -982,23 +1117,65 @@ window.addEventListener('hashchange', handleRoute);
 // ============================================================================
 // Auth & Header Profile
 // ============================================================================
+function getUserInitials(name) {
+  const clean = String(name || 'U').trim();
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return clean.slice(0, 2).toUpperCase();
+}
+
+function renderAvatarSlotHtml(user, fallbackName = 'User') {
+  const url = user && user.avatarUrl ? String(user.avatarUrl) : '';
+  if (url) {
+    return `<img src="${escapeHtml(url)}" alt="${escapeHtml((user && user.name) || fallbackName)}">`;
+  }
+  return escapeHtml(getUserInitials((user && user.name) || fallbackName));
+}
+
+function closeAccountMenuDropdown() {
+  const trigger = document.getElementById('account-menu-trigger');
+  const dropdown = document.getElementById('account-menu-dropdown');
+  if (dropdown) {
+    dropdown.classList.remove('open');
+    dropdown.setAttribute('aria-hidden', 'true');
+  }
+  if (trigger) trigger.setAttribute('aria-expanded', 'false');
+}
+
 function updateAuthUI() {
   const guestBox = document.getElementById('auth-guest');
   const userBox = document.getElementById('auth-logged-in');
   const userDisplay = document.getElementById('user-display-name');
+  const headerAvatarSlot = document.getElementById('header-avatar-slot');
+  const dropName = document.getElementById('dropdown-user-name');
+  const dropEmail = document.getElementById('dropdown-user-email');
   const mobileLoginBtn = document.getElementById('mobile-login-btn');
+  const mobileAccountBtn = document.getElementById('mobile-account-btn');
 
   if (state.user && (state.token || state.authenticated)) {
+    const firstName = (state.user.name || 'User').split(' ')[0];
     if (guestBox) guestBox.style.display = 'none';
     if (userBox) userBox.style.display = 'flex';
-    if (userDisplay) userDisplay.textContent = state.user.name || 'User';
+    if (userDisplay) userDisplay.textContent = firstName;
+    if (headerAvatarSlot) headerAvatarSlot.innerHTML = renderAvatarSlotHtml(state.user, 'U');
+    if (dropName) dropName.textContent = state.user.name || 'Passenger';
+    if (dropEmail) dropEmail.textContent = state.user.email || '';
+    if (mobileAccountBtn) {
+      mobileAccountBtn.style.display = 'inline-flex';
+      mobileAccountBtn.onclick = () => {
+        document.getElementById('mobile-nav')?.classList.remove('open');
+        navigateTo('account/overview');
+      };
+    }
     if (mobileLoginBtn) {
-      mobileLoginBtn.textContent = `${t('nav.logout')} (${(state.user.name || 'User').split(' ')[0]})`;
+      mobileLoginBtn.textContent = `${t('nav.logout')} (${firstName})`;
       mobileLoginBtn.onclick = handleLogout;
     }
   } else {
+    closeAccountMenuDropdown();
     if (guestBox) guestBox.style.display = 'block';
     if (userBox) userBox.style.display = 'none';
+    if (mobileAccountBtn) mobileAccountBtn.style.display = 'none';
     if (mobileLoginBtn) {
       mobileLoginBtn.textContent = t('nav.login');
       mobileLoginBtn.onclick = () => openAuthModal('login');
@@ -1014,17 +1191,33 @@ async function verifyCustomerSession() {
       state.user = res.user;
       localStorage.setItem('et_user', JSON.stringify(res.user));
       updateAuthUI();
+      const route = (window.location.hash.slice(1) || '').split('/')[0];
+      if (route === 'account' || route === 'profile') {
+        loadAccountDashboard(state.accountTab || 'overview');
+      }
     }
   } catch (err) {
     if (err && err.status === 401) {
-      state.token = null;
-      state.authenticated = false;
-      state.user = null;
-      localStorage.removeItem('et_token');
-      localStorage.removeItem('et_user');
-      updateAuthUI();
+      clearClientAuthState();
+      const route = (window.location.hash.slice(1) || '').split('/')[0];
+      if (route === 'account' || route === 'profile') {
+        loadAccountDashboard('overview');
+      }
     }
   }
+}
+
+function clearClientAuthState() {
+  state.token = null;
+  state.authenticated = false;
+  state.user = null;
+  state.accountProfile = null;
+  state.accountStats = null;
+  state.accountBookings = [];
+  state.accountActivity = [];
+  localStorage.removeItem('et_token');
+  localStorage.removeItem('et_user');
+  updateAuthUI();
 }
 
 window.openAuthModal = function(tab = 'login') {
@@ -1059,14 +1252,10 @@ async function handleLogout() {
   try {
     await fetch(`${API}/api/auth/logout`, { method: 'POST', credentials: 'include' });
   } catch {}
-  state.token = null;
-  state.authenticated = false;
-  state.user = null;
-  localStorage.removeItem('et_token');
-  localStorage.removeItem('et_user');
-  updateAuthUI();
+  clearClientAuthState();
   showToast(state.lang === 'ur' ? 'آپ لاگ آؤٹ ہو گئے ہیں۔' : 'You have been signed out.', 'success');
-  if (window.location.hash === '#my-bookings') navigateTo('home');
+  const route = (window.location.hash.slice(1) || '').split('/')[0];
+  if (route === 'my-bookings' || route === 'account' || route === 'profile') navigateTo('home');
 }
 
 // ============================================================================
@@ -2767,6 +2956,7 @@ function renderBookingCardHtml(b, showCancelAction = false) {
           <strong style="font-size:1.2rem; color:var(--royal);">${formatPrice(b.total_amount || (b.amount && b.amount.total) || b.totalAmount || 0)}</strong>
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openBookingDetailModal('${escapeHtml(bookingId)}')">${state.lang === 'ur' ? 'تفصیلات' : 'View Details'}</button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="viewAuthorizedTicket('${escapeHtml(bookingId)}')">${state.lang === 'ur' ? 'ٹکٹ دیکھیں' : 'View Ticket'}</button>
           ${downloadable
             ? `<button type="button" class="btn btn-primary btn-sm" onclick="downloadVerifiedTicket('${escapeHtml(bookingId)}')">${escapeHtml(t('ticket.downloadVerified'))}</button>`
@@ -2785,6 +2975,7 @@ async function loadMyBookings() {
 
   try {
     const bookings = await apiCall('/api/bookings/mine', 'GET', null, true);
+    if (Array.isArray(bookings)) state.accountBookings = bookings;
     if (!bookings || !bookings.length) {
       container.innerHTML = `<div class="empty-state"><div class="empty-icon"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg></div><h3>${state.lang === 'ur' ? 'کوئی بکنگ موجود نہیں' : 'No Bookings Yet'}</h3><button type="button" onclick="navigateTo('rides')" class="btn btn-primary" style="margin-top:0.85rem;">${escapeHtml(t('hero.ctaBus'))}</button></div>`;
       return;
@@ -2803,6 +2994,9 @@ window.promptCancelTicket = async function(ticketNumber) {
       'success'
     );
     loadMyBookings();
+    if (window.location.hash.startsWith('#account')) {
+      loadAccountDashboard(state.accountTab || 'bookings');
+    }
   } catch {}
 };
 
@@ -2823,7 +3017,9 @@ async function handleLoginSubmit(e) {
     updateAuthUI();
     closeAuthModal();
     showToast(state.lang === 'ur' ? `خوش آمدید، ${res.user.name}!` : `Welcome back, ${res.user.name}!`, 'success');
-    if (window.location.hash === '#my-bookings') loadMyBookings();
+    const route = (window.location.hash.slice(1) || '').split('/')[0];
+    if (route === 'my-bookings') loadMyBookings();
+    if (route === 'account' || route === 'profile') loadAccountDashboard(state.accountTab || 'overview');
   } catch {}
 }
 
@@ -2851,6 +3047,8 @@ async function handleRegisterSubmit(e) {
     updateAuthUI();
     closeAuthModal();
     showToast(state.lang === 'ur' ? `اکاؤنٹ بن گیا! خوش آمدید ${res.user.name}` : `Account created! Welcome, ${res.user.name}.`, 'success');
+    const route = (window.location.hash.slice(1) || '').split('/')[0];
+    if (route === 'account' || route === 'profile') loadAccountDashboard(state.accountTab || 'overview');
   } catch {}
 }
 
@@ -2979,7 +3177,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-resend-otp')?.addEventListener('click', requestPhoneOtpFlow);
   document.getElementById('otp-verify-form')?.addEventListener('submit', handleVerifyOtpSubmit);
 
-  // Auth modal listeners
+  // Auth modal & Account Dropdown listeners
   document.getElementById('btn-open-login')?.addEventListener('click', () => openAuthModal('login'));
   document.getElementById('btn-logout')?.addEventListener('click', handleLogout);
   document.getElementById('btn-close-auth-modal')?.addEventListener('click', closeAuthModal);
@@ -2988,6 +3186,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('login-form')?.addEventListener('submit', handleLoginSubmit);
   document.getElementById('register-form')?.addEventListener('submit', handleRegisterSubmit);
   document.getElementById('contact-form')?.addEventListener('submit', handleContactSubmit);
+
+  initAccountManagement();
 
   // Mobile menu drawer
   const mobileToggle = document.getElementById('mobile-toggle');
@@ -3008,6 +3208,773 @@ document.addEventListener('DOMContentLoaded', () => {
   verifyCustomerSession();
   handleRoute();
 });
+
+// ============================================================================
+// 9. User Profile & Account Management Dashboard
+// ============================================================================
+const ACCOUNT_TABS = ['overview', 'personal', 'avatar', 'security', 'bookings', 'notifications', 'activity'];
+
+function showAccountFeedback(message, type = 'success') {
+  const banner = document.getElementById('account-feedback-banner');
+  if (!banner) return;
+  if (!message) {
+    banner.style.display = 'none';
+    banner.textContent = '';
+    return;
+  }
+  banner.className = `account-alert ${type === 'error' ? 'error' : 'success'}`;
+  banner.textContent = message;
+  banner.style.display = 'block';
+}
+
+window.switchAccountTab = function(tabName, enterEditMode = false) {
+  const cleanTab = ACCOUNT_TABS.includes(tabName) ? tabName : 'overview';
+  state.accountTab = cleanTab;
+  showAccountFeedback('');
+
+  document.querySelectorAll('.account-nav-btn[data-account-tab]').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-account-tab') === cleanTab);
+  });
+  ACCOUNT_TABS.forEach((tKey) => {
+    const panel = document.getElementById(`account-panel-${tKey}`);
+    if (panel) panel.style.display = tKey === cleanTab ? 'block' : 'none';
+  });
+
+  if (cleanTab === 'personal') {
+    setProfileEditMode(Boolean(enterEditMode));
+  }
+  if (cleanTab === 'bookings') {
+    loadAccountBookings();
+  }
+};
+
+function setProfileEditMode(editing) {
+  state.accountEditing = Boolean(editing);
+  const editableIds = ['prof-name', 'prof-phone', 'prof-city', 'prof-dob', 'prof-emergency', 'prof-address'];
+  editableIds.forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.readOnly = !editing;
+  });
+  const genderEl = document.getElementById('prof-gender');
+  if (genderEl) genderEl.disabled = !editing;
+
+  const actions = document.getElementById('account-profile-edit-actions');
+  if (actions) actions.style.display = editing ? 'flex' : 'none';
+
+  const editBtn = document.getElementById('btn-toggle-profile-edit');
+  if (editBtn) editBtn.style.display = editing ? 'none' : 'inline-flex';
+}
+
+function populateProfileForm(profile) {
+  if (!profile) return;
+  const setVal = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val || '';
+  };
+  setVal('prof-name', profile.name);
+  setVal('prof-phone', profile.phone);
+  setVal('prof-city', profile.city);
+  setVal('prof-gender', profile.gender);
+  setVal('prof-dob', profile.dateOfBirth ? String(profile.dateOfBirth).slice(0, 10) : '');
+  setVal('prof-emergency', profile.emergencyContact);
+  setVal('prof-address', profile.currentAddress);
+  setVal('prof-cnic', profile.cnic);
+  setVal('prof-email-readonly', profile.email);
+
+  const prefs = profile.notificationPreferences || {};
+  const emailPref = document.getElementById('pref-booking-email');
+  const smsPref = document.getElementById('pref-booking-sms');
+  const promoPref = document.getElementById('pref-promo-updates');
+  if (emailPref) emailPref.checked = prefs.bookingEmail !== false;
+  if (smsPref) smsPref.checked = prefs.bookingSms !== false;
+  if (promoPref) promoPref.checked = Boolean(prefs.promoUpdates);
+}
+
+function renderAccountDashboard() {
+  const profile = state.accountProfile || state.user;
+  if (!profile) return;
+  const stats = state.accountStats || { totalBookings: 0, upcomingBookings: 0, completedBookings: 0, cancelledBookings: 0, pendingBookings: 0, totalSpent: 0 };
+
+  const avatarHtml = renderAvatarSlotHtml(profile, profile.name || 'U');
+  const sidebarAvatar = document.getElementById('account-sidebar-avatar');
+  const overviewAvatar = document.getElementById('overview-avatar-box');
+  const previewCircle = document.getElementById('avatar-preview-circle');
+  if (sidebarAvatar) sidebarAvatar.innerHTML = avatarHtml;
+  if (overviewAvatar) overviewAvatar.innerHTML = avatarHtml;
+  if (previewCircle && !state.pendingAvatarDataUrl) previewCircle.innerHTML = avatarHtml;
+
+  const setText = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+
+  setText('account-sidebar-name', profile.name || 'Passenger');
+  setText('account-sidebar-email', profile.email || '');
+  setText('overview-full-name', profile.name || 'Passenger');
+  setText('overview-status-text', profile.status || 'Active');
+  setText('overview-contact-line', `${profile.email || '—'} · ${profile.phone || '—'}`);
+  setText(
+    'overview-member-since',
+    `Member since ${formatDate(profile.createdAt) || 'Recently'} · City: ${profile.city || 'Not set'}`
+  );
+
+  setText('stat-total-bookings', String(stats.totalBookings || 0));
+  setText('stat-total-spent', `${formatPrice(stats.totalSpent || 0)} confirmed spend`);
+  setText('stat-upcoming-bookings', String(stats.upcomingBookings || 0));
+  setText('stat-pending-note', `${stats.pendingBookings || 0} pending verification`);
+  setText('stat-completed-bookings', String(stats.completedBookings || 0));
+  setText('stat-cancelled-note', `${stats.cancelledBookings || 0} cancelled`);
+
+  const kvGrid = document.getElementById('overview-kv-grid');
+  if (kvGrid) {
+    const items = [
+      ['Full Name', profile.name || '—'],
+      ['Email Address', `${profile.email || '—'}${profile.emailVerified === false ? ' (Unverified)' : ' (Verified)'}`],
+      ['Mobile Number', profile.phone || '—'],
+      ['Registration Date', formatDate(profile.createdAt) || '—'],
+      ['Account Status', profile.status || 'Active'],
+      ['City & Address', [profile.city, profile.currentAddress].filter(Boolean).join(' · ') || 'Not specified'],
+      ['Emergency Contact', profile.emergencyContact || 'Not set'],
+      ['Verified CNIC', profile.cnic || '—'],
+    ];
+    kvGrid.innerHTML = items.map(([label, val]) => `
+      <div class="account-kv-item">
+        <span>${escapeHtml(label)}</span>
+        <strong>${escapeHtml(val)}</strong>
+      </div>
+    `).join('');
+  }
+
+  populateProfileForm(profile);
+
+  const removeAvatarBtn = document.getElementById('btn-remove-avatar');
+  if (removeAvatarBtn) {
+    removeAvatarBtn.style.display = profile.avatarUrl ? 'inline-flex' : 'none';
+  }
+
+  renderAccountActivityList();
+}
+
+function renderAccountActivityList() {
+  const listEl = document.getElementById('account-activity-list');
+  if (!listEl) return;
+  const rows = Array.isArray(state.accountActivity) ? state.accountActivity : [];
+  if (!rows.length) {
+    listEl.innerHTML = '<p style="font-size:0.86rem; color:var(--text-muted);">No recent security activity recorded yet.</p>';
+    return;
+  }
+
+  const labelMap = {
+    AUTH_LOGIN_SUCCESS: 'Signed in to EasyTravel',
+    AUTH_LOGIN_FAILED: 'Failed sign-in attempt',
+    ACCOUNT_PROFILE_UPDATED: 'Updated profile details',
+    ACCOUNT_EMAIL_CHANGE_REQUESTED: 'Requested email verification code',
+    ACCOUNT_EMAIL_CHANGED: 'Email address verified & updated',
+    ACCOUNT_PASSWORD_CHANGED: 'Password changed (other sessions signed out)',
+    ACCOUNT_PASSWORD_CHANGE_FAILED: 'Password change attempt failed',
+    ACCOUNT_AVATAR_UPDATED: 'Profile picture updated',
+    ACCOUNT_AVATAR_REMOVED: 'Profile picture removed',
+    ACCOUNT_DELETED: 'Account deleted',
+  };
+
+  listEl.innerHTML = rows.map((item) => `
+    <div class="account-activity-row">
+      <div>
+        <strong style="color:var(--navy);">${escapeHtml(labelMap[item.eventType] || item.eventType)}</strong>
+      </div>
+      <span style="color:var(--text-muted); font-size:0.78rem; font-variant-numeric:tabular-nums;">${escapeHtml(formatDateTime(item.createdAt))}</span>
+    </div>
+  `).join('');
+}
+
+function renderAccountBookingsList() {
+  const container = document.getElementById('account-bookings-list');
+  if (!container) return;
+  const filterVal = (document.getElementById('account-bookings-filter')?.value || 'all').toLowerCase();
+  const query = (document.getElementById('account-bookings-search')?.value || '').trim().toLowerCase();
+  const today = todayPkClient();
+
+  const filtered = (state.accountBookings || []).filter((b) => {
+    const status = String(b.bookingStatus || b.ticket_status || b.status || 'Pending Verification');
+    const tDate = String(b.travelDate || b.travel_date || b.date || '').slice(0, 10);
+
+    if (filterVal === 'upcoming') {
+      if (status === 'Cancelled' || status === 'Rejected' || status === 'Completed' || (tDate && tDate < today)) return false;
+    } else if (filterVal === 'completed') {
+      if (status !== 'Completed' && !(status === 'Confirmed' && tDate && tDate < today)) return false;
+    } else if (filterVal === 'pending') {
+      if (!/pending/i.test(status)) return false;
+    } else if (filterVal === 'cancelled') {
+      if (status !== 'Cancelled' && status !== 'Rejected') return false;
+    }
+
+    if (query) {
+      const hay = [
+        b.bookingRef, b.id, b.ticketNumber, b.route, b.companyName,
+        b.operator, b.carModel, (b.seats || []).join(' '),
+        ...(b.passengers || []).map((p) => p.name),
+      ].filter(Boolean).join(' ').toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
+    return true;
+  });
+
+  if (!filtered.length) {
+    container.innerHTML = `<div class="empty-state" style="padding:2rem 1rem;"><p>No matching bookings found.</p><button type="button" class="btn btn-primary btn-sm" style="margin-top:0.75rem;" onclick="navigateTo('rides')">Book a Trip</button></div>`;
+    return;
+  }
+
+  container.innerHTML = filtered.map((b) => {
+    const ref = b.bookingRef || b.booking_ref || b.id;
+    const status = b.bookingStatus || b.ticket_status || b.status || 'Pending Verification';
+    const paymentStatus = b.paymentStatus || (b.paymentVerified ? 'Verified' : 'Pending Verification');
+    const seats = Array.isArray(b.seats) ? b.seats.join(', ') : (b.seats || '—');
+    const passengerSummary = Array.isArray(b.passengers) && b.passengers.length
+      ? b.passengers.map((p) => p.name).filter(Boolean).join(', ')
+      : ((b.items && b.items[0] && b.items[0].passenger_name) || 'Passenger');
+
+    return `
+      <div class="account-booking-row">
+        <div class="account-booking-top">
+          <div>
+            <strong style="font-family:monospace; font-size:0.96rem; color:var(--navy);">${escapeHtml(ref)}</strong>
+            <span class="account-booking-meta" style="margin-left:0.5rem;">${escapeHtml(String(b.bookingType || b.type || 'bus').toUpperCase())} · ${escapeHtml(b.companyName || b.operator || 'EasyTravel')}</span>
+          </div>
+          <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+            <span class="badge ${getStatusBadgeClass(status)}">${escapeHtml(translateStatus(status))}</span>
+          </div>
+        </div>
+        <div class="account-booking-meta">
+          <strong>${escapeHtml(b.route || 'Route')}</strong> · Date: ${escapeHtml(b.travelDate || '—')} · Departure: ${escapeHtml(b.departureTime || '—')}
+        </div>
+        <div class="account-booking-meta">
+          Passenger: <strong>${escapeHtml(passengerSummary)}</strong> · Seat(s): <strong>${escapeHtml(seats)}</strong> · Payment: <strong>${escapeHtml(paymentStatus)}</strong>
+        </div>
+        <div class="account-booking-bottom">
+          <strong style="color:var(--royal); font-size:1.05rem;">${formatPrice(b.totalAmount || b.total_amount || 0)}</strong>
+          <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openBookingDetailModal('${escapeHtml(ref)}')">View Details</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="viewAuthorizedTicket('${escapeHtml(ref)}')">View Ticket</button>
+            ${b.downloadable ? `<button type="button" class="btn btn-primary btn-sm" onclick="downloadVerifiedTicket('${escapeHtml(ref)}')">Download</button>` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function loadAccountBookings() {
+  const listEl = document.getElementById('account-bookings-list');
+  if (listEl && !state.accountBookings.length) {
+    listEl.innerHTML = renderSkeletonGrid(2, false);
+  }
+  try {
+    const res = await apiCall('/api/account/bookings', 'GET', null, false, true);
+    state.accountBookings = Array.isArray(res && res.bookings) ? res.bookings : [];
+    if (res && res.stats) state.accountStats = res.stats;
+    renderAccountDashboard();
+    renderAccountBookingsList();
+  } catch (err) {
+    if (err && err.status === 401) {
+      clearClientAuthState();
+      loadAccountDashboard('overview');
+    } else if (listEl) {
+      listEl.innerHTML = '<div class="empty-state">Unable to load your bookings right now.</div>';
+    }
+  }
+}
+
+async function loadAccountDashboard(tab = 'overview') {
+  const authReq = document.getElementById('account-auth-required');
+  const shell = document.getElementById('account-dashboard-shell');
+
+  if (!state.token && !state.authenticated) {
+    if (authReq) authReq.style.display = 'block';
+    if (shell) shell.style.display = 'none';
+    return;
+  }
+
+  if (authReq) authReq.style.display = 'none';
+  if (shell) shell.style.display = 'block';
+  switchAccountTab(tab || state.accountTab || 'overview');
+
+  try {
+    const res = await apiCall('/api/account/profile', 'GET', null, false, true);
+    if (res && res.profile) {
+      state.accountProfile = res.profile;
+      state.accountStats = res.stats || null;
+      state.accountActivity = Array.isArray(res.activity) ? res.activity : [];
+      if (res.user) {
+        state.user = res.user;
+        state.authenticated = true;
+        localStorage.setItem('et_user', JSON.stringify(res.user));
+        updateAuthUI();
+      }
+      renderAccountDashboard();
+      if (state.accountTab === 'bookings') {
+        loadAccountBookings();
+      }
+    }
+  } catch (err) {
+    if (err && err.status === 401) {
+      clearClientAuthState();
+      if (authReq) authReq.style.display = 'block';
+      if (shell) shell.style.display = 'none';
+      openAuthModal('login');
+    } else {
+      showAccountFeedback((err && err.message) || 'Could not load account details.', 'error');
+    }
+  }
+}
+
+window.openBookingDetailModal = async function(refId) {
+  const modal = document.getElementById('booking-detail-modal');
+  const bodyEl = document.getElementById('booking-detail-body');
+  const titleEl = document.getElementById('booking-detail-title');
+  if (!modal || !bodyEl) return;
+
+  let b = (state.accountBookings || []).find((x) => x.bookingRef === refId || x.booking_ref === refId || x.id === refId) || null;
+  if (!b && (state.token || state.authenticated)) {
+    try {
+      const res = await apiCall('/api/account/bookings', 'GET', null, false, true);
+      if (res && Array.isArray(res.bookings)) {
+        state.accountBookings = res.bookings;
+        b = res.bookings.find((x) => x.bookingRef === refId || x.id === refId) || null;
+      }
+    } catch {}
+  }
+
+  if (!b) {
+    viewAuthorizedTicket(refId);
+    return;
+  }
+
+  const ref = b.bookingRef || b.booking_ref || b.id;
+  const status = b.bookingStatus || b.ticket_status || b.status || 'Pending Verification';
+  const paymentStatus = b.paymentStatus || (b.paymentVerified ? 'Verified' : 'Pending Verification');
+  const passengers = Array.isArray(b.passengers) ? b.passengers : [];
+  const seats = Array.isArray(b.seats) ? b.seats.join(', ') : (b.seats || '—');
+
+  if (titleEl) titleEl.textContent = `Booking ${ref}`;
+  bodyEl.innerHTML = `
+    <div class="account-kv-grid" style="margin-bottom:1rem;">
+      <div class="account-kv-item"><span>Booking Reference</span><strong>${escapeHtml(ref)}</strong></div>
+      <div class="account-kv-item"><span>Ticket Number</span><strong>${escapeHtml(b.ticketNumber || b.ticket_number || 'Pending')}</strong></div>
+      <div class="account-kv-item"><span>Route</span><strong>${escapeHtml(b.route || '—')}</strong></div>
+      <div class="account-kv-item"><span>Company / Vehicle</span><strong>${escapeHtml(b.companyName || b.operator || 'EasyTravel')}</strong></div>
+      <div class="account-kv-item"><span>Travel Date</span><strong>${escapeHtml(b.travelDate || b.travel_date || '—')}</strong></div>
+      <div class="account-kv-item"><span>Departure Time</span><strong>${escapeHtml(b.departureTime || b.departure_time || '—')}</strong></div>
+      <div class="account-kv-item"><span>Booking Status</span><strong>${escapeHtml(translateStatus(status))}</strong></div>
+      <div class="account-kv-item"><span>Payment Status</span><strong>${escapeHtml(paymentStatus)} (${escapeHtml(b.paymentMethod || b.payment_method || 'EasyPaisa')})</strong></div>
+      <div class="account-kv-item"><span>Seat Number(s)</span><strong>${escapeHtml(seats)}</strong></div>
+      <div class="account-kv-item"><span>Total Fare</span><strong style="color:var(--royal);">${formatPrice(b.totalAmount || b.total_amount || 0)}</strong></div>
+    </div>
+    ${passengers.length ? `
+      <div style="margin-bottom:1rem;">
+        <h4 style="font-size:0.92rem; margin-bottom:0.5rem;">Passenger Manifest</h4>
+        ${passengers.map((p) => `
+          <div style="display:flex; justify-content:space-between; font-size:0.86rem; padding:0.45rem 0; border-bottom:1px dashed var(--border);">
+            <span><strong>${escapeHtml(p.name || 'Passenger')}</strong>${p.cnic ? ` · ${escapeHtml(p.cnic)}` : ''}</span>
+            <strong style="color:var(--royal);">${escapeHtml(p.seatId || p.seat || '')}</strong>
+          </div>
+        `).join('')}
+      </div>
+    ` : ''}
+    <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:0.55rem;">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('booking-detail-modal').classList.remove('open'); viewAuthorizedTicket('${escapeHtml(ref)}');">View Full E-Ticket</button>
+      ${b.downloadable ? `<button type="button" class="btn btn-primary btn-sm" onclick="downloadVerifiedTicket('${escapeHtml(ref)}')">Download Verified Ticket</button>` : ''}
+    </div>
+  `;
+  modal.classList.add('open');
+};
+
+function compressAvatarToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!file || !allowedMimes.includes(String(file.type || '').toLowerCase())) {
+      reject(new Error('Only JPG, PNG, and WebP images are permitted.'));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      reject(new Error('Please select an image smaller than 5 MB.'));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read selected image file.'));
+    reader.onload = () => {
+      const rawDataUrl = String(reader.result || '');
+      // Check fast canvas resize to keep avatar compact (< 2 MB cleanly)
+      const img = new Image();
+      img.onerror = () => reject(new Error('Selected file is not a valid image.'));
+      img.onload = () => {
+        const maxDim = 420;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.max(1, Math.round(w * ratio));
+          h = Math.max(1, Math.round(h * ratio));
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx2d = canvas.getContext('2d');
+        if (!ctx2d) {
+          resolve(rawDataUrl);
+          return;
+        }
+        ctx2d.drawImage(img, 0, 0, w, h);
+        const outMime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+        resolve(canvas.toDataURL(outMime, 0.86));
+      };
+      img.src = rawDataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function initAccountManagement() {
+  // Header Account Dropdown toggle
+  const trigger = document.getElementById('account-menu-trigger');
+  const dropdown = document.getElementById('account-menu-dropdown');
+  if (trigger && dropdown) {
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !dropdown.classList.contains('open');
+      dropdown.classList.toggle('open', willOpen);
+      dropdown.setAttribute('aria-hidden', willOpen ? 'false' : 'true');
+      trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    document.addEventListener('click', (e) => {
+      if (!dropdown.contains(e.target) && !trigger.contains(e.target)) {
+        closeAccountMenuDropdown();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeAccountMenuDropdown();
+    });
+    dropdown.querySelectorAll('[data-account-link]').forEach((item) => {
+      item.addEventListener('click', () => closeAccountMenuDropdown());
+    });
+  }
+
+  // Sidebar tab buttons
+  document.querySelectorAll('.account-nav-btn[data-account-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tab = btn.getAttribute('data-account-tab');
+      navigateTo(`account/${tab}`);
+    });
+  });
+
+  document.getElementById('account-refresh-btn')?.addEventListener('click', () => loadAccountDashboard(state.accountTab));
+
+  // Show/hide password controls
+  document.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-toggle-pw');
+      const input = document.getElementById(targetId);
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+      btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+    });
+  });
+
+  // Edit Personal Info mode & save
+  document.getElementById('btn-toggle-profile-edit')?.addEventListener('click', () => setProfileEditMode(true));
+  document.getElementById('btn-cancel-profile-edit')?.addEventListener('click', () => {
+    populateProfileForm(state.accountProfile || state.user);
+    setProfileEditMode(false);
+    showAccountFeedback('');
+  });
+
+  document.getElementById('account-profile-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const saveBtn = document.getElementById('btn-save-profile');
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+    }
+    showAccountFeedback('');
+    try {
+      const payload = {
+        name: document.getElementById('prof-name').value.trim(),
+        phone: document.getElementById('prof-phone').value.trim(),
+        city: document.getElementById('prof-city').value.trim(),
+        gender: document.getElementById('prof-gender').value,
+        dateOfBirth: document.getElementById('prof-dob').value.trim(),
+        emergencyContact: document.getElementById('prof-emergency').value.trim(),
+        currentAddress: document.getElementById('prof-address').value.trim(),
+      };
+      const res = await apiCall('/api/account/profile', 'PATCH', payload, true, true);
+      state.accountProfile = res.profile;
+      if (res.user) {
+        state.user = res.user;
+        localStorage.setItem('et_user', JSON.stringify(res.user));
+        updateAuthUI();
+      }
+      renderAccountDashboard();
+      setProfileEditMode(false);
+      showAccountFeedback(res.message || 'Personal information updated successfully.', 'success');
+      showToast('Profile changes saved', 'success');
+    } catch (err) {
+      showAccountFeedback((err && err.message) || 'Failed to save profile changes.', 'error');
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = t('account.saveChangesBtn');
+      }
+    }
+  });
+
+  // Two-step Email verification workflow
+  document.getElementById('account-email-request-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-request-email-change');
+    const newEmail = document.getElementById('email-change-new').value.trim();
+    const currentPassword = document.getElementById('email-change-password').value;
+    if (btn) btn.disabled = true;
+    showAccountFeedback('');
+    try {
+      const res = await apiCall('/api/account/email/request', 'POST', { newEmail, currentPassword }, true, true);
+      const box = document.getElementById('email-verify-step-box');
+      const hint = document.getElementById('email-verify-hint');
+      if (box) box.style.display = 'block';
+      if (hint) {
+        hint.textContent = res.verificationCode
+          ? `Verification code for ${res.pendingEmail}: ${res.verificationCode} (expires in 15 minutes)`
+          : `Enter the 6-digit verification code sent for ${res.pendingEmail}.`;
+      }
+      showAccountFeedback('Email verification challenge generated. Enter the 6-digit code below to confirm.', 'success');
+    } catch (err) {
+      showAccountFeedback((err && err.message) || 'Unable to start email verification.', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  document.getElementById('account-email-confirm-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-confirm-email-change');
+    const verificationCode = document.getElementById('email-verify-code').value.trim();
+    if (btn) btn.disabled = true;
+    showAccountFeedback('');
+    try {
+      const res = await apiCall('/api/account/email/confirm', 'POST', { verificationCode }, true, true);
+      if (res.token) {
+        state.token = res.token;
+        localStorage.setItem('et_token', res.token);
+      }
+      if (res.profile) state.accountProfile = res.profile;
+      if (res.user) {
+        state.user = res.user;
+        localStorage.setItem('et_user', JSON.stringify(res.user));
+        updateAuthUI();
+      }
+      renderAccountDashboard();
+      document.getElementById('account-email-request-form')?.reset();
+      document.getElementById('account-email-confirm-form')?.reset();
+      const box = document.getElementById('email-verify-step-box');
+      if (box) box.style.display = 'none';
+      showAccountFeedback('Email address verified and updated.', 'success');
+      showToast('Email address updated', 'success');
+    } catch (err) {
+      showAccountFeedback((err && err.message) || 'Email verification failed.', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  // Change Password
+  document.getElementById('account-password-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const currentPassword = document.getElementById('sec-current-pw').value;
+    const newPassword = document.getElementById('sec-new-pw').value;
+    const confirmPassword = document.getElementById('sec-confirm-pw').value;
+
+    if (newPassword !== confirmPassword) {
+      showAccountFeedback('New password and confirm password do not match.', 'error');
+      return;
+    }
+
+    const btn = document.getElementById('btn-change-password');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Updating...';
+    }
+    showAccountFeedback('');
+    try {
+      const res = await apiCall('/api/account/password', 'POST', { currentPassword, newPassword, confirmPassword }, true, true);
+      if (res.token) {
+        state.token = res.token;
+        localStorage.setItem('et_token', res.token);
+      }
+      document.getElementById('account-password-form')?.reset();
+      showAccountFeedback(res.message || 'Password updated. All other sessions have been signed out.', 'success');
+      showToast('Password updated', 'success');
+    } catch (err) {
+      showAccountFeedback((err && err.message) || 'Unable to update password.', 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = t('account.updatePasswordBtn');
+      }
+    }
+  });
+
+  // Profile Picture upload / preview / remove
+  const fileInput = document.getElementById('avatar-file-input');
+  const uploadBtn = document.getElementById('btn-upload-avatar');
+  const cancelPreviewBtn = document.getElementById('btn-cancel-avatar-preview');
+  const previewCircle = document.getElementById('avatar-preview-circle');
+  const metaLabel = document.getElementById('avatar-file-meta');
+
+  const resetAvatarPicker = () => {
+    state.pendingAvatarDataUrl = '';
+    state.pendingAvatarFileName = '';
+    if (fileInput) fileInput.value = '';
+    if (uploadBtn) uploadBtn.disabled = true;
+    if (cancelPreviewBtn) cancelPreviewBtn.style.display = 'none';
+    if (metaLabel) metaLabel.textContent = 'No unsaved photo selected';
+    if (previewCircle) {
+      const prof = state.accountProfile || state.user;
+      previewCircle.innerHTML = renderAvatarSlotHtml(prof, (prof && prof.name) || 'U');
+    }
+  };
+
+  fileInput?.addEventListener('change', async () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) {
+      resetAvatarPicker();
+      return;
+    }
+    try {
+      const dataUrl = await compressAvatarToDataUrl(file);
+      state.pendingAvatarDataUrl = dataUrl;
+      state.pendingAvatarFileName = file.name || 'avatar.jpg';
+      if (previewCircle) {
+        previewCircle.innerHTML = `<img src="${escapeHtml(dataUrl)}" alt="Avatar preview">`;
+      }
+      if (uploadBtn) uploadBtn.disabled = false;
+      if (cancelPreviewBtn) cancelPreviewBtn.style.display = 'inline-flex';
+      if (metaLabel) metaLabel.textContent = `Preview ready (${file.name}) · Click Save Profile Picture`;
+      showAccountFeedback('');
+    } catch (err) {
+      resetAvatarPicker();
+      showAccountFeedback((err && err.message) || 'Invalid image file selected.', 'error');
+    }
+  });
+
+  cancelPreviewBtn?.addEventListener('click', resetAvatarPicker);
+
+  uploadBtn?.addEventListener('click', async () => {
+    if (!state.pendingAvatarDataUrl) return;
+    uploadBtn.disabled = true;
+    uploadBtn.textContent = 'Uploading...';
+    showAccountFeedback('');
+    try {
+      const res = await apiCall('/api/account/avatar', 'POST', {
+        dataUrl: state.pendingAvatarDataUrl,
+        fileName: state.pendingAvatarFileName,
+      }, true, true);
+      if (res.profile) state.accountProfile = res.profile;
+      if (res.user) {
+        state.user = res.user;
+        localStorage.setItem('et_user', JSON.stringify(res.user));
+        updateAuthUI();
+      }
+      resetAvatarPicker();
+      renderAccountDashboard();
+      showAccountFeedback('Profile picture updated successfully.', 'success');
+      showToast('Profile picture updated', 'success');
+    } catch (err) {
+      showAccountFeedback((err && err.message) || 'Failed to upload profile picture.', 'error');
+    } finally {
+      uploadBtn.textContent = t('account.savePhotoBtn');
+      uploadBtn.disabled = !state.pendingAvatarDataUrl;
+    }
+  });
+
+  document.getElementById('btn-remove-avatar')?.addEventListener('click', async () => {
+    showAccountFeedback('');
+    try {
+      const res = await apiCall('/api/account/avatar', 'DELETE', null, true, true);
+      if (res.profile) state.accountProfile = res.profile;
+      if (res.user) {
+        state.user = res.user;
+        localStorage.setItem('et_user', JSON.stringify(res.user));
+        updateAuthUI();
+      }
+      resetAvatarPicker();
+      renderAccountDashboard();
+      showAccountFeedback('Profile picture removed.', 'success');
+      showToast('Profile picture removed', 'success');
+    } catch (err) {
+      showAccountFeedback((err && err.message) || 'Could not remove picture.', 'error');
+    }
+  });
+
+  // Bookings search & filter inside profile
+  document.getElementById('account-bookings-search')?.addEventListener('input', renderAccountBookingsList);
+  document.getElementById('account-bookings-filter')?.addEventListener('change', renderAccountBookingsList);
+  document.getElementById('btn-close-booking-detail')?.addEventListener('click', () => {
+    document.getElementById('booking-detail-modal')?.classList.remove('open');
+  });
+
+  // Notification preferences form
+  document.getElementById('account-notif-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-save-notifs');
+    if (btn) btn.disabled = true;
+    showAccountFeedback('');
+    try {
+      const res = await apiCall('/api/account/profile', 'PATCH', {
+        notificationPreferences: {
+          bookingEmail: Boolean(document.getElementById('pref-booking-email')?.checked),
+          bookingSms: Boolean(document.getElementById('pref-booking-sms')?.checked),
+          promoUpdates: Boolean(document.getElementById('pref-promo-updates')?.checked),
+        },
+      }, true, true);
+      if (res.profile) state.accountProfile = res.profile;
+      showAccountFeedback('Notification preferences saved.', 'success');
+      showToast('Preferences saved', 'success');
+    } catch (err) {
+      showAccountFeedback((err && err.message) || 'Failed to update preferences.', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  // Delete Account modal
+  const deleteModal = document.getElementById('delete-account-modal');
+  document.getElementById('btn-open-delete-account')?.addEventListener('click', () => {
+    document.getElementById('delete-account-form')?.reset();
+    deleteModal?.classList.add('open');
+  });
+  document.getElementById('btn-close-delete-modal')?.addEventListener('click', () => deleteModal?.classList.remove('open'));
+  document.getElementById('btn-cancel-delete-modal')?.addEventListener('click', () => deleteModal?.classList.remove('open'));
+
+  document.getElementById('delete-account-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const currentPassword = document.getElementById('delete-acct-password').value;
+    const confirmationText = document.getElementById('delete-acct-confirm').value.trim();
+    const btn = document.getElementById('btn-confirm-delete-account');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await apiCall('/api/account/delete', 'POST', { currentPassword, confirmationText }, true, true);
+      deleteModal?.classList.remove('open');
+      clearClientAuthState();
+      showToast(res.message || 'Your account has been permanently deleted.', 'success');
+      navigateTo('home');
+    } catch (err) {
+      showToast((err && err.message) || 'Unable to delete account.', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+}
 
 // ============================================================================
 // AI Travel Concierge Drawer (Server-side Groq + Catalog Fallback)

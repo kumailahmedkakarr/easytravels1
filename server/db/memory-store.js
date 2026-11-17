@@ -386,17 +386,172 @@ function createMemoryStore({ file = null } = {}) {
       if (data.users.some((u) => (pk && phoneKey(u.phone) === pk) || String(u.phone || '').trim() === rawPhone)) {
         throw conflict('An account with this phone number already exists. Please log in.');
       }
+      const nowIso = user.createdAt || new Date().toISOString();
       const copy = {
         ...clone(user),
         email: cleanEmail,
         phoneKey: pk,
         status: user.status || 'Active',
-        createdAt: user.createdAt || new Date().toISOString(),
+        sessionVersion: Number(user.sessionVersion || 1),
+        city: user.city || '',
+        gender: user.gender || '',
+        dateOfBirth: user.dateOfBirth || '',
+        emergencyContact: user.emergencyContact || '',
+        avatarUrl: user.avatarUrl || '',
+        avatarPath: user.avatarPath || '',
+        notificationPreferences: user.notificationPreferences || {
+          bookingEmail: true,
+          bookingSms: true,
+          promoUpdates: false,
+        },
+        emailVerified: user.emailVerified !== false,
+        pendingEmail: null,
+        pendingEmailCodeHash: null,
+        pendingEmailExpiresAt: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
       };
       data.users.push(copy);
       save();
-      const { passwordHash: _omit, ...rest } = copy;
+      const { passwordHash: _omit, pendingEmailCodeHash: _omitCode, ...rest } = copy;
       return clone(rest);
+    },
+    async getUserProfile(userId) {
+      if (!data.users) data.users = [];
+      const u = data.users.find((x) => x.id === userId);
+      if (!u) return null;
+      const { passwordHash: _omit, pendingEmailCodeHash: _omitCode, ...rest } = u;
+      return clone({
+        city: '',
+        gender: '',
+        dateOfBirth: '',
+        emergencyContact: '',
+        avatarUrl: '',
+        avatarPath: '',
+        notificationPreferences: { bookingEmail: true, bookingSms: true, promoUpdates: false },
+        emailVerified: true,
+        pendingEmail: null,
+        pendingEmailExpiresAt: null,
+        status: 'Active',
+        sessionVersion: 1,
+        ...rest,
+      });
+    },
+    async updateUserProfile(userId, patch) {
+      if (!data.users) data.users = [];
+      const u = data.users.find((x) => x.id === userId);
+      if (!u) return null;
+      if (patch.phone !== undefined && patch.phone !== u.phone) {
+        const nextPk = phoneKey(patch.phone);
+        const dup = data.users.find((other) => other.id !== userId && String(other.status || 'Active') !== 'Archived' && ((nextPk && phoneKey(other.phone) === nextPk) || String(other.phone || '').trim() === String(patch.phone).trim()));
+        if (dup) throw conflict('Another account is already registered with this mobile number.');
+      }
+      if (patch.name !== undefined) u.name = patch.name;
+      if (patch.phone !== undefined) {
+        u.phone = patch.phone;
+        u.phoneKey = phoneKey(patch.phone);
+      }
+      if (patch.currentAddress !== undefined) u.currentAddress = patch.currentAddress || '';
+      if (patch.city !== undefined) u.city = patch.city || '';
+      if (patch.gender !== undefined) u.gender = patch.gender || '';
+      if (patch.dateOfBirth !== undefined) u.dateOfBirth = patch.dateOfBirth || '';
+      if (patch.emergencyContact !== undefined) u.emergencyContact = patch.emergencyContact || '';
+      if (patch.notificationPreferences) {
+        u.notificationPreferences = {
+          ...(u.notificationPreferences || { bookingEmail: true, bookingSms: true, promoUpdates: false }),
+          ...patch.notificationPreferences,
+        };
+      }
+      u.updatedAt = new Date().toISOString();
+      save();
+      return this.getUserProfile(userId);
+    },
+    async setPendingEmailChange(userId, { pendingEmail, codeHash, expiresAt }) {
+      const u = (data.users || []).find((x) => x.id === userId);
+      if (!u) return false;
+      u.pendingEmail = String(pendingEmail || '').trim().toLowerCase();
+      u.pendingEmailCodeHash = codeHash;
+      u.pendingEmailExpiresAt = Number(expiresAt);
+      u.updatedAt = new Date().toISOString();
+      save();
+      return true;
+    },
+    async getPendingEmailVerification(userId) {
+      const u = (data.users || []).find((x) => x.id === userId);
+      if (!u || !u.pendingEmail) return null;
+      return {
+        pendingEmail: u.pendingEmail,
+        codeHash: u.pendingEmailCodeHash || '',
+        expiresAt: Number(u.pendingEmailExpiresAt) || 0,
+      };
+    },
+    async confirmEmailChange(userId, newEmail) {
+      const cleanEmail = String(newEmail || '').trim().toLowerCase();
+      const u = (data.users || []).find((x) => x.id === userId);
+      if (!u) return null;
+      if ((data.users || []).some((other) => other.id !== userId && String(other.email || '').trim().toLowerCase() === cleanEmail)) {
+        throw conflict('This email address is already registered to another account.');
+      }
+      u.email = cleanEmail;
+      u.emailVerified = true;
+      u.pendingEmail = null;
+      u.pendingEmailCodeHash = null;
+      u.pendingEmailExpiresAt = null;
+      u.sessionVersion = Number(u.sessionVersion || 1) + 1;
+      u.updatedAt = new Date().toISOString();
+      for (const b of (data.bookings || [])) {
+        if (b.userId === userId || b.user_id === userId) {
+          b.email = cleanEmail;
+          b.user_email = cleanEmail;
+        }
+      }
+      save();
+      return this.getUserProfile(userId);
+    },
+    async updateUserPassword(userId, newPasswordHash) {
+      const u = (data.users || []).find((x) => x.id === userId);
+      if (!u) return null;
+      u.passwordHash = newPasswordHash;
+      u.sessionVersion = Number(u.sessionVersion || 1) + 1;
+      u.updatedAt = new Date().toISOString();
+      save();
+      return { sessionVersion: u.sessionVersion, updatedAt: u.updatedAt };
+    },
+    async updateUserAvatar(userId, { avatarUrl = null, avatarPath = null }) {
+      const u = (data.users || []).find((x) => x.id === userId);
+      if (!u) return null;
+      u.avatarUrl = avatarUrl || '';
+      u.avatarPath = avatarPath || '';
+      u.updatedAt = new Date().toISOString();
+      save();
+      return this.getUserProfile(userId);
+    },
+    async softDeleteUserAccount(userId) {
+      const u = (data.users || []).find((x) => x.id === userId);
+      if (!u) return false;
+      const tok = crypto.randomBytes(6).toString('hex');
+      u.name = 'Deleted Account';
+      u.email = `deleted-${tok}@archived.easetraveling.pk`;
+      u.passwordHash = '!deleted';
+      u.phone = `000-${tok}`;
+      u.phoneKey = '';
+      u.cnic = `DEL-${tok}`;
+      u.currentAddress = '';
+      u.city = '';
+      u.gender = '';
+      u.dateOfBirth = '';
+      u.emergencyContact = '';
+      u.avatarUrl = '';
+      u.avatarPath = '';
+      u.pendingEmail = null;
+      u.pendingEmailCodeHash = null;
+      u.pendingEmailExpiresAt = null;
+      u.status = 'Archived';
+      u.deletedAt = new Date().toISOString();
+      u.sessionVersion = Number(u.sessionVersion || 1) + 1;
+      u.updatedAt = u.deletedAt;
+      save();
+      return true;
     },
 
     // ---------- seat locks ----------
@@ -827,6 +982,15 @@ function createMemoryStore({ file = null } = {}) {
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
         .slice(0, limit)
         .map(clone);
+    },
+    async listUserAuditLogs(userId, email, limit = 25) {
+      if (!data.auditLogs) return [];
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      return [...data.auditLogs]
+        .filter((a) => a.actorType === 'customer' && (a.actorId === userId || String(a.actorId || '').toLowerCase() === cleanEmail || a.entityId === userId))
+        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+        .slice(0, limit)
+        .map((a) => clone({ id: a.id, eventType: a.eventType, entityType: a.entityType || null, details: a.details || null, createdAt: a.createdAt }));
     },
 
     async countBookings() { return data.bookings.length; },

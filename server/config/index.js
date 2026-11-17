@@ -173,10 +173,12 @@ module.exports = Object.freeze({
     url: (process.env.SUPABASE_URL || '').trim(),
     anonKey: (process.env.SUPABASE_ANON_KEY || '').trim(),
     serviceRoleKey: (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
+    avatarBucket: (process.env.SUPABASE_AVATAR_BUCKET || 'avatars').trim() || 'avatars',
   },
   groqApiKey: (process.env.GROQ_API_KEY || '').trim(),
   groqModel: (process.env.GROQ_MODEL || 'llama-3.3-70b-versatile').trim(),
   maxBodyBytes: 100 * 1024,
+  maxAvatarBodyBytes: 3 * 1024 * 1024,
   rateLimit: { windowMs: 60 * 1000, max: Number(process.env.RATE_LIMIT_MAX) || 120 },
   otp: {
     provider: (process.env.OTP_PROVIDER || '').trim().toLowerCase(),

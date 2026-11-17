@@ -66,6 +66,18 @@ function buildApiRouter({ adminAuth, bookingService, adminService, store, auth, 
   api.post('/auth/login', loginLimit, portalCtl.login);
   api.get('/auth/me', portalCtl.me);
   api.post('/auth/logout', portalCtl.logout);
+
+  // Customer Profile & Account Settings (authenticated)
+  api.get('/account/profile', portalCtl.getAccountProfile);
+  api.patch('/account/profile', strict, portalCtl.updateAccountProfile);
+  api.post('/account/email/request', loginLimit, portalCtl.requestEmailChange);
+  api.post('/account/email/confirm', loginLimit, portalCtl.confirmEmailChange);
+  api.post('/account/password', loginLimit, portalCtl.changePassword);
+  api.post('/account/avatar', strict, portalCtl.uploadAvatar);
+  api.delete('/account/avatar', strict, portalCtl.removeAvatar);
+  api.get('/account/bookings', portalCtl.getAccountBookings);
+  api.post('/account/delete', loginLimit, portalCtl.deleteAccount);
+
   api.post('/ai/chat', aiLimit, aiCtl.chat);
 
   // Secure Ticket Access (Public non-PII ref lookup, Phone OTP, Authorized View & Download)

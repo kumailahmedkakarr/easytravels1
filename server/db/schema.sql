@@ -33,7 +33,9 @@ CREATE TABLE IF NOT EXISTS users (
   cnic VARCHAR(20) NOT NULL UNIQUE,
   current_address TEXT NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'Active',
-  created_at VARCHAR(30) NOT NULL
+  session_version INT NOT NULL DEFAULT 1,
+  created_at VARCHAR(30) NOT NULL,
+  updated_at VARCHAR(30) NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS customer_profiles (
@@ -45,7 +47,21 @@ CREATE TABLE IF NOT EXISTS customer_profiles (
   phone_key VARCHAR(20) NOT NULL,
   cnic VARCHAR(20) NOT NULL UNIQUE,
   current_address TEXT NULL,
+  city VARCHAR(80) NULL,
+  gender VARCHAR(24) NULL,
+  date_of_birth VARCHAR(10) NULL,
+  emergency_contact VARCHAR(30) NULL,
+  avatar_url TEXT NULL,
+  avatar_path VARCHAR(255) NULL,
+  notify_booking_email INT NOT NULL DEFAULT 1,
+  notify_booking_sms INT NOT NULL DEFAULT 1,
+  notify_promo_updates INT NOT NULL DEFAULT 0,
+  email_verified INT NOT NULL DEFAULT 1,
+  pending_email VARCHAR(120) NULL,
+  pending_email_code_hash VARCHAR(128) NULL,
+  pending_email_expires_at BIGINT NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'Active',
+  deleted_at VARCHAR(30) NULL,
   created_at VARCHAR(30) NOT NULL,
   updated_at VARCHAR(30) NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE
