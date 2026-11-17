@@ -78,12 +78,12 @@ function getMemBooking(id) {
 const CARS = DEFAULT_CARS;
 
 const POPULAR_ROUTES = [
-  { id: 'r1', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Sleeper', bus_type: 'Sleeper Bus', layout: '2x1', price: 4500, operator: 'Al Munir', departure_time: '07:30 AM', image: '/assets/images/sleeper-bus.jpg' },
-  { id: 'r2', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Sleeper', bus_type: 'Sleeper Bus', layout: '2x1', price: 4500, operator: 'Al Munir', departure_time: '04:30 PM', image: '/assets/images/sleeper-bus.jpg' },
-  { id: 'r3', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Business Class', bus_type: 'Business Class', layout: '2x2', price: 3500, operator: 'Shandar Daiwoo', departure_time: '07:30 AM', image: '/assets/images/business-bus.jpg' },
-  { id: 'r4', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Business Class', bus_type: 'Business Class', layout: '2x2', price: 3500, operator: 'Shandar Daiwoo', departure_time: '04:30 PM', image: '/assets/images/business-bus.jpg' },
-  { id: 'r5', from: 'Karachi', to: 'Quetta', via: 'Khuzdar', category: 'Sleeper', bus_type: 'Sleeper Bus', layout: '2x1', price: 4500, operator: 'Al Munir', departure_time: '07:30 AM', image: '/assets/images/sleeper-bus.jpg' },
-  { id: 'r6', from: 'Karachi', to: 'Quetta', via: 'Khuzdar', category: 'Business Class', bus_type: 'Business Class', layout: '2x2', price: 3500, operator: 'Shandar Daiwoo', departure_time: '04:30 PM', image: '/assets/images/business-bus.jpg' },
+  { id: 'r1', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Sleeper', bus_type: 'Sleeper Bus', layout: '2x1', price: 4500, operator: 'Al Munir', departure_time: '07:30 AM', image: '/assets/images/buses/sleeper-bus.webp' },
+  { id: 'r2', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Sleeper', bus_type: 'Sleeper Bus', layout: '2x1', price: 4500, operator: 'Al Munir', departure_time: '04:30 PM', image: '/assets/images/buses/sleeper-bus.webp' },
+  { id: 'r3', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Business Class', bus_type: 'Business Class', layout: '2x2', price: 3500, operator: 'Shandar Daiwoo', departure_time: '07:30 AM', image: '/assets/images/buses/business-bus.webp' },
+  { id: 'r4', from: 'Quetta', to: 'Karachi', via: 'Khuzdar', category: 'Business Class', bus_type: 'Business Class', layout: '2x2', price: 3500, operator: 'Shandar Daiwoo', departure_time: '04:30 PM', image: '/assets/images/buses/business-bus.webp' },
+  { id: 'r5', from: 'Karachi', to: 'Quetta', via: 'Khuzdar', category: 'Sleeper', bus_type: 'Sleeper Bus', layout: '2x1', price: 4500, operator: 'Al Munir', departure_time: '07:30 AM', image: '/assets/images/buses/sleeper-bus.webp' },
+  { id: 'r6', from: 'Karachi', to: 'Quetta', via: 'Khuzdar', category: 'Business Class', bus_type: 'Business Class', layout: '2x2', price: 3500, operator: 'Shandar Daiwoo', departure_time: '04:30 PM', image: '/assets/images/buses/business-bus.webp' },
 ];
 
 const BUS_FACILITIES = [
@@ -245,18 +245,19 @@ async function buildSeatMap(schedule, currentUserId, travelDate, bus = null, exp
   const now = Date.now();
   const dateKey = travelDate || todayPk();
   const slotKey = `bus_${schedule.schedule_id}_${dateKey}`;
-  const layout = explicitLayout || (await resolveSeatLayoutForSchedule(schedule, bus));
 
-  // Read locks strictly from active store when present, or RAM map in storeless mode
-  let activeLocks = [];
-  if (currentStore && typeof currentStore.getSeatLocks === 'function') {
-    activeLocks = await currentStore.getSeatLocks(schedule.schedule_id);
-  }
+  const [layout, activeLocks, slotSeats] = await Promise.all([
+    explicitLayout ? Promise.resolve(explicitLayout) : resolveSeatLayoutForSchedule(schedule, bus),
+    currentStore && typeof currentStore.getSeatLocks === 'function'
+      ? currentStore.getSeatLocks(schedule.schedule_id)
+      : Promise.resolve([]),
+    currentStore && typeof currentStore.takenSeats === 'function'
+      ? currentStore.takenSeats(slotKey)
+      : Promise.resolve(null),
+  ]);
 
-  // Read already booked seats from active store (or RAM bookings only when storeless)
   const bookedSeatSet = new Set();
-  if (currentStore && typeof currentStore.takenSeats === 'function') {
-    const slotSeats = await currentStore.takenSeats(slotKey);
+  if (Array.isArray(slotSeats)) {
     slotSeats.forEach((s) => bookedSeatSet.add(String(s).trim().toUpperCase()));
   } else if (!currentStore) {
     for (const b of portalBookings) {
@@ -502,7 +503,7 @@ const controller = {
         stops: (route && route.stops) || [],
         distanceKm: (route && route.distanceKm) || null,
         estimatedDuration: (route && route.estimatedDuration) || '',
-        image: /sleeper/i.test(String(s.category)) ? '/assets/images/sleeper-bus.jpg' : '/assets/images/business-bus.jpg',
+        image: /sleeper/i.test(String(s.category)) ? '/assets/images/buses/sleeper-bus.webp' : '/assets/images/buses/business-bus.webp',
       });
     }
     return cards.length ? cards : POPULAR_ROUTES;
@@ -602,11 +603,54 @@ const controller = {
     return controller.searchTrips(ctx || { query: {} });
   },
 
-  // GET /api/cars and GET /api/cars?start=&end=
+  // GET /api/cars and GET /api/cars?start=&end=&includeBooked=1&route=&date=
   async cars(ctx) {
-    const { start, end } = (ctx && ctx.query) || {};
+    const { start, end, includeBooked, route, date } = (ctx && ctx.query) || {};
     const cars = await getCachedCars();
-    return cars.filter((car) => car.available !== false && (car.status || 'Active') === 'Active').map((car) => ({
+    const activeCars = cars.filter((car) => car.available !== false && (car.status || 'Active') === 'Active');
+
+    if (includeBooked === '1' || includeBooked === 'true') {
+      const travelDate = date || start || todayPk();
+      const selectedRoute = String(route || 'Khuzdar').toLowerCase();
+      const isSukkur = selectedRoute.includes('sukkur');
+      const routeSuffix = isSukkur ? 'sukkur' : 'khuzdar';
+
+      if (currentStore && typeof currentStore.takenSeats === 'function') {
+        const seatLists = await Promise.all(
+          activeCars.map((car) => currentStore.takenSeats(`car_${car.car_id}_${routeSuffix}_${travelDate}`).catch(() => [])),
+        );
+        return activeCars.map((car, idx) => ({
+          ...car,
+          rental_start: start || null,
+          rental_end: end || null,
+          bookedSeats: [...new Set((seatLists[idx] || []).map(Number).filter(Boolean))].sort((a, b) => a - b),
+        }));
+      }
+
+      return activeCars.map((car) => {
+        const bookedSeats = [];
+        for (const b of portalBookings) {
+          const bRoute = String(b.route || b.to || '').toLowerCase();
+          const routeMatches = isSukkur ? bRoute.includes('sukkur') : !bRoute.includes('sukkur');
+          if (b.type === 'car' && b.status !== 'Cancelled' && b.status !== 'Rejected' && routeMatches && b.travel_date === travelDate && (b.carId === car.car_id || (b.classLabel && b.classLabel.includes(car.model)))) {
+            if (Array.isArray(b.seats)) {
+              b.seats.forEach((s) => {
+                const n = Number(s);
+                if (n && !bookedSeats.includes(n)) bookedSeats.push(n);
+              });
+            }
+          }
+        }
+        return {
+          ...car,
+          rental_start: start || null,
+          rental_end: end || null,
+          bookedSeats: bookedSeats.sort((a, b) => a - b),
+        };
+      });
+    }
+
+    return activeCars.map((car) => ({
       ...car,
       rental_start: start || null,
       rental_end: end || null,

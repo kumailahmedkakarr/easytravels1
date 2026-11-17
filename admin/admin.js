@@ -50,6 +50,8 @@ const SEAT_CATEGORIES = ['Standard', 'Executive', 'VIP', 'Sleeper Lower', 'Sleep
 let tab = 'Dashboard';
 let currentAdmin = null;
 let bookings = [];
+let bookingsPage = 1;
+const BOOKINGS_PAGE_SIZE = 25;
 const filters = { q: '', status: '', type: '', companyId: '', from: '', to: '' };
 const payFilters = { companyId: '', status: '', method: '' };
 const reportFilters = { companyId: '', dateFrom: '', dateTo: '', paymentStatus: '' };
@@ -334,7 +336,7 @@ const companyLogoHtml = (comp, sizeCls = 'w-9 h-9') => {
   const initials = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
   if (comp && comp.logoUrl) {
     return `<div class="${sizeCls} rounded-lg bg-[#071B3A] border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
-      <img src="${esc(comp.logoUrl)}" alt="${esc(name)}" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+      <img loading="lazy" decoding="async" src="${esc(comp.logoUrl)}" alt="${esc(name)}" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
       <span style="display:none" class="w-full h-full items-center justify-center text-[11px] font-extrabold text-[#D6A638]">${esc(initials)}</span>
     </div>`;
   }
@@ -584,14 +586,22 @@ async function dashboard() {
 
 // ---------- Registered Users ----------
 let userSearchQuery = '';
+let usersPage = 1;
+const USERS_PAGE_SIZE = 25;
+let userSearchDebounce = null;
 async function usersTab() {
-  const { users = [] } = await call('GET', `/admin/users?q=${encodeURIComponent(userSearchQuery)}`);
+  const res = await call('GET', `/admin/users?page=${usersPage}&limit=${USERS_PAGE_SIZE}&q=${encodeURIComponent(userSearchQuery)}`);
+  const users = res.users || [];
+  const pag = res.pagination || { page: usersPage, limit: USERS_PAGE_SIZE, total: users.length, totalPages: 1 };
+  const totalPages = Math.max(1, Number(pag.totalPages) || 1);
+  if (usersPage > totalPages) usersPage = totalPages;
+
   $('view').innerHTML = `
     <div class="card p-5">
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
           <h2 class="font-extrabold text-base text-[#071B3A]">Registered Passenger Accounts</h2>
-          <p class="text-xs text-slate-500">Showing ${users.length} persisted user account(s) from the database</p>
+          <p class="text-xs text-slate-500">Showing ${users.length} of ${Number(pag.total || users.length)} persisted user account(s) (Page ${pag.page} of ${totalPages})</p>
         </div>
         <div class="flex items-center gap-2">
           <input id="usr-search" class="in !w-64" placeholder="Search name, email, phone, CNIC..." value="${esc(userSearchQuery)}">
@@ -612,16 +622,30 @@ async function usersTab() {
         </tr>`),
         'No registered users found.',
       )}
+      <div class="flex flex-wrap items-center justify-between gap-2 mt-4 no-print">
+        <span class="text-xs font-semibold text-slate-500">Page ${pag.page} of ${totalPages}</span>
+        <div class="flex items-center gap-2">
+          <button id="usr-prev-btn" type="button" class="btn-ghost !py-1.5 !px-3 text-xs" ${pag.page <= 1 ? 'disabled' : ''}>Previous</button>
+          <button id="usr-next-btn" type="button" class="btn-ghost !py-1.5 !px-3 text-xs" ${pag.page >= totalPages ? 'disabled' : ''}>Next</button>
+        </div>
+      </div>
     </div>
   `;
   const runSearch = () => {
     userSearchQuery = ($('usr-search') && $('usr-search').value) || '';
+    usersPage = 1;
     usersTab();
   };
   $('usr-search-btn')?.addEventListener('click', runSearch);
-  $('usr-search')?.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter') { ev.preventDefault(); runSearch(); }
+  $('usr-search')?.addEventListener('input', () => {
+    clearTimeout(userSearchDebounce);
+    userSearchDebounce = setTimeout(runSearch, 220);
   });
+  $('usr-search')?.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') { ev.preventDefault(); clearTimeout(userSearchDebounce); runSearch(); }
+  });
+  $('usr-prev-btn')?.addEventListener('click', () => { if (usersPage > 1) { usersPage -= 1; usersTab(); } });
+  $('usr-next-btn')?.addEventListener('click', () => { if (usersPage < totalPages) { usersPage += 1; usersTab(); } });
 }
 
 // ---------- Bookings ----------
@@ -674,8 +698,26 @@ function filtered() {
 
 function paintBookingRows() {
   const list = filtered();
-  $('b-count').textContent = `Showing ${list.length} of ${bookings.length} bookings`;
-  $('b-table').innerHTML = table([...BOOKING_HEADS, 'Actions'], list.map((b) => bookingRow(b, true)), 'No bookings match these filters.');
+  const totalPages = Math.max(1, Math.ceil(list.length / BOOKINGS_PAGE_SIZE));
+  if (bookingsPage > totalPages) bookingsPage = totalPages;
+  if (bookingsPage < 1) bookingsPage = 1;
+  const start = (bookingsPage - 1) * BOOKINGS_PAGE_SIZE;
+  const slice = list.slice(start, start + BOOKINGS_PAGE_SIZE);
+
+  $('b-count').textContent = `Showing ${slice.length} of ${list.length} filtered bookings (${bookings.length} total) · Page ${bookingsPage}/${totalPages}`;
+  $('b-table').innerHTML = table([...BOOKING_HEADS, 'Actions'], slice.map((b) => bookingRow(b, true)), 'No bookings match these filters.');
+  const pagEl = $('b-pagination');
+  if (pagEl) {
+    pagEl.innerHTML = `
+      <span class="text-xs font-semibold text-slate-500">Page ${bookingsPage} of ${totalPages}</span>
+      <div class="flex items-center gap-2">
+        <button id="b-prev-btn" type="button" class="btn-ghost !py-1.5 !px-3 text-xs" ${bookingsPage <= 1 ? 'disabled' : ''}>Previous</button>
+        <button id="b-next-btn" type="button" class="btn-ghost !py-1.5 !px-3 text-xs" ${bookingsPage >= totalPages ? 'disabled' : ''}>Next</button>
+      </div>
+    `;
+    $('b-prev-btn')?.addEventListener('click', () => { if (bookingsPage > 1) { bookingsPage -= 1; paintBookingRows(); } });
+    $('b-next-btn')?.addEventListener('click', () => { if (bookingsPage < totalPages) { bookingsPage += 1; paintBookingRows(); } });
+  }
 }
 
 async function bookingsTab() {
@@ -684,6 +726,7 @@ async function bookingsTab() {
     call('GET', '/admin/bookings'),
   ]);
   bookings = bookingsRes.bookings || [];
+  bookingsPage = 1;
   $('view').innerHTML = `<div class="card p-5">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
       <div>
@@ -718,10 +761,21 @@ async function bookingsTab() {
       <span id="b-count" class="text-xs font-semibold text-slate-500"></span>
     </div>
     <div id="b-table"></div>
+    <div id="b-pagination" class="flex flex-wrap items-center justify-between gap-2 mt-4 no-print"></div>
   </div>`;
 
+  let bookingFilterDebounce = null;
   for (const [id, key] of [['f-q', 'q'], ['f-company', 'companyId'], ['f-status', 'status'], ['f-type', 'type'], ['f-from', 'from']]) {
-    $(id).addEventListener('input', (e) => { filters[key] = e.target.value; paintBookingRows(); });
+    $(id).addEventListener('input', (e) => {
+      filters[key] = e.target.value;
+      bookingsPage = 1;
+      if (id === 'f-q') {
+        clearTimeout(bookingFilterDebounce);
+        bookingFilterDebounce = setTimeout(paintBookingRows, 220);
+      } else {
+        paintBookingRows();
+      }
+    });
   }
   $('export')?.addEventListener('click', () => exportBookingCsv(filtered(), 'EasyTravel-Bookings'));
   paintBookingRows();
@@ -991,7 +1045,7 @@ async function companiesTab() {
           <div class="flex-1 space-y-1.5">
             <label class="block text-xs font-bold text-slate-600">Company Logo (Upload or URL)</label>
             <div class="flex gap-2">
-              <input id="cp-logo-url" class="in" value="${esc((existing && existing.logoUrl) || '')}" placeholder="/assets/images/al-munir.jpg or https://...">
+              <input id="cp-logo-url" class="in" value="${esc((existing && existing.logoUrl) || '')}" placeholder="/assets/images/companies/al-munir.webp or https://...">
               <label class="btn-ghost text-xs whitespace-nowrap cursor-pointer">
                 <i class="fa-solid fa-upload"></i>Upload
                 <input id="cp-logo-file" type="file" accept="image/*" class="hidden">
@@ -1298,7 +1352,7 @@ async function busesTab() {
         <div>
           <label class="block text-xs font-bold text-slate-600 mb-1">Coach Photo (URL or Upload)</label>
           <div class="flex gap-2">
-            <input id="bs-image" class="in" value="${esc((existing && existing.image) || '/assets/images/business-bus.jpg')}">
+            <input id="bs-image" class="in" value="${esc((existing && existing.image) || '/assets/images/buses/business-bus.webp')}">
             <label class="btn-ghost text-xs whitespace-nowrap cursor-pointer">
               <i class="fa-solid fa-upload"></i>Photo
               <input id="bs-image-file" type="file" accept="image/*" class="hidden">

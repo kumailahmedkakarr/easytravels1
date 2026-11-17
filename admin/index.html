@@ -9,8 +9,12 @@
 <link rel="icon" type="image/svg+xml" href="/assets/icons/easytravel-favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png">
 <script src="https://cdn.tailwindcss.com"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<noscript>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</noscript>
 <style>
   body{font-family:'Plus Jakarta Sans',sans-serif;background:#F3F5F8;color:#071B3A;-webkit-font-smoothing:antialiased}
   .hidden{display:none!important}
@@ -51,7 +55,7 @@
   <form id="login-form" class="bg-white rounded-3xl shadow-2xl p-7 w-full max-w-sm space-y-4 border border-slate-200">
     <div class="text-center">
       <div class="logo-circle !w-16 !h-16 mx-auto shadow-md">
-        <img src="/assets/icons/logo-circle.png" alt="EasyTravel Logo">
+        <img src="/assets/images/logo/logo-circle.webp" alt="EasyTravel Logo" width="64" height="64" decoding="async">
       </div>
       <h1 class="text-xl font-extrabold mt-3 text-[#071B3A]">Easy<span class="text-[#D6A638]">Travel</span> Console</h1>
       <p class="text-xs text-slate-500">Admin sign in · Super Admin &amp; Company Managers</p>
@@ -79,7 +83,7 @@
     <div class="h-16 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
       <a href="/" target="_blank" rel="noopener noreferrer" title="Open Customer Portal" class="flex items-center gap-2.5 font-extrabold hover:opacity-90">
         <span class="logo-circle">
-          <img src="/assets/icons/logo-circle.png" alt="EasyTravel">
+          <img src="/assets/images/logo/logo-circle.webp" alt="EasyTravel" width="40" height="40" decoding="async">
         </span>
         <span class="text-base tracking-tight text-white">Easy<span class="text-[#D6A638]">Travel</span></span>
       </a>
@@ -153,6 +157,6 @@
 <!-- Toast notifications -->
 <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-[#071B3A] text-white text-xs font-bold px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 border border-[#D6A638]/50"></div>
 
-<script type="module" src="admin.js"></script>
+<script type="module" src="admin.min.js"></script>
 </body>
 </html>

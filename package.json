@@ -7,10 +7,10 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node server/index.js",
-    "build": "node -e 'console.log(\"Build complete\")'",
+    "build": "node scripts/build-assets.js",
     "db:verify": "node server/db/verify-connection.js",
     "db:migrate": "node server/db/migrate.js",
-    "lint": "node --check server/index.js server/app.js server/config/index.js server/static.js server/router.js server/db/index.js server/db/mysql.js server/db/postgres.js server/db/sql-store.js server/db/schema.js server/db/migrate.js server/db/memory-store.js server/db/verify-connection.js server/utils/cache.js server/utils/permissions.js server/data/default-platform-seed.js server/middleware/auth.js server/middleware/security.js server/controllers/portal.controller.js server/controllers/admin.controller.js server/controllers/admin-auth.controller.js server/controllers/ticket.controller.js server/services/booking.service.js server/services/admin.service.js server/services/admin-auth.service.js server/services/ticket-access.service.js server/services/sms.service.js server/utils/ticket-security.js server/utils/phone.js",
+    "lint": "node --check scripts/build-assets.js server/index.js server/app.js server/config/index.js server/static.js server/router.js server/db/index.js server/db/mysql.js server/db/postgres.js server/db/sql-store.js server/db/schema.js server/db/migrate.js server/db/memory-store.js server/db/verify-connection.js server/utils/cache.js server/utils/permissions.js server/data/default-platform-seed.js server/middleware/auth.js server/middleware/security.js server/controllers/portal.controller.js server/controllers/admin.controller.js server/controllers/admin-auth.controller.js server/controllers/ticket.controller.js server/services/booking.service.js server/services/admin.service.js server/services/admin-auth.service.js server/services/ticket-access.service.js server/services/sms.service.js server/utils/ticket-security.js server/utils/phone.js",
     "test": "node --no-warnings --test \"tests/*.test.js\""
   },
   "engines": {

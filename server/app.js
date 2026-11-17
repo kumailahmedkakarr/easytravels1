@@ -2,6 +2,7 @@
 
 const http = require('http');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const config = require('./config');
 const logger = require('./utils/logger');
 const { createStore } = require('./db');
@@ -20,13 +21,26 @@ const { buildApiRouter } = require('./routes');
 const { serveStatic } = require('./static');
 const { HttpError } = require('./utils/errors');
 
-function sendJson(res, status, body) {
-  const payload = JSON.stringify(body);
+function sendJson(res, status, body, req = null) {
+  const raw = Buffer.from(JSON.stringify(body), 'utf8');
+  const acceptsGzip = Boolean(req && req.headers && /\bgzip\b/i.test(String(req.headers['accept-encoding'] || '')));
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Content-Length', Buffer.byteLength(payload));
   res.setHeader('Cache-Control', 'no-store');
-  res.end(payload);
+  res.setHeader('Vary', 'Accept-Encoding');
+
+  if (acceptsGzip && raw.length >= 1024) {
+    const gz = zlib.gzipSync(raw, { level: 6 });
+    if (gz.length < raw.length) {
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Content-Length', gz.length);
+      res.end(gz);
+      return;
+    }
+  }
+
+  res.setHeader('Content-Length', raw.length);
+  res.end(raw);
 }
 
 function withInitTimeout(promise, ms, label) {
@@ -142,7 +156,7 @@ async function createApp({
       // Serve homepage and static assets directly with zero database calls
       if (!url.pathname.startsWith('/api/')) {
         if (serveStatic(req, res, url.pathname)) return;
-        return sendJson(res, 404, { error: 'Not found', requestId: reqId });
+        return sendJson(res, 404, { error: 'Not found', requestId: reqId }, req);
       }
 
       const { handlers, params, pathExists } = router.match(req.method, url.pathname);
@@ -150,7 +164,7 @@ async function createApp({
         return sendJson(res, pathExists ? 405 : 404, {
           error: pathExists ? 'Method not allowed' : 'Endpoint not found',
           requestId: reqId,
-        });
+        }, req);
       }
 
       if (url.pathname === '/api/health') {
@@ -190,15 +204,15 @@ async function createApp({
       }
       if (result && result.__handled) return;
       if (result === undefined) { res.statusCode = 204; return res.end(); }
-      if (result && result.status && result.body !== undefined) return sendJson(res, result.status, result.body);
-      return sendJson(res, 200, result);
+      if (result && result.status && result.body !== undefined) return sendJson(res, result.status, result.body, req);
+      return sendJson(res, 200, result, req);
     } catch (err) {
       if (err instanceof HttpError) {
         return sendJson(res, err.status, {
           error: err.message,
           requestId: reqId,
           ...(err.details ? { details: err.details } : {}),
-        });
+        }, req);
       }
       if (err instanceof DatabaseSchemaError) {
         logger.error(`[${reqId}] Database schema mismatch`, {
@@ -215,7 +229,7 @@ async function createApp({
           error: 'Unable to complete your request right now. Please try again shortly.',
           code: 'DB_SCHEMA_MISMATCH',
           requestId: reqId,
-        });
+        }, req);
       }
       if (err instanceof DatabaseUnavailableError) {
         logger.error(`[${reqId}] Database unavailable`, {
@@ -230,7 +244,7 @@ async function createApp({
           error: 'Database service is temporarily unavailable. Please try again shortly.',
           code: 'DB_UNAVAILABLE',
           requestId: reqId,
-        });
+        }, req);
       }
       logger.error(`[${reqId}] Unhandled API error`, {
         path: url.pathname,
@@ -246,7 +260,7 @@ async function createApp({
       return sendJson(res, 500, {
         error: 'Unable to complete your request right now. Please try again shortly.',
         requestId: reqId,
-      });
+      }, req);
     }
   };
 

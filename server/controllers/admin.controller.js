@@ -37,26 +37,59 @@ module.exports = (adminService, bookingService, adminAuth, ticketAccess = null, 
 
   return {
     stats: async (ctx) => ({ stats: await adminService.stats(ctx ? ctx.admin : null) }),
-    listUsers: async (ctx) => ({
-      users: await adminService.listUsers({
-        limit: (ctx && ctx.query && ctx.query.limit) || 500,
-        q: (ctx && ctx.query && ctx.query.q) || '',
-      }, ctx ? ctx.admin : null),
-    }),
+    listUsers: async (ctx) => {
+      const q = (ctx && ctx.query) || {};
+      const all = await adminService.listUsers({
+        limit: q.page ? 1000 : (q.limit || 500),
+        q: q.q || '',
+      }, ctx ? ctx.admin : null);
+      if (q.page !== undefined) {
+        const page = Math.max(1, Number(q.page) || 1);
+        const limit = Math.min(200, Math.max(1, Number(q.limit) || 25));
+        const total = all.length;
+        const totalPages = Math.max(1, Math.ceil(total / limit));
+        const safePage = Math.min(page, totalPages);
+        const start = (safePage - 1) * limit;
+        return {
+          users: all.slice(start, start + limit),
+          pagination: { page: safePage, limit, total, totalPages },
+        };
+      }
+      return {
+        users: all,
+        pagination: { page: 1, limit: all.length || Number(q.limit) || 500, total: all.length, totalPages: 1 },
+      };
+    },
     verifyDatabase: async () => ({ health: await adminService.verifyDatabase() }),
 
     bookings: async (ctx) => {
+      const q = (ctx && ctx.query) || {};
       const filters = {
-        limit: Number((ctx.query && ctx.query.limit) || 500),
-        companyId: (ctx.query && ctx.query.companyId) || null,
-        busId: (ctx.query && ctx.query.busId) || null,
-        status: (ctx.query && ctx.query.status) || null,
-        date: (ctx.query && ctx.query.date) || null,
-        q: (ctx.query && ctx.query.q) || null,
+        limit: q.page ? 2000 : Number(q.limit || 500),
+        companyId: q.companyId || null,
+        busId: q.busId || null,
+        status: q.status || null,
+        date: q.date || null,
+        q: q.q || null,
       };
       const list = await adminService.bookings(filters, ctx ? ctx.admin : null);
       await audit(ctx, 'ADMIN_VIEWED_BOOKINGS', null, { count: list.length }, { entityType: 'booking' });
-      return { bookings: list };
+      if (q.page !== undefined) {
+        const page = Math.max(1, Number(q.page) || 1);
+        const limit = Math.min(200, Math.max(1, Number(q.limit) || 25));
+        const total = list.length;
+        const totalPages = Math.max(1, Math.ceil(total / limit));
+        const safePage = Math.min(page, totalPages);
+        const start = (safePage - 1) * limit;
+        return {
+          bookings: list.slice(start, start + limit),
+          pagination: { page: safePage, limit, total, totalPages },
+        };
+      }
+      return {
+        bookings: list,
+        pagination: { page: 1, limit: list.length || filters.limit, total: list.length, totalPages: 1 },
+      };
     },
 
     messages: async () => ({ messages: await adminService.messages() }),

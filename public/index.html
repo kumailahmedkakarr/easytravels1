@@ -16,8 +16,10 @@
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Noto+Sans+Arabic:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="preload" href="/style.min.css" as="style">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
+  <link rel="stylesheet" href="/style.min.css">
 </head>
 <body>
 
@@ -29,7 +31,7 @@
     <div class="container header-inner">
       <a href="#home" class="brand">
         <div class="brand-logo-circle">
-          <img src="/assets/icons/logo-circle.png" alt="EasyTravel Logo" class="brand-logo-img">
+          <img src="/assets/images/logo/logo-circle.webp" alt="EasyTravel Logo" class="brand-logo-img" width="44" height="44" decoding="async">
         </div>
         <div class="brand-title-wrap">
           <div class="brand-title"><span>Easy</span>Travel</div>
@@ -114,7 +116,7 @@
           </div>
 
           <div class="hero-artwork-card">
-            <img src="/assets/aistudio/EasyTravel_Luxury_Travel_Branding_733267d7.png" alt="EasyTravel Bus and Car Booking Branding" class="hero-artwork-img">
+            <img src="/assets/images/banners/hero-luxury-travel.webp" alt="EasyTravel Bus and Car Booking Branding" class="hero-artwork-img" width="1000" height="500" fetchpriority="high" decoding="async">
           </div>
         </div>
       </div>
@@ -972,7 +974,7 @@
             </div>
           </div>
           <div class="hero-artwork-card">
-            <img src="/assets/aistudio/EasyTravel_Luxury_Travel_Branding_733267d7.png" alt="EasyTravel Fleet Overview" class="hero-artwork-img">
+            <img src="/assets/images/banners/hero-luxury-travel.webp" alt="EasyTravel Fleet Overview" class="hero-artwork-img" width="1000" height="500" loading="lazy" decoding="async">
           </div>
         </div>
       </div>
@@ -1227,7 +1229,7 @@
         <div class="footer-brand">
           <div class="footer-brand-row">
             <div class="brand-logo-circle" style="width: 40px; height: 40px;">
-              <img src="/assets/icons/logo-circle.png" alt="EasyTravel Logo" class="brand-logo-img">
+              <img src="/assets/images/logo/logo-circle.webp" alt="EasyTravel Logo" class="brand-logo-img" width="40" height="40" loading="lazy" decoding="async">
             </div>
             <h3><span>Easy</span>Travel</h3>
           </div>
@@ -1280,6 +1282,6 @@
     </div>
   </footer>
 
-  <script src="/app.js"></script>
+  <script src="/app.min.js" defer></script>
 </body>
 </html>

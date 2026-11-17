@@ -604,7 +604,7 @@ function createAdminService(store) {
         classes: Array.isArray(data.classes) ? data.classes : [{ label: type, price: Number(data.price) || 4000 }],
         facilities,
         description: String(data.description || '').trim(),
-        image: data.image || (company && company.logoUrl) || '/assets/images/business-bus.jpg',
+        image: data.image || (company && company.logoUrl) || '/assets/images/buses/business-bus.webp',
         maintenanceStatus: data.maintenanceStatus || 'Operational',
         status: data.status || 'Active',
         createdAt: nowIso,
@@ -1021,7 +1021,7 @@ function createAdminService(store) {
         type: data.type || 'Sedan (AC)',
         seats: Number(data.seats) || 4,
         daily_rate: Number(data.daily_rate) || 5000,
-        image_2d_url: data.image_2d_url || '/assets/images/corolla-gli.jpg',
+        image_2d_url: data.image_2d_url || '/assets/images/cars/corolla-gli.webp',
         features: Array.isArray(data.features)
           ? data.features
           : (data.features ? String(data.features).split(',').map((f) => f.trim()).filter(Boolean) : ['Chilled AC', 'Fuel Efficient', 'Experienced Chauffeur']),

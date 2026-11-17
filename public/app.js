@@ -572,8 +572,19 @@ function getStatusBadgeClass(status) {
   return 'badge-pending';
 }
 
-function applyLanguage(lang) {
+let urduFontsLoaded = false;
+function ensureUrduFontLoaded() {
+  if (urduFontsLoaded || typeof document === 'undefined') return;
+  urduFontsLoaded = true;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = 'https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Noto+Sans+Arabic:wght@400;600;700&display=swap';
+  document.head.appendChild(link);
+}
+
+function applyLanguage(lang, { skipRender = false } = {}) {
   state.lang = lang === 'ur' ? 'ur' : 'en';
+  if (state.lang === 'ur') ensureUrduFontLoaded();
   localStorage.setItem('et_lang', state.lang);
   document.documentElement.lang = state.lang;
   document.documentElement.dir = state.lang === 'ur' ? 'rtl' : 'ltr';
@@ -592,9 +603,11 @@ function applyLanguage(lang) {
     urLabel.classList.toggle('lang-badge-active', state.lang === 'ur');
   }
 
-  // Re-render current active view data if visible
   updateAuthUI();
   updateCarModalPricing();
+  if (skipRender) return;
+
+  // Re-render current active view data if visible
   const route = (window.location.hash.slice(1) || 'home').split('/')[0];
   if (route === 'home') { loadHomeCompanies(); loadPopularRoutesPreview(); }
   if (route === 'search') executeSearchFromInputs();
@@ -1110,7 +1123,7 @@ function renderCompanyCardHtml(company, isSelected, onClickExpr) {
   const facilities = Array.isArray(company.facilities) ? company.facilities.slice(0, 4) : [];
   const fareTxt = company.startingFare ? formatPrice(company.startingFare) : (state.lang === 'ur' ? 'شیڈول دیکھیں' : 'View Fleet');
   const logoHtml = company.logoUrl
-    ? `<img loading="lazy" decoding="async" src="${escapeHtml(company.logoUrl)}" alt="${escapeHtml(company.name)}" onerror="this.style.display='none'; this.parentElement.textContent='${escapeHtml(getCompanyInitials(company.name))}'">`
+    ? `<img loading="lazy" decoding="async" width="52" height="52" src="${escapeHtml(company.logoUrl)}" alt="${escapeHtml(company.name)}" onerror="this.style.display='none'; this.parentElement.textContent='${escapeHtml(getCompanyInitials(company.name))}'">`
     : escapeHtml(getCompanyInitials(company.name));
 
   return `
@@ -1139,9 +1152,10 @@ async function loadHomeCompanies(forceRefresh = false) {
   const container = document.getElementById('home-companies-grid');
   if (!container) return;
   try {
-    const companies = await publicGetCached('/api/companies?type=Bus%20Service', 30000, forceRefresh);
-    const list = Array.isArray(companies) && companies.length ? companies : await publicGetCached('/api/companies', 30000, forceRefresh);
-    state.companiesCatalog = list || [];
+    const allCompanies = await publicGetCached('/api/companies', 30000, forceRefresh);
+    const busCompanies = Array.isArray(allCompanies) ? allCompanies.filter((c) => /bus/i.test(String(c.type || 'Bus Service'))) : [];
+    const list = busCompanies.length ? busCompanies : (Array.isArray(allCompanies) ? allCompanies : []);
+    state.companiesCatalog = list;
     if (!state.companiesCatalog.length) {
       container.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><p>No active transport operators configured yet.</p></div>`;
       return;
@@ -1198,13 +1212,13 @@ async function loadPopularRoutesFull(forceRefresh = false) {
 
 function renderPopularCard(r) {
   const isSleeper = /sleeper/i.test(String(r.category || ''));
-  const imgUrl = isSleeper ? '/assets/images/sleeper-bus.jpg' : '/assets/images/business-bus.jpg';
+  const imgUrl = isSleeper ? '/assets/images/buses/sleeper-bus.webp' : '/assets/images/buses/business-bus.webp';
   const typeLabel = r.bus_type || r.category || t('bus.typeBusiness');
   const selectLabel = state.lang === 'ur' ? 'سیٹ منتخب کریں' : 'Select Seats';
 
   return `
     <div class="route-card" onclick="selectPopularRoute('${escapeHtml(r.from)}', '${escapeHtml(r.to)}', '${escapeHtml(r.category || 'Any')}', '${escapeHtml(r.departure_time || 'Any')}', '${escapeHtml(r.companyId || '')}')">
-      <img loading="lazy" decoding="async" class="route-card-img" src="${escapeHtml(r.image || imgUrl)}" alt="${escapeHtml(r.from)} to ${escapeHtml(r.to)}" onerror="this.src='${imgUrl}'">
+      <img loading="lazy" decoding="async" width="400" height="250" class="route-card-img" src="${escapeHtml(r.image || imgUrl)}" alt="${escapeHtml(r.from)} to ${escapeHtml(r.to)}" onerror="this.onerror=null;this.src='${imgUrl}'">
       <div class="route-card-body">
         <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.5rem;">
           <span class="badge ${isSleeper ? 'badge-sleeper' : 'badge-seater'}">${escapeHtml(typeLabel)}</span>
@@ -1400,7 +1414,7 @@ function renderTripCardHtml(trip, travelDate) {
   const btnText = state.lang === 'ur' ? 'سیٹ منتخب کریں ←' : 'Select Seats →';
   const compName = trip.company_name || trip.operator;
   const logoHtml = trip.company_logo
-    ? `<div class="company-logo-frame" style="width:38px;height:38px;border-radius:9px;"><img loading="lazy" decoding="async" src="${escapeHtml(trip.company_logo)}" alt="${escapeHtml(compName)}" onerror="this.style.display='none';this.parentElement.textContent='${escapeHtml(getCompanyInitials(compName))}'"></div>`
+    ? `<div class="company-logo-frame" style="width:38px;height:38px;border-radius:9px;"><img loading="lazy" decoding="async" width="38" height="38" src="${escapeHtml(trip.company_logo)}" alt="${escapeHtml(compName)}" onerror="this.style.display='none';this.parentElement.textContent='${escapeHtml(getCompanyInitials(compName))}'"></div>`
     : `<div class="company-logo-frame" style="width:38px;height:38px;border-radius:9px;font-size:0.8rem;">${escapeHtml(getCompanyInitials(compName))}</div>`;
 
   const stopsHtml = Array.isArray(trip.stops) && trip.stops.length > 0
@@ -1547,7 +1561,7 @@ function renderSeatCoachHeader(seatMap) {
   if (!hdr) return;
   const compName = seatMap.operator || 'EasyTravel';
   const logoHtml = seatMap.company_logo
-    ? `<div class="company-logo-frame" style="width:42px;height:42px;"><img src="${escapeHtml(seatMap.company_logo)}" alt="${escapeHtml(compName)}" onerror="this.style.display='none';this.parentElement.textContent='${escapeHtml(getCompanyInitials(compName))}'"></div>`
+    ? `<div class="company-logo-frame" style="width:42px;height:42px;"><img decoding="async" width="42" height="42" src="${escapeHtml(seatMap.company_logo)}" alt="${escapeHtml(compName)}" onerror="this.style.display='none';this.parentElement.textContent='${escapeHtml(getCompanyInitials(compName))}'"></div>`
     : `<div class="company-logo-frame" style="width:42px;height:42px;">${escapeHtml(getCompanyInitials(compName))}</div>`;
   const facs = Array.isArray(seatMap.facilities) ? seatMap.facilities.slice(0, 5) : [];
 
@@ -2153,22 +2167,17 @@ async function loadCars(forceRefresh = false) {
   const date = document.getElementById('car-start-date')?.value || todayPkClient();
 
   try {
-    const cars = await publicGetCached('/api/cars', 30000, forceRefresh);
+    const cars = await publicGetCached(
+      `/api/cars?includeBooked=1&route=${encodeURIComponent(route)}&date=${encodeURIComponent(date)}`,
+      15000,
+      forceRefresh,
+    );
     if (!cars || !cars.length) {
       container.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><h3>No 2D Cars Available</h3></div>';
       return;
     }
 
-    const cards = await Promise.all(cars.map(async (car) => {
-      let bookedSeats = [];
-      try {
-        const seatRes = await apiCall(`/api/cars/booked-seats?carId=${encodeURIComponent(car.car_id)}&route=${encodeURIComponent(route)}&date=${encodeURIComponent(date)}`, 'GET', null, false, true);
-        bookedSeats = seatRes.bookedSeats || [];
-      } catch {}
-      return renderCarCardHtml(car, route, bookedSeats);
-    }));
-
-    container.innerHTML = cards.join('');
+    container.innerHTML = cars.map((car) => renderCarCardHtml(car, route, car.bookedSeats || [])).join('');
   } catch {
     container.innerHTML = renderSectionRetryHtml(
       state.lang === 'ur' ? 'کاریں لوڈ نہیں ہو سکیں۔' : 'Unable to load 2D cars right now.',
@@ -2186,7 +2195,7 @@ function renderCarCardHtml(car, route, bookedSeats = []) {
   return `
     <div class="car-card">
       <div class="car-image-box">
-        <img loading="lazy" decoding="async" class="car-image" src="${escapeHtml(car.image_2d_url)}" alt="${escapeHtml(car.model)}" onerror="this.src='/assets/images/corolla-gli.jpg'">
+        <img loading="lazy" decoding="async" width="400" height="225" class="car-image" src="${escapeHtml(car.image_2d_url)}" alt="${escapeHtml(car.model)}" onerror="this.onerror=null;this.src='/assets/images/cars/corolla-gli.webp'">
       </div>
       <div class="car-card-body">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem; margin-bottom:0.4rem;">
@@ -2778,7 +2787,7 @@ async function handleContactSubmit(e) {
 // Initialization
 // ============================================================================
 document.addEventListener('DOMContentLoaded', () => {
-  applyLanguage(state.lang);
+  applyLanguage(state.lang, { skipRender: true });
 
   // Language switcher buttons
   const langToggleBtn = document.getElementById('lang-toggle-btn');

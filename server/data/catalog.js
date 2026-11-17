@@ -31,7 +31,7 @@ const buses = [
     via: 'Khuzdar',
     times: DEPARTURE_TIMES,
     classes: [{ label: 'Sleeper (2x1)', price: 4500 }],
-    image: '/assets/images/al-munir.jpg',
+    image: '/assets/images/companies/al-munir.webp',
     facilities: BUS_FACILITIES,
   },
   {
@@ -44,7 +44,7 @@ const buses = [
     via: 'Khuzdar',
     times: DEPARTURE_TIMES,
     classes: [{ label: 'Sleeper (2x1)', price: 4500 }],
-    image: '/assets/images/al-munir.jpg',
+    image: '/assets/images/companies/al-munir.webp',
     facilities: BUS_FACILITIES,
   },
   {
@@ -57,7 +57,7 @@ const buses = [
     via: 'Khuzdar',
     times: DEPARTURE_TIMES,
     classes: [{ label: '2/1 Seat', price: 3500 }, { label: '2/2 Seat', price: 3000 }],
-    image: '/assets/images/shandar-daiwoo.jpg',
+    image: '/assets/images/companies/shandar-daiwoo.webp',
     facilities: BUS_FACILITIES,
   },
   {
@@ -70,7 +70,7 @@ const buses = [
     via: 'Khuzdar',
     times: DEPARTURE_TIMES,
     classes: [{ label: '2/1 Seat', price: 3500 }, { label: '2/2 Seat', price: 2000 }],
-    image: '/assets/images/shandar-daiwoo.jpg',
+    image: '/assets/images/companies/shandar-daiwoo.webp',
     facilities: BUS_FACILITIES,
   },
 ];
