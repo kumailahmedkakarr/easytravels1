@@ -374,7 +374,7 @@ function createSqlStore(db) {
           if (btIds.has(bt.id) || btNames.has(k)) continue;
           await insertIgnoreDuplicate(
             'INSERT INTO bus_types (id, name, default_layout_type, default_rows, default_cols, description, is_system, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [bt.id, bt.name, bt.defaultLayoutType, bt.defaultRows, bt.defaultCols, bt.description, bt.isSystem, bt.status, nowIso],
+            [bt.id, bt.name, bt.defaultLayoutType, bt.defaultRows, bt.defaultCols, bt.description, bt.isSystem ? 1 : 0, bt.status, nowIso],
           );
           btIds.add(bt.id);
           btNames.add(k);
@@ -643,17 +643,22 @@ function createSqlStore(db) {
     }
 
     const existingPayment = await q.query('SELECT id FROM payments WHERE booking_id = ? LIMIT 1', [clamp(b.id, 20)]);
-    if (!existingPayment.length) {
-      let resolvedProfileId = null;
-      const uidVal = clamp(b.userId || b.user_id || null, 64);
-      if (uidVal) {
-        try {
-          const prof = (await q.query('SELECT id FROM customer_profiles WHERE user_id = ? LIMIT 1', [uidVal]))[0];
-          if (prof && prof.id) resolvedProfileId = prof.id;
-        } catch {
-          resolvedProfileId = null;
-        }
+    let resolvedProfileId = null;
+    const uidVal = clamp(b.userId || b.user_id || null, 64);
+    if (uidVal) {
+      try {
+        const prof = (await q.query('SELECT id FROM customer_profiles WHERE user_id = ? LIMIT 1', [uidVal]))[0];
+        if (prof && prof.id) resolvedProfileId = prof.id;
+      } catch {
+        resolvedProfileId = null;
       }
+    }
+    if (existingPayment.length) {
+      await q.execute(
+        'UPDATE payments SET company_id = COALESCE(company_id, ?), customer_profile_id = COALESCE(customer_profile_id, ?) WHERE booking_id = ?',
+        [clamp(b.companyId || b.company_id || null, 64), resolvedProfileId, clamp(b.id, 20)],
+      );
+    } else {
       const statusText = String(b.status || b.booking_status || 'Pending Verification');
       const payStatus = statusText === 'Rejected'
         ? 'Rejected'
@@ -962,11 +967,18 @@ function createSqlStore(db) {
             [cleanId, clamp(u.name, 100), cleanEmail, u.passwordHash, cleanPhone, pk, cleanCnic, u.currentAddress || null, u.status || 'Active', nowIso],
           );
 
-          const profId = clamp(`prof-${cleanId}`, 64);
-          await tx.execute(
-            'INSERT INTO customer_profiles (id, user_id, full_name, email, phone, phone_key, cnic, current_address, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [profId, cleanId, clamp(u.name, 100), cleanEmail, cleanPhone, clamp(pk, 20), cleanCnic, u.currentAddress || null, 'Active', nowIso, nowIso],
-          );
+          const existingProf = await tx.query('SELECT id FROM customer_profiles WHERE user_id = ? LIMIT 1', [cleanId]);
+          if (!existingProf.length) {
+            const profId = clamp(`prof-${cleanId}`, 64);
+            try {
+              await tx.execute(
+                'INSERT INTO customer_profiles (id, user_id, full_name, email, phone, phone_key, cnic, current_address, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [profId, cleanId, clamp(u.name, 100), cleanEmail, cleanPhone, clamp(pk, 20), cleanCnic, u.currentAddress || null, 'Active', nowIso, nowIso],
+              );
+            } catch (profErr) {
+              if (!(profErr instanceof DuplicateKeyError)) throw profErr;
+            }
+          }
         });
       } catch (err) {
         if (err instanceof HttpError) throw err;
@@ -1030,7 +1042,7 @@ function createSqlStore(db) {
     // ---------- Companies ----------
     async listCompanies() {
       await runCatalogSeed();
-      return (await db.query(`SELECT ${COMPANIES_COLS} FROM companies ORDER BY name ASC, id ASC`)).map(mapCompany);
+      return (await db.query(`SELECT ${COMPANIES_COLS} FROM companies WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY name ASC, id ASC`)).map(mapCompany);
     },
     async getCompany(id) {
       await runCatalogSeed();
@@ -1059,13 +1071,22 @@ function createSqlStore(db) {
       const cname = comp ? comp.name : '__none__';
       const [bookings, buses, schedules] = await Promise.all([
         count('SELECT COUNT(*) AS n FROM bookings WHERE is_archived = 0 AND (company_id = ? OR LOWER(operator_name) = LOWER(?))', [id, cname]),
-        count('SELECT COUNT(*) AS n FROM buses WHERE company_id = ? OR LOWER(operator) = LOWER(?)', [id, cname]),
-        count('SELECT COUNT(*) AS n FROM schedules WHERE company_id = ? OR LOWER(operator) = LOWER(?)', [id, cname]),
+        count("SELECT COUNT(*) AS n FROM buses WHERE COALESCE(status, 'Active') <> 'Archived' AND (company_id = ? OR LOWER(operator) = LOWER(?))", [id, cname]),
+        count("SELECT COUNT(*) AS n FROM schedules WHERE COALESCE(status, 'Active') <> 'Archived' AND (company_id = ? OR LOWER(operator) = LOWER(?))", [id, cname]),
       ]);
       return { bookings, buses, schedules };
     },
     async deleteCompany(id) {
-      const res = await db.execute('DELETE FROM companies WHERE id = ?', [id]);
+      let res;
+      try {
+        res = await db.execute('DELETE FROM companies WHERE id = ?', [id]);
+      } catch (err) {
+        if (err && err.code === '42501') {
+          res = await db.execute("UPDATE companies SET status = 'Archived', updated_at = ? WHERE id = ?", [new Date().toISOString(), id]);
+        } else {
+          throw err;
+        }
+      }
       invalidateCacheFor(store);
       return Boolean(res.affectedRows);
     },
@@ -1073,7 +1094,7 @@ function createSqlStore(db) {
     // ---------- Terminals ----------
     async listTerminals() {
       await runCatalogSeed();
-      return (await db.query(`SELECT ${TERMINALS_COLS} FROM terminals ORDER BY company ASC, city ASC`)).map(mapTerminal);
+      return (await db.query(`SELECT ${TERMINALS_COLS} FROM terminals WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY company ASC, city ASC`)).map(mapTerminal);
     },
     async getTerminal(id) {
       await runCatalogSeed();
@@ -1097,7 +1118,16 @@ function createSqlStore(db) {
       return this.getTerminal(t.id);
     },
     async deleteTerminal(id) {
-      const res = await db.execute('DELETE FROM terminals WHERE id = ?', [id]);
+      let res;
+      try {
+        res = await db.execute('DELETE FROM terminals WHERE id = ?', [id]);
+      } catch (err) {
+        if (err && err.code === '42501') {
+          res = await db.execute("UPDATE terminals SET status = 'Archived' WHERE id = ?", [id]);
+        } else {
+          throw err;
+        }
+      }
       invalidateCacheFor(store);
       return Boolean(res.affectedRows);
     },
@@ -1137,7 +1167,7 @@ function createSqlStore(db) {
     async listRoutes() {
       await runCatalogSeed();
       const [routes, stops] = await Promise.all([
-        db.query(`SELECT ${ROUTES_COLS} FROM routes ORDER BY from_city ASC, to_city ASC`),
+        db.query(`SELECT ${ROUTES_COLS} FROM routes WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY from_city ASC, to_city ASC`),
         db.query(`SELECT ${ROUTE_STOPS_COLS} FROM route_stops ORDER BY route_id ASC, stop_order ASC`),
       ]);
       const byRoute = new Map();
@@ -1201,10 +1231,18 @@ function createSqlStore(db) {
       return this.getRoute(r.id);
     },
     async deleteRoute(id) {
-      await db.transaction(async (tx) => {
-        await tx.execute('DELETE FROM route_stops WHERE route_id = ?', [id]);
-        await tx.execute('DELETE FROM routes WHERE id = ?', [id]);
-      });
+      try {
+        await db.transaction(async (tx) => {
+          await tx.execute('DELETE FROM route_stops WHERE route_id = ?', [id]);
+          await tx.execute('DELETE FROM routes WHERE id = ?', [id]);
+        });
+      } catch (err) {
+        if (err && err.code === '42501') {
+          await db.execute("UPDATE routes SET status = 'Archived' WHERE id = ?", [id]);
+        } else {
+          throw err;
+        }
+      }
       invalidateCacheFor(store);
       return true;
     },
@@ -1212,7 +1250,7 @@ function createSqlStore(db) {
     // ---------- Buses ----------
     async listBuses() {
       await runCatalogSeed();
-      return (await db.query(`SELECT ${BUSES_COLS} FROM buses ORDER BY operator ASC, id ASC`)).map(mapBus);
+      return (await db.query(`SELECT ${BUSES_COLS} FROM buses WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY operator ASC, id ASC`)).map(mapBus);
     },
     async getBus(id) {
       await runCatalogSeed();
@@ -1275,7 +1313,16 @@ function createSqlStore(db) {
       )).map(mapBooking);
     },
     async deleteBus(id) {
-      const res = await db.execute('DELETE FROM buses WHERE id = ?', [id]);
+      let res;
+      try {
+        res = await db.execute('DELETE FROM buses WHERE id = ?', [id]);
+      } catch (err) {
+        if (err && err.code === '42501') {
+          res = await db.execute("UPDATE buses SET status = 'Archived', updated_at = ? WHERE id = ?", [new Date().toISOString(), id]);
+        } else {
+          throw err;
+        }
+      }
       invalidateCacheFor(store);
       return Boolean(res.affectedRows);
     },
@@ -1469,7 +1516,7 @@ function createSqlStore(db) {
     // ---------- Schedules ----------
     async listSchedules() {
       await runCatalogSeed();
-      return (await db.query(`SELECT ${SCHEDULES_COLS} FROM schedules ORDER BY departure_time ASC, schedule_id ASC`)).map(mapSchedule);
+      return (await db.query(`SELECT ${SCHEDULES_COLS} FROM schedules WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY departure_time ASC, schedule_id ASC`)).map(mapSchedule);
     },
     async getSchedule(id) {
       await runCatalogSeed();
@@ -1510,7 +1557,16 @@ function createSqlStore(db) {
       return this.getSchedule(s.schedule_id);
     },
     async deleteSchedule(id) {
-      const res = await db.execute('DELETE FROM schedules WHERE schedule_id = ?', [id]);
+      let res;
+      try {
+        res = await db.execute('DELETE FROM schedules WHERE schedule_id = ?', [id]);
+      } catch (err) {
+        if (err && err.code === '42501') {
+          res = await db.execute("UPDATE schedules SET status = 'Archived', updated_at = ? WHERE schedule_id = ?", [new Date().toISOString(), id]);
+        } else {
+          throw err;
+        }
+      }
       invalidateCacheFor(store);
       return Boolean(res.affectedRows);
     },
@@ -1518,7 +1574,7 @@ function createSqlStore(db) {
     // ---------- Cars ----------
     async listCars() {
       await runCatalogSeed();
-      return (await db.query(`SELECT ${CARS_COLS} FROM cars ORDER BY car_id ASC`)).map(mapCar);
+      return (await db.query(`SELECT ${CARS_COLS} FROM cars WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY car_id ASC`)).map(mapCar);
     },
     async getCar(id) {
       await runCatalogSeed();
@@ -1542,7 +1598,16 @@ function createSqlStore(db) {
       return this.getCar(c.car_id);
     },
     async deleteCar(id) {
-      const res = await db.execute('DELETE FROM cars WHERE car_id = ?', [id]);
+      let res;
+      try {
+        res = await db.execute('DELETE FROM cars WHERE car_id = ?', [id]);
+      } catch (err) {
+        if (err && err.code === '42501') {
+          res = await db.execute("UPDATE cars SET available = 0, status = 'Archived' WHERE car_id = ?", [id]);
+        } else {
+          throw err;
+        }
+      }
       invalidateCacheFor(store);
       return Boolean(res.affectedRows);
     },

@@ -14,12 +14,15 @@ function buildApiRouter({ adminAuth, bookingService, adminService, store, auth, 
   const contactCtl = require('../controllers/contact.controller')(store);
   const portalCtl = require('../controllers/portal.controller')(store, bookingService, ticketAccess);
   const ticketCtl = ticketAccess ? require('../controllers/ticket.controller')(ticketAccess, portalCtl) : null;
+  const { createAiAssistantService } = require('../services/ai-assistant.service');
+  const aiCtl = require('../controllers/ai.controller')(createAiAssistantService({ store }));
 
   const { requireAdmin, requirePermission, requireAnyPermission, requireSuperAdmin } = auth;
   const strict = rateLimit({ windowMs: 60_000, max: 25 });            // lookups, cancel, contact form
   const loginLimit = rateLimit({ windowMs: 60_000, max: 10 });        // login & auth brute-force guard
   const otpReqLimit = rateLimit({ windowMs: 15 * 60_000, max: 12 });  // OTP SMS request guard per IP
   const otpVerifyLimit = rateLimit({ windowMs: 15 * 60_000, max: 20 }); // OTP code verification guard per IP
+  const aiLimit = rateLimit({ windowMs: 60_000, max: 20 });           // AI assistant rate guard
   const general = rateLimit(config.rateLimit);
 
   const api = new Router();
@@ -61,6 +64,9 @@ function buildApiRouter({ adminAuth, bookingService, adminService, store, auth, 
   api.post('/bookings/cancel', strict, portalCtl.cancelTicket);
   api.post('/auth/register', loginLimit, portalCtl.register);
   api.post('/auth/login', loginLimit, portalCtl.login);
+  api.get('/auth/me', portalCtl.me);
+  api.post('/auth/logout', portalCtl.logout);
+  api.post('/ai/chat', aiLimit, aiCtl.chat);
 
   // Secure Ticket Access (Public non-PII ref lookup, Phone OTP, Authorized View & Download)
   if (ticketCtl) {

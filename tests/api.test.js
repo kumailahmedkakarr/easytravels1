@@ -206,18 +206,23 @@ for (const [driverName, make] of drivers) {
     assert.equal((await api('GET', '/api/admin/messages')).status, 401);
   });
 
-  test('public site files and robots.txt are served with EasyTravel branding and zero AI agent', async () => {
+  test('public site files and robots.txt are served with EasyTravel branding and Concierge widget', async () => {
     assert.equal((await fetch(`${base}/robots.txt`)).status, 200);
     const home = await fetch(`${base}/`);
     assert.equal(home.status, 200);
     const html = await home.text();
     assert.match(html, /EasyTravel/);
-    assert.doesNotMatch(html, /ai-fab|Groq AI|ask-ai/i);
+    assert.match(html, /id="et-ai-launcher"/);
+    assert.match(html, /id="et-ai-drawer"/);
   });
 
-  test('removed /api/ai/* endpoints return 404', async () => {
-    const chat = await api('POST', '/api/ai/chat', { body: { message: 'hello' } });
-    assert.equal(chat.status, 404);
+  test('/api/ai/chat returns catalog-grounded assistant guidance without 500 errors', async () => {
+    const chat = await api('POST', '/api/ai/chat', { body: { message: 'What are the 2D car fares for Khuzdar?' } });
+    assert.equal(chat.status, 200);
+    assert.equal(typeof chat.data.reply, 'string');
+    assert.match(chat.data.reply, /8,500|Khuzdar/i);
+    assert.equal(chat.data.fallback, true);
+    assert.equal(chat.data.model, 'catalog-fallback');
     const insights = await api('GET', '/api/ai/insights');
     assert.equal(insights.status, 404);
   });

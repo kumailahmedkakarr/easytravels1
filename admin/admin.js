@@ -307,16 +307,21 @@ $('tabs').addEventListener('click', (e) => {
 const pill = (s) => {
   const val = String(s || '');
   let cls = 'bg-slate-100 text-slate-700 border-slate-200';
+  let icon = 'fa-circle-info';
   if (['Confirmed', 'Completed', 'Active', 'Verified', 'Operational', 'Available'].includes(val)) {
     cls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    icon = 'fa-circle-check';
   } else if (['Pending', 'Payment Pending', 'Pending Verification', 'Under Review', 'Temporarily Locked', 'Held'].includes(val)) {
     cls = 'bg-amber-50 text-amber-800 border-amber-200';
+    icon = 'fa-clock';
   } else if (['Rejected', 'Cancelled', 'Unavailable', 'Suspended', 'Maintenance', 'Inactive', 'Refunded'].includes(val)) {
     cls = 'bg-rose-50 text-rose-700 border-rose-200';
+    icon = 'fa-ban';
   } else if (['Reserved', 'Booked'].includes(val)) {
     cls = 'bg-blue-50 text-[#123B70] border-blue-200';
+    icon = 'fa-bookmark';
   }
-  return `<span class="font-bold px-2 py-0.5 rounded border text-[11px] whitespace-nowrap ${cls}">${esc(val)}</span>`;
+  return `<span class="inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded border text-[11px] whitespace-nowrap ${cls}"><i class="fa-solid ${icon} text-[10px]" aria-hidden="true"></i>${esc(val)}</span>`;
 };
 
 const roleBadge = (r) => {
@@ -3146,7 +3151,17 @@ async function load() {
   paintTabs();
   const titleObj = TABS.find((t) => t.id === tab);
   if ($('page-title')) $('page-title').textContent = titleObj ? titleObj.label : tab;
-  $('view').innerHTML = '<div class="card p-10 text-center text-sm text-slate-400 font-semibold">Loading module...</div>';
+  $('view').innerHTML = `<div class="space-y-4" aria-hidden="true">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      ${'<div class="card p-4 space-y-2"><div class="skel h-3 w-20"></div><div class="skel h-6 w-28"></div></div>'.repeat(5)}
+    </div>
+    <div class="card p-5 space-y-3">
+      <div class="skel h-4 w-48"></div>
+      <div class="skel h-10 w-full"></div>
+      <div class="skel h-10 w-full"></div>
+      <div class="skel h-10 w-full"></div>
+    </div>
+  </div>`;
   try {
     await views[tab]();
   } catch (e) {

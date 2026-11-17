@@ -79,25 +79,50 @@ function parseSslFlag(raw) {
 const fromUrl = parseDbUrl(process.env.DATABASE_URL, 'DATABASE_URL');
 const directFromUrl = parseDbUrl(process.env.DIRECT_URL, 'DIRECT_URL');
 const primaryDb = fromUrl || directFromUrl;
-const dbName = ((primaryDb && primaryDb.name) || process.env.DB_DATABASE || process.env.DB_NAME || 'easetraveling').trim();
-if (!/^[A-Za-z0-9_-]+$/.test(dbName)) throw new Error('The database name may only contain letters, digits, _ and -');
+const dbHost = (process.env.DB_HOST || '').trim();
+const dbPortRaw = (process.env.DB_PORT || '').trim();
+const explicitSsl = parseSslFlag(process.env.DB_SSL);
 const serverless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
-const hasExplicitMysqlVars = Boolean(
-  (process.env.DB_HOST && process.env.DB_HOST.trim())
+const hasExplicitDbVars = Boolean(
+  dbHost
   || (process.env.DB_DATABASE && process.env.DB_DATABASE.trim())
   || (process.env.DB_NAME && process.env.DB_NAME.trim())
+  || (process.env.DB_USERNAME && process.env.DB_USER_UNUSED)
   || (process.env.DB_USERNAME && process.env.DB_USERNAME.trim())
   || (process.env.DB_USER && process.env.DB_USER.trim()),
 );
-const rawDriver = (process.env.DB_DRIVER || '').trim().toLowerCase();
-const inferredDriver = rawDriver === 'mariadb'
-  ? 'mysql'
-  : (rawDriver || (primaryDb && primaryDb.driver) || (hasExplicitMysqlVars ? 'mysql' : 'memory'));
-const explicitSsl = parseSslFlag(process.env.DB_SSL);
+
+function normalizeDriverName(raw) {
+  if (!raw) return '';
+  if (['postgres', 'postgresql', 'pg', 'supabase'].includes(raw)) return 'postgres';
+  if (['mysql', 'mariadb'].includes(raw)) return 'mysql';
+  return raw;
+}
+
+function inferDriverFromDbVars() {
+  if (dbPortRaw === '5432' || dbPortRaw === '6543') return 'postgres';
+  if (/supabase|postgres|pooler|neon/i.test(dbHost)) return 'postgres';
+  if (explicitSsl === true && dbPortRaw !== '3306' && dbPortRaw !== '3307' && !/mysql/i.test(dbHost)) {
+    return 'postgres';
+  }
+  return 'mysql';
+}
+
+const rawDriver = normalizeDriverName((process.env.DB_DRIVER || '').trim().toLowerCase());
+const inferredDriver = rawDriver || (primaryDb && primaryDb.driver) || (hasExplicitDbVars ? inferDriverFromDbVars() : 'memory');
 const resolvedSsl = explicitSsl !== null ? explicitSsl : Boolean(primaryDb && primaryDb.ssl);
+const defaultDbName = inferredDriver === 'postgres' ? 'postgres' : 'easetraveling';
+const dbName = ((primaryDb && primaryDb.name) || process.env.DB_DATABASE || process.env.DB_NAME || defaultDbName).trim();
+if (!/^[A-Za-z0-9_-]+$/.test(dbName)) throw new Error('The database name may only contain letters, digits, _ and -');
+
+const defaultDbUser = inferredDriver === 'postgres' ? 'postgres' : 'root';
+const appEnv = (process.env.APP_ENV || env).trim();
+const appUrl = (process.env.APP_URL || '').trim();
 
 module.exports = Object.freeze({
   env,
+  appEnv,
+  appUrl,
   isProduction,
   port: Number(process.env.APP_PORT || (process.env.PORT && process.env.PORT !== '8080' ? process.env.PORT : 3000)) || 3000,
   authSecret,
@@ -120,15 +145,15 @@ module.exports = Object.freeze({
     bankAccount: process.env.PAY_BANK_ACCOUNT || '00601004849348',
   },
   db: {
-    host: ((primaryDb && primaryDb.host) || process.env.DB_HOST || '127.0.0.1').trim(),
-    port: (primaryDb && primaryDb.port) || Number(process.env.DB_PORT) || (inferredDriver.includes('post') ? 5432 : 3306),
-    user: ((primaryDb && primaryDb.user) || process.env.DB_USERNAME || process.env.DB_USER || 'root').trim(),
+    host: ((primaryDb && primaryDb.host) || dbHost || '127.0.0.1').trim(),
+    port: (primaryDb && primaryDb.port) || Number(dbPortRaw) || (inferredDriver === 'postgres' ? 5432 : 3306),
+    user: ((primaryDb && primaryDb.user) || process.env.DB_USERNAME || process.env.DB_USER || defaultDbUser).trim(),
     password: primaryDb && primaryDb.password !== undefined && primaryDb.password !== ''
       ? primaryDb.password
       : (process.env.DB_PASSWORD || ''),
     name: dbName,
     ssl: resolvedSsl,
-    pgbouncer: Boolean(primaryDb && primaryDb.pgbouncer),
+    pgbouncer: Boolean((primaryDb && primaryDb.pgbouncer) || (inferredDriver === 'postgres' && Number(dbPortRaw) === 6543)),
   },
   directDb: directFromUrl ? {
     host: directFromUrl.host,
@@ -149,6 +174,8 @@ module.exports = Object.freeze({
     anonKey: (process.env.SUPABASE_ANON_KEY || '').trim(),
     serviceRoleKey: (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
   },
+  groqApiKey: (process.env.GROQ_API_KEY || '').trim(),
+  groqModel: (process.env.GROQ_MODEL || 'llama-3.3-70b-versatile').trim(),
   maxBodyBytes: 100 * 1024,
   rateLimit: { windowMs: 60 * 1000, max: Number(process.env.RATE_LIMIT_MAX) || 120 },
   otp: {

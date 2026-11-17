@@ -21,6 +21,7 @@ module.exports = (adminAuth) => ({
     return { success: true };
   },
   me: (ctx) => ({
+    authenticated: true,
     admin: {
       id: ctx.admin.id,
       name: ctx.admin.name,

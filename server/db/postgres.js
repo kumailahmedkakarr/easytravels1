@@ -54,16 +54,16 @@ function wrap(err) {
   if (code === '40001' || code === '40P01') {
     return new SerializationFailureError(err.message, meta);
   }
-  if (code === '22001' || code === '22P02' || code === '23502' || code === '23503' || code === '23514') {
+  if (code === '22001' || code === '22P02' || code === '23502' || code === '23503' || code === '23514' || code === '42501') {
     return new DatabaseConstraintError(err.message, meta);
   }
-  if (code === '42P01' || code === '42703' || code === '42883') {
+  if (code === '42P01' || code === '42703' || code === '42883' || code === '42804') {
     return new DatabaseSchemaError(err.message, meta);
   }
   if (
     /^08/.test(code) ||
-    ['57P01', '57P02', '57P03', '57014', 'ECONNRESET', 'ECONNREFUSED', 'ECONNABORTED', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'EPIPE'].includes(code) ||
-    /timeout|connection terminated|read timeout|connect ETIMEDOUT/i.test(msg)
+    ['28P01', '28000', '3D000', 'XX000', '57P01', '57P02', '57P03', '57014', 'ECONNRESET', 'ECONNREFUSED', 'ECONNABORTED', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'EPIPE'].includes(code) ||
+    /timeout|connection terminated|read timeout|connect ETIMEDOUT|tenant or user not found|password authentication failed/i.test(msg)
   ) {
     return new DatabaseUnavailableError(err.message, meta);
   }
@@ -86,7 +86,26 @@ function isTransientReadError(err) {
 
 function toPgSql(sql) {
   let idx = 0;
-  return sql.replace(/\?/g, () => `$${++idx}`);
+  let out = '';
+  let inSingleQuote = false;
+  for (let i = 0; i < sql.length; i += 1) {
+    const ch = sql[i];
+    if (ch === "'") {
+      if (inSingleQuote && sql[i + 1] === "'") {
+        out += "''";
+        i += 1;
+        continue;
+      }
+      inSingleQuote = !inSingleQuote;
+      out += ch;
+    } else if (ch === '?' && !inSingleQuote) {
+      idx += 1;
+      out += `$${idx}`;
+    } else {
+      out += ch;
+    }
+  }
+  return out;
 }
 
 function buildPgPoolConfig(connCfg, { isDirect = false } = {}) {
@@ -293,4 +312,4 @@ function createPostgres(cfg, { PoolClass = null, autoMigrate = null } = {}) {
   };
 }
 
-module.exports = { createPostgres, buildPgPoolConfig, toPgSql };
+module.exports = { createPostgres, buildPgPoolConfig, toPgSql, mapPgError: wrap };

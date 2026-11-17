@@ -9,6 +9,7 @@ const { isPast, todayPk } = require('../utils/dates');
 const { isCustomerOwner, canDownloadTicket, sanitizePublicBookingSummary, isValidPkPhone } = require('../utils/ticket-security');
 const logger = require('../utils/logger');
 const { cacheFor, invalidateCacheFor } = require('../utils/cache');
+const { parseCookies, isSecureRequest, verifyPassword: safeVerifyPassword } = require('../services/admin-auth.service');
 const {
   DEFAULT_BUS_TYPES,
   DEFAULT_COMPANIES,
@@ -31,8 +32,36 @@ let currentTicketAccess = null;
 const b64 = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
 const sign = (body) => crypto.createHmac('sha256', config.authSecret).update(body).digest('base64url');
 
+const CUSTOMER_COOKIE_NAME = 'et_customer_session';
+const CUSTOMER_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function buildCustomerCookie(token, req, maxAgeSeconds = Math.floor(CUSTOMER_TOKEN_TTL_MS / 1000)) {
+  const parts = [
+    `${CUSTOMER_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${maxAgeSeconds}`,
+  ];
+  if (isSecureRequest(req)) parts.push('Secure');
+  return parts.join('; ');
+}
+
+function buildClearCustomerCookie(req) {
+  const parts = [
+    `${CUSTOMER_COOKIE_NAME}=`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=0',
+    'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+  ];
+  if (isSecureRequest(req)) parts.push('Secure');
+  return parts.join('; ');
+}
+
 function issueCustomerToken(user) {
-  const body = b64({ sub: user.id, role: 'customer', email: user.email, name: user.name, exp: Date.now() + 7 * 24 * 60 * 60 * 1000 });
+  const body = b64({ sub: user.id, role: 'customer', email: user.email, name: user.name, exp: Date.now() + CUSTOMER_TOKEN_TTL_MS });
   return `${body}.${sign(body)}`;
 }
 
@@ -51,9 +80,12 @@ function verifyCustomerToken(token) {
 }
 
 async function resolveAuthUser(ctx) {
-  const header = ctx.req.headers.authorization || '';
-  if (!header.startsWith('Bearer ')) return null;
-  const payload = verifyCustomerToken(header.slice(7));
+  const header = (ctx && ctx.req && ctx.req.headers && ctx.req.headers.authorization) || '';
+  const bearerToken = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  const cookies = parseCookies(ctx && ctx.req && ctx.req.headers && ctx.req.headers.cookie);
+  const rawToken = bearerToken || cookies[CUSTOMER_COOKIE_NAME] || '';
+  if (!rawToken) return null;
+  const payload = verifyCustomerToken(rawToken);
   if (!payload) return null;
 
   if (currentStore && typeof currentStore.findUserById === 'function') {
@@ -61,11 +93,18 @@ async function resolveAuthUser(ctx) {
     if (!user && payload.email && typeof currentStore.findUserByEmail === 'function') {
       user = await currentStore.findUserByEmail(payload.email);
     }
-    return user || null;
+    if (!user) return null;
+    const statusLower = String(user.status || 'Active').toLowerCase();
+    if (statusLower === 'suspended' || statusLower === 'archived') return null;
+    return user;
   }
 
   const memUser = users.find((u) => u.id === payload.sub);
-  if (memUser) return memUser;
+  if (memUser) {
+    const statusLower = String(memUser.status || 'Active').toLowerCase();
+    if (statusLower === 'suspended' || statusLower === 'archived') return null;
+    return memUser;
+  }
   const safeId = String(payload.sub || '').length <= 36 ? payload.sub : `usr-${crypto.createHash('sha256').update(String(payload.sub)).digest('hex').slice(0, 24)}`;
   return { id: safeId, email: payload.email, name: payload.name, role: 'customer' };
 }
@@ -1209,6 +1248,7 @@ const controller = {
 
   // POST /api/cars/book
   async bookCar(ctx) {
+    const body = ctx.body && typeof ctx.body === 'object' ? ctx.body : {};
     const {
       carId,
       carType,
@@ -1226,22 +1266,38 @@ const controller = {
       passengerPhone,
       paymentMethod,
       transactionId,
-    } = ctx.body || {};
+    } = body;
 
     const { cars } = await getLiveCatalog();
     const car = cars.find((c) => c.car_id === carId || c.model === carId || c.model === carType) || cars[0] || CARS[0];
+    if (!car || (car.status && car.status !== 'Active') || car.available === false) {
+      throw badRequest('Selected vehicle is currently unavailable for booking');
+    }
     const carModelName = car.model;
 
     const rawRoute = route || (to ? `${from || 'Quetta'} - ${to}` : 'Quetta - Khuzdar');
-    const isSukkur = rawRoute.toLowerCase().includes('sukkur');
+    const isSukkur = String(rawRoute).toLowerCase().includes('sukkur');
     const selectedRoute = isSukkur ? 'Quetta ⇄ Sukkur' : 'Quetta ⇄ Khuzdar';
-    const date = travelDate || startDate || todayPk();
+
+    const rawDate = travelDate || startDate;
+    let date;
+    if (rawDate === undefined || rawDate === null || String(rawDate).trim() === '') {
+      date = todayPk();
+    } else {
+      date = String(rawDate).trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        throw badRequest('Invalid travelDate format. Expected YYYY-MM-DD.');
+      }
+      if (isPast(date)) {
+        throw badRequest('Travel date cannot be in the past.');
+      }
+    }
 
     let seatList = [];
     if (isCompleteCar || seatType === 'complete') {
       seatList = [1, 2, 3, 4];
     } else if (Array.isArray(requestedSeats) && requestedSeats.length > 0) {
-      seatList = requestedSeats.map(Number).filter((n) => n >= 1 && n <= 4);
+      seatList = [...new Set(requestedSeats.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 4))];
     } else if (seatType === 'front') {
       seatList = [1];
     } else {
@@ -1288,6 +1344,13 @@ const controller = {
     }
     const finalCarPhone = suppliedPhone || '0300-1234567';
 
+    const headerIdemp = ctx.req && ctx.req.headers ? ctx.req.headers['idempotency-key'] : null;
+    const rawIdemp = headerIdemp || body.idempotencyKey || '';
+    const cleanIdempKey = String(rawIdemp || '').trim() || null;
+    if (cleanIdempKey && cleanIdempKey.length > 80) {
+      throw badRequest('Idempotency-Key must be 80 characters or fewer');
+    }
+
     let passengerList = [];
     if (Array.isArray(passengers) && passengers.length > 0) {
       passengerList = passengers;
@@ -1310,6 +1373,7 @@ const controller = {
       booking_ref: bookingRef,
       ticketNumber,
       ticket_number: ticketNumber,
+      idempotencyKey: cleanIdempKey,
       type: 'car',
       booking_type: 'car',
       status: 'Pending Verification',
@@ -1340,9 +1404,11 @@ const controller = {
       passengers: passengerList,
       paymentMethod: paymentMethod || 'EasyPaisa',
       payment_method: paymentMethod || 'EasyPaisa',
-      transactionId: transactionId || null,
-      transaction_id: transactionId || null,
+      transactionId: transactionId ? String(transactionId).trim() : null,
+      transaction_id: transactionId ? String(transactionId).trim() : null,
       amount: { base: totalFare, serviceFee: 0, total: totalFare },
+      base_amount: totalFare,
+      service_fee: 0,
       totalAmount: totalFare,
       total_amount: totalFare,
       luggageAllowance: 'One luggage item per passenger',
@@ -1366,23 +1432,62 @@ const controller = {
       ],
     };
 
-    if (currentStore && currentStore.createBooking) {
-      await currentStore.createBooking({ booking: bookingRecord, slotKey });
-    } else {
-      portalBookings.unshift(bookingRecord);
+    let savedBooking;
+    try {
+      if (currentStore && currentStore.createBooking) {
+        savedBooking = await currentStore.createBooking({
+          booking: bookingRecord,
+          slotKey,
+          requesterUserId: authUser ? String(authUser.id) : null,
+          idempotencyKey: cleanIdempKey,
+        });
+      } else {
+        if (cleanIdempKey) {
+          const hit = portalBookings.find((b) => b.idempotencyKey && b.idempotencyKey.toLowerCase() === cleanIdempKey.toLowerCase());
+          if (hit) {
+            savedBooking = { ...hit };
+            Object.defineProperty(savedBooking, '_idempotentReplay', { value: true, enumerable: false, configurable: true });
+          }
+        }
+        if (!savedBooking) {
+          portalBookings.unshift(bookingRecord);
+          savedBooking = bookingRecord;
+        }
+      }
+    } catch (err) {
+      logger.error('POST /api/cars/book failed', {
+        carId: car.car_id,
+        travelDate: date,
+        seatCount: seatList.length,
+        status: err && err.status ? err.status : 500,
+        code: err && err.code ? err.code : null,
+        constraint: err && err.constraint ? err.constraint : null,
+      });
+      if (err instanceof DuplicateKeyError) {
+        throw conflict('One or more selected seats were just reserved by another passenger');
+      }
+      if (err instanceof HttpError || err instanceof DatabaseUnavailableError || err instanceof DatabaseSchemaError) {
+        throw err;
+      }
+      throw new HttpError(500, 'Unable to save car booking right now. Please try again shortly.');
     }
 
+    const finalRef = savedBooking.id || savedBooking.booking_ref || bookingRef;
+    const finalTicket = savedBooking.ticketNumber || savedBooking.ticket_number || ticketNumber;
+    const finalStatus = savedBooking.status || 'Pending Verification';
+
     return {
-      status: 201,
+      status: savedBooking._idempotentReplay ? 200 : 201,
       body: {
-        bookingRef,
-        ticketNumber,
-        totalAmount: totalFare,
-        status: 'Pending Verification',
-        booking_status: 'Pending Verification',
-        paymentVerified: false,
-        downloadable: false,
-        seats: seatList,
+        bookingRef: finalRef,
+        ticketNumber: finalTicket,
+        totalAmount: savedBooking.totalAmount || totalFare,
+        status: finalStatus,
+        booking_status: finalStatus,
+        paymentVerified: Boolean(savedBooking.paymentVerified),
+        downloadable: canDownloadTicket(savedBooking),
+        idempotentReplay: Boolean(savedBooking._idempotentReplay),
+        seats: savedBooking.seats || seatList,
         carModel: carModelName,
         route: selectedRoute,
         travelDate: date,
@@ -1391,7 +1496,7 @@ const controller = {
         destinationCity: isSukkur ? 'Sukkur' : 'Khuzdar',
         luggageAllowance: 'One luggage item per passenger',
         paymentMethod: paymentMethod || 'EasyPaisa',
-        transactionId: transactionId || null,
+        transactionId: bookingRecord.transactionId,
       },
     };
   },
@@ -1577,6 +1682,9 @@ const controller = {
     }
 
     const token = issueCustomerToken(createdUser);
+    if (ctx.res && typeof ctx.res.setHeader === 'function') {
+      ctx.res.setHeader('Set-Cookie', buildCustomerCookie(token, ctx.req));
+    }
     return {
       status: 201,
       body: {
@@ -1610,22 +1718,24 @@ const controller = {
           actorType: 'customer',
           actorId: emailClean,
           details: { reason: 'user_not_found' },
-        });
+        }).catch(() => {});
       }
       throw unauthorized('Incorrect email or password');
     }
 
-    const [salt, hash] = String(user.passwordHash || '').split(':');
-    const candidate = salt ? crypto.scryptSync(String(password), salt, 64) : Buffer.alloc(0);
-    const expected = hash ? Buffer.from(hash, 'hex') : Buffer.alloc(0);
-    if (!salt || !hash || candidate.length !== expected.length || !crypto.timingSafeEqual(candidate, expected)) {
+    const userStatus = String(user.status || 'Active').toLowerCase();
+    if (userStatus === 'suspended' || userStatus === 'archived') {
+      throw forbidden('Your passenger account is currently inactive. Please contact support.');
+    }
+
+    if (!safeVerifyPassword(String(password), user.passwordHash)) {
       if (currentTicketAccess) {
         await currentTicketAccess.recordAudit({
           eventType: 'AUTH_LOGIN_FAILED',
           actorType: 'customer',
           actorId: emailClean,
           details: { reason: 'bad_password' },
-        });
+        }).catch(() => {});
       }
       throw unauthorized('Incorrect email or password');
     }
@@ -1636,10 +1746,13 @@ const controller = {
         actorType: 'customer',
         actorId: emailClean,
         details: { userId: user.id },
-      });
+      }).catch(() => {});
     }
 
     const token = issueCustomerToken(user);
+    if (ctx.res && typeof ctx.res.setHeader === 'function') {
+      ctx.res.setHeader('Set-Cookie', buildCustomerCookie(token, ctx.req));
+    }
     return {
       token,
       user: {
@@ -1651,6 +1764,31 @@ const controller = {
         currentAddress: user.currentAddress || '',
       },
     };
+  },
+
+  // GET /api/auth/me
+  async me(ctx) {
+    const user = await resolveAuthUser(ctx);
+    if (!user) throw unauthorized('Not signed in');
+    return {
+      authenticated: true,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone || '',
+        cnic: user.cnic || '',
+        currentAddress: user.currentAddress || '',
+      },
+    };
+  },
+
+  // POST /api/auth/logout
+  async logout(ctx) {
+    if (ctx && ctx.res && typeof ctx.res.setHeader === 'function') {
+      ctx.res.setHeader('Set-Cookie', buildClearCustomerCookie(ctx.req));
+    }
+    return { success: true };
   },
 
   resolveAuthUser,

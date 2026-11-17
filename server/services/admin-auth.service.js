@@ -15,9 +15,13 @@ function hashPassword(password) {
 function verifyPassword(password, stored) {
   const [salt, hash] = String(stored || '').split(':');
   if (!salt || !hash) return false;
-  const candidate = crypto.scryptSync(password, salt, 64);
-  const expected = Buffer.from(hash, 'hex');
-  return candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected);
+  try {
+    const candidate = crypto.scryptSync(String(password || ''), salt, 64);
+    const expected = Buffer.from(hash, 'hex');
+    return expected.length === candidate.length && crypto.timingSafeEqual(candidate, expected);
+  } catch {
+    return false;
+  }
 }
 
 const b64 = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
@@ -66,6 +70,7 @@ function parseCookies(cookieHeader) {
 function isSecureRequest(req) {
   const proto = String((req && req.headers && req.headers['x-forwarded-proto']) || '').split(',')[0].trim().toLowerCase();
   if (proto === 'https') return true;
+  if (proto === 'http') return false;
   if (req && req.socket && req.socket.encrypted) return true;
   const host = String((req && req.headers && req.headers.host) || '').toLowerCase();
   if (config.isProduction && host && !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) return true;
@@ -432,8 +437,10 @@ module.exports = {
   createAdminAuthService,
   readToken,
   hashPassword,
+  verifyPassword,
   ADMIN_COOKIE_NAME,
   parseCookies,
+  isSecureRequest,
   buildAdminCookie,
   buildClearAdminCookie,
 };
