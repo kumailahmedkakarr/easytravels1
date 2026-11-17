@@ -4,7 +4,6 @@
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => `PKR ${Number(n || 0).toLocaleString()}`;
-const TOKEN = 'et.admin.token';
 const ADMIN_ME = 'et.admin.me';
 
 const TABS = [
@@ -16,6 +15,7 @@ const TABS = [
   { id: 'Schedules', label: 'Schedules', icon: 'fa-calendar-days', perms: ['view_schedules', 'manage_schedules'] },
   { id: 'Terminals', label: 'Terminals', icon: 'fa-location-dot', perms: ['view_companies', 'view_schedules', 'manage_companies', 'manage_schedules'] },
   { id: 'Bookings', label: 'Bookings', icon: 'fa-ticket', perms: ['view_bookings'] },
+  { id: 'Users', label: 'Registered Users', icon: 'fa-users', perms: ['view_bookings', 'manage_staff'] },
   { id: 'Manifest', label: 'Manifest', icon: 'fa-clipboard-list', perms: ['view_bookings'] },
   { id: 'Payments', label: 'Payments', icon: 'fa-money-check-dollar', perms: ['view_payments'] },
   { id: 'Reports', label: 'Reports', icon: 'fa-chart-pie', perms: ['view_reports'] },
@@ -67,8 +67,7 @@ let selectedLayoutDraft = null;
 let activeBuilderDeck = 'main';
 let activeSeatSelection = null;
 
-const getToken = () => { try { return sessionStorage.getItem(TOKEN); } catch { return null; } };
-const setToken = (t) => { try { t ? sessionStorage.setItem(TOKEN, t) : sessionStorage.removeItem(TOKEN); } catch { /* ignore */ } };
+try { sessionStorage.removeItem('et.admin.token'); } catch { /* ignore */ }
 const getStoredAdmin = () => { try { return JSON.parse(sessionStorage.getItem(ADMIN_ME) || 'null'); } catch { return null; } };
 const setStoredAdmin = (a) => { try { a ? sessionStorage.setItem(ADMIN_ME, JSON.stringify(a)) : sessionStorage.removeItem(ADMIN_ME); } catch { /* ignore */ } };
 
@@ -117,18 +116,41 @@ function resetAdminCaches(keys = null) {
   keys.forEach((k) => { delete adminCacheAt[k]; });
 }
 
+async function verifySessionAlive() {
+  try {
+    const res = await fetch(`${API_BASE}/admin/me`, {
+      method: 'GET',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    });
+    return res.status !== 401;
+  } catch {
+    return true;
+  }
+}
+
 async function call(method, path, body) {
-  const headers = { 'Content-Type': 'application/json' };
-  if (getToken()) headers.Authorization = `Bearer ${getToken()}`;
+  const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
   const res = await fetch(`${API_BASE}${path}`, {
     method,
     headers,
+    credentials: 'include',
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && path !== '/admin/login') {
-    signOut();
-    throw new Error('Please sign in again');
+  if (res.status === 401 && path !== '/admin/login' && path !== '/admin/logout') {
+    if (path === '/admin/me') {
+      const err = new Error(data.error || 'Please sign in again');
+      err.status = 401;
+      throw err;
+    }
+    const stillValid = await verifySessionAlive();
+    if (!stillValid) {
+      signOut();
+      const err = new Error('Your session has expired. Please sign in again.');
+      err.status = 401;
+      throw err;
+    }
   }
   if (!res.ok) {
     const err = new Error(data.error || 'Request failed');
@@ -143,7 +165,7 @@ async function call(method, path, body) {
 }
 
 function signOut() {
-  setToken(null);
+  try { sessionStorage.removeItem('et.admin.token'); } catch { /* ignore */ }
   setStoredAdmin(null);
   currentAdmin = null;
   resetAdminCaches();
@@ -233,7 +255,7 @@ function compressImageFile(file, maxDim = 360) {
   });
 }
 
-// Authentication
+// Authentication (HttpOnly session cookie)
 $('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const err = $('login-error');
@@ -243,18 +265,20 @@ $('login-form').addEventListener('submit', async (e) => {
       email: $('email').value,
       password: $('password').value,
     });
-    setToken(res.token);
     currentAdmin = res.admin;
     setStoredAdmin(currentAdmin);
     $('password').value = '';
-    start();
+    await start();
   } catch (ex) {
     err.textContent = ex.message;
     err.classList.remove('hidden');
   }
 });
 
-$('logout').addEventListener('click', signOut);
+$('logout').addEventListener('click', async () => {
+  await call('POST', '/admin/logout').catch(() => {});
+  signOut();
+});
 
 function paintTabs() {
   const visibleTabs = TABS.filter(canSeeTab);
@@ -438,19 +462,31 @@ async function dashboard() {
 
   const cards = stats ? [
     ['Verified Revenue', money(stats.totalRevenue), 'fa-coins', 'text-[#D6A638]', 'bg-amber-50'],
+    ['Registered Users', stats.totalUsers || 0, 'fa-users', 'text-[#123B70]', 'bg-blue-50'],
     ['Total Bookings', stats.totalBookings || 0, 'fa-ticket', 'text-[#123B70]', 'bg-blue-50'],
-    ['Pending Verification', stats.pendingVerification || 0, 'fa-clock', 'text-amber-600', 'bg-amber-50'],
-    ['Active Companies', `${stats.activeCompanies || 0} / ${stats.totalCompanies || 0}`, 'fa-building', 'text-[#071B3A]', 'bg-slate-100'],
-    ["Today's Departures", stats.todaysDepartures || 0, 'fa-bus', 'text-emerald-600', 'bg-emerald-50'],
-    ['Seats Available / Occupied', `${stats.availableSeatsCount || 0} / ${stats.occupiedSeatsCount || 0}`, 'fa-couch', 'text-[#123B70]', 'bg-blue-50'],
+    ['Confirmed Bookings', stats.confirmedBookings || 0, 'fa-circle-check', 'text-emerald-600', 'bg-emerald-50'],
+    ['Pending Bookings', stats.pendingBookings ?? stats.pendingVerification ?? 0, 'fa-clock', 'text-amber-600', 'bg-amber-50'],
+    ['Cancelled / Rejected', stats.cancelledBookings || 0, 'fa-ban', 'text-rose-600', 'bg-rose-50'],
+    ['Companies (Active / Total)', `${stats.activeCompanies || 0} / ${stats.totalCompanies || 0}`, 'fa-building', 'text-[#071B3A]', 'bg-slate-100'],
+    ['Total Routes', stats.totalRoutes || 0, 'fa-route', 'text-[#123B70]', 'bg-blue-50'],
+    ['Available Buses', `${stats.activeBuses || 0} / ${stats.totalBuses || 0}`, 'fa-bus', 'text-emerald-600', 'bg-emerald-50'],
+    ['Seats Avail / Occupied', `${stats.availableSeatsCount || 0} / ${stats.occupiedSeatsCount || 0}`, 'fa-couch', 'text-[#123B70]', 'bg-blue-50'],
   ] : [];
 
   const weekRev = stats ? (stats.daily || []).reduce((s, d) => s + (d.revenue || 0), 0) : 0;
   const compPerf = stats && Array.isArray(stats.companyPerformance) ? stats.companyPerformance : [];
 
   $('view').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div>
+        <h3 class="text-sm font-extrabold text-[#071B3A]">Live Database Metrics</h3>
+        <p class="text-xs text-slate-500">All figures queried directly from the persistent database</p>
+      </div>
+      <button type="button" id="btn-verify-db" class="btn-ghost text-xs"><i class="fa-solid fa-database text-[#123B70]"></i>Verify Database Health</button>
+    </div>
+
     ${statsFailed ? `<div class="card p-5 mb-5">${widgetErrorHtml(statsOutcome.reason && statsOutcome.reason.message, 'btn-retry-stats')}</div>` : `
-      <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-5">
+      <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 mb-5">
         ${cards.map(([t, v, i, c, bg]) => `
           <div class="card p-4 flex flex-col justify-between">
             <div class="flex items-center justify-between gap-2">
@@ -515,6 +551,77 @@ async function dashboard() {
 
   $('btn-retry-stats')?.addEventListener('click', () => load());
   $('btn-retry-bookings')?.addEventListener('click', () => load());
+  $('btn-verify-db')?.addEventListener('click', async () => {
+    try {
+      const { health } = await call('GET', '/admin/db-verify');
+      const counts = health.tableCounts || {};
+      openModal(
+        'Database Verification Report',
+        `<div class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div><span class="text-slate-500 block">Connection</span><strong class="${health.connected ? 'text-emerald-700' : 'text-rose-700'}">${health.connected ? 'Connected' : 'Error'}</strong></div>
+            <div><span class="text-slate-500 block">Driver / Latency</span><strong>${esc(health.driver || 'unknown')} · ${health.latencyMs || 0}ms</strong></div>
+            <div><span class="text-slate-500 block">Database Name</span><strong class="font-mono">${esc(health.databaseName || '-')}</strong></div>
+            <div><span class="text-slate-500 block">Read / Write Probe</span><strong>${health.readOk ? 'Read OK' : 'Read Fail'} · ${health.writeOk ? 'Write OK' : 'Write Fail'}</strong></div>
+          </div>
+          ${health.missingTables && health.missingTables.length
+            ? `<div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold">Missing tables: ${esc(health.missingTables.join(', '))}</div>`
+            : '<div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">All required tables verified cleanly.</div>'}
+          <div class="max-h-56 overflow-y-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-xs">
+              <thead><tr class="bg-slate-50 text-slate-500 border-b"><th class="p-2 text-left">Table</th><th class="p-2 text-right">Rows</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">${Object.entries(counts).map(([tbl, n]) => `<tr><td class="p-2 font-mono">${esc(tbl)}</td><td class="p-2 text-right font-bold tabular-nums">${Number(n || 0)}</td></tr>`).join('')}</tbody>
+            </table>
+          </div>
+        </div>`,
+        'max-w-lg',
+      );
+    } catch (ex) {
+      showToast(ex.message || 'Database verification failed', true);
+    }
+  });
+}
+
+// ---------- Registered Users ----------
+let userSearchQuery = '';
+async function usersTab() {
+  const { users = [] } = await call('GET', `/admin/users?q=${encodeURIComponent(userSearchQuery)}`);
+  $('view').innerHTML = `
+    <div class="card p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="font-extrabold text-base text-[#071B3A]">Registered Passenger Accounts</h2>
+          <p class="text-xs text-slate-500">Showing ${users.length} persisted user account(s) from the database</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="usr-search" class="in !w-64" placeholder="Search name, email, phone, CNIC..." value="${esc(userSearchQuery)}">
+          <button id="usr-search-btn" type="button" class="btn text-xs">Search</button>
+        </div>
+      </div>
+      ${table(
+        ['ID', 'Full Name', 'Email', 'Phone', 'CNIC', 'Address', 'Status', 'Registered'],
+        users.map((u) => `<tr>
+          <td class="p-3 font-mono text-[11px] text-slate-500">${esc(u.id)}</td>
+          <td class="p-3 font-extrabold text-[#071B3A]">${esc(u.name)}</td>
+          <td class="p-3 font-mono">${esc(u.email)}</td>
+          <td class="p-3 font-mono">${esc(u.phone)}</td>
+          <td class="p-3 font-mono">${esc(u.cnic || '-')}</td>
+          <td class="p-3 max-w-xs truncate">${esc(u.currentAddress || '-')}</td>
+          <td class="p-3">${pill(u.status || 'Active')}</td>
+          <td class="p-3 text-slate-500 whitespace-nowrap">${esc((u.createdAt || '').slice(0, 16).replace('T', ' '))}</td>
+        </tr>`),
+        'No registered users found.',
+      )}
+    </div>
+  `;
+  const runSearch = () => {
+    userSearchQuery = ($('usr-search') && $('usr-search').value) || '';
+    usersTab();
+  };
+  $('usr-search-btn')?.addEventListener('click', runSearch);
+  $('usr-search')?.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') { ev.preventDefault(); runSearch(); }
+  });
 }
 
 // ---------- Bookings ----------
@@ -2964,6 +3071,7 @@ const views = {
   Schedules: schedulesTab,
   Terminals: terminalsTab,
   Bookings: bookingsTab,
+  Users: usersTab,
   Manifest: manifestTab,
   Payments: paymentsTab,
   Reports: reportsTab,
@@ -3005,12 +3113,29 @@ async function start() {
     $('panel').classList.remove('hidden');
     updateHeader();
     load();
-  } catch {
-    signOut();
+  } catch (err) {
+    if (err && err.status === 401) {
+      signOut();
+      return;
+    }
+    const cached = getStoredAdmin();
+    if (cached) {
+      currentAdmin = cached;
+      $('login').classList.add('hidden');
+      $('panel').classList.remove('hidden');
+      updateHeader();
+      paintTabs();
+      $('view').innerHTML = `<div class="card p-8 text-center space-y-3">
+        <div class="text-sm font-bold text-rose-600">${esc((err && err.message) || 'Temporary server error while verifying session. Your session was preserved.')}</div>
+        <button type="button" id="btn-retry-session" class="btn-ghost text-xs"><i class="fa-solid fa-rotate-right"></i>Retry Connection</button>
+      </div>`;
+      $('btn-retry-session')?.addEventListener('click', () => start());
+    } else {
+      $('panel').classList.add('hidden');
+      $('login').classList.remove('hidden');
+    }
   }
 }
 
-if (getToken()) {
-  currentAdmin = getStoredAdmin();
-  start();
-}
+currentAdmin = getStoredAdmin();
+start();

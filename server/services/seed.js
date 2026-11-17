@@ -1,9 +1,29 @@
 'use strict';
 
+const crypto = require('crypto');
 const config = require('../config');
 
-/** Sample bookings so the admin panel is not empty while testing (only when the store is empty). */
+/** Sample bookings & demo customer so local dev/testing works cleanly (runs only when store is initialized & seedDemo is enabled). */
 async function seedDemoBookings(store) {
+  if (typeof store.findUserByEmail === 'function' && typeof store.createUser === 'function') {
+    const existingDemo = await store.findUserByEmail('ahmed@easetraveling.pk').catch(() => null);
+    if (!existingDemo) {
+      const salt = crypto.randomBytes(16).toString('hex');
+      const passwordHash = `${salt}:${crypto.scryptSync('Pakistan@123', salt, 64).toString('hex')}`;
+      await store.createUser({
+        id: 'usr-demo-1',
+        name: 'Ahmed Khan',
+        email: 'ahmed@easetraveling.pk',
+        passwordHash,
+        phone: '0300-0000123',
+        cnic: '42101-9999999-1',
+        currentAddress: 'Gulshan-e-Iqbal, Karachi',
+        createdAt: new Date().toISOString(),
+      }).catch(() => {});
+    }
+  }
+
+  if (typeof store.countBookings !== 'function') return;
   if (await store.countBookings() > 0) return;
 
   const sample = (id, op, opId, from, to, date, time, classLabel, seats, total, name, phone, city, created) => ({

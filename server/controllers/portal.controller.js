@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const config = require('../config');
 const { HttpError, badRequest, unauthorized, notFound, conflict, forbidden } = require('../utils/errors');
+const { DuplicateKeyError, DatabaseUnavailableError, DatabaseSchemaError } = require('../db/errors');
 const { phoneKey } = require('../utils/phone');
 const { isPast, todayPk } = require('../utils/dates');
 const { isCustomerOwner, canDownloadTicket, sanitizePublicBookingSummary, isValidPkPhone } = require('../utils/ticket-security');
@@ -49,32 +50,22 @@ function verifyCustomerToken(token) {
   }
 }
 
-function getAuthUser(ctx) {
-  const header = ctx.req.headers.authorization || '';
-  if (!header.startsWith('Bearer ')) return null;
-  const payload = verifyCustomerToken(header.slice(7));
-  if (!payload) return null;
-  return users.find((u) => u.id === payload.sub) || payload;
-}
-
 async function resolveAuthUser(ctx) {
   const header = ctx.req.headers.authorization || '';
   if (!header.startsWith('Bearer ')) return null;
   const payload = verifyCustomerToken(header.slice(7));
   if (!payload) return null;
-  let user = users.find((u) => u.id === payload.sub);
-  if (!user && currentStore && typeof currentStore.findUserById === 'function') {
-    try {
-      user = await currentStore.findUserById(payload.sub);
-      if (!user && payload.email && typeof currentStore.findUserByEmail === 'function') {
-        user = await currentStore.findUserByEmail(payload.email);
-      }
-      if (user && !users.some((u) => u.id === user.id)) users.push(user);
-    } catch {
-      user = null;
+
+  if (currentStore && typeof currentStore.findUserById === 'function') {
+    let user = await currentStore.findUserById(payload.sub);
+    if (!user && payload.email && typeof currentStore.findUserByEmail === 'function') {
+      user = await currentStore.findUserByEmail(payload.email);
     }
+    return user || null;
   }
-  if (user) return user;
+
+  const memUser = users.find((u) => u.id === payload.sub);
+  if (memUser) return memUser;
   const safeId = String(payload.sub || '').length <= 36 ? payload.sub : `usr-${crypto.createHash('sha256').update(String(payload.sub)).digest('hex').slice(0, 24)}`;
   return { id: safeId, email: payload.email, name: payload.name, role: 'customer' };
 }
@@ -105,7 +96,7 @@ const BUS_FACILITIES = [
 
 const SCHEDULES = DEFAULT_SCHEDULES.map((s) => ({ ...s, facilities: BUS_FACILITIES }));
 
-// Seed default demo user for instant customer testing
+// Seed default demo user for standalone unit tests when no store is attached
 const demoSalt = crypto.randomBytes(16).toString('hex');
 const demoHash = `${demoSalt}:${crypto.scryptSync('Pakistan@123', demoSalt, 64).toString('hex')}`;
 const demoUser = {
@@ -113,7 +104,7 @@ const demoUser = {
   name: 'Ahmed Khan',
   email: 'ahmed@easetraveling.pk',
   passwordHash: demoHash,
-  phone: '0300-1234567',
+  phone: '0300-0000123',
   cnic: '12345-1234567-1',
   currentAddress: 'Gulshan-e-Iqbal, Karachi',
   createdAt: new Date().toISOString(),
@@ -256,32 +247,23 @@ async function buildSeatMap(schedule, currentUserId, travelDate, bus = null, exp
   const slotKey = `bus_${schedule.schedule_id}_${dateKey}`;
   const layout = explicitLayout || (await resolveSeatLayoutForSchedule(schedule, bus));
 
-  // Read locks from store or map
+  // Read locks strictly from active store when present, or RAM map in storeless mode
   let activeLocks = [];
-  if (currentStore && currentStore.getSeatLocks) {
-    try {
-      activeLocks = await currentStore.getSeatLocks(schedule.schedule_id);
-    } catch {
-      activeLocks = [];
-    }
+  if (currentStore && typeof currentStore.getSeatLocks === 'function') {
+    activeLocks = await currentStore.getSeatLocks(schedule.schedule_id);
   }
 
-  // Read already booked seats from slot + active store bookings
+  // Read already booked seats from active store (or RAM bookings only when storeless)
   const bookedSeatSet = new Set();
-  try {
-    if (currentStore && currentStore.takenSeats) {
-      const slotSeats = await currentStore.takenSeats(slotKey);
-      slotSeats.forEach((s) => bookedSeatSet.add(String(s).trim().toUpperCase()));
-    }
-    if (!currentStore) {
-      for (const b of portalBookings) {
-        if (b.type === 'bus' && b.status !== 'Cancelled' && b.status !== 'Rejected' && b.scheduleId === schedule.schedule_id && (b.date === dateKey || b.travel_date === dateKey) && Array.isArray(b.seats)) {
-          b.seats.forEach((s) => bookedSeatSet.add(String(s).trim().toUpperCase()));
-        }
+  if (currentStore && typeof currentStore.takenSeats === 'function') {
+    const slotSeats = await currentStore.takenSeats(slotKey);
+    slotSeats.forEach((s) => bookedSeatSet.add(String(s).trim().toUpperCase()));
+  } else if (!currentStore) {
+    for (const b of portalBookings) {
+      if (b.type === 'bus' && b.status !== 'Cancelled' && b.status !== 'Rejected' && b.scheduleId === schedule.schedule_id && (b.date === dateKey || b.travel_date === dateKey) && Array.isArray(b.seats)) {
+        b.seats.forEach((s) => bookedSeatSet.add(String(s).trim().toUpperCase()));
       }
     }
-  } catch {
-    // ignore
   }
 
   const resolveLockStatus = (seatId, baseStatus) => {
@@ -292,14 +274,14 @@ async function buildSeatMap(schedule, currentUserId, travelDate, bus = null, exp
       return 'Booked';
     }
     const lockKey = `${schedule.schedule_id}|${seatId}`;
-    const storeLock = activeLocks.find((l) => String(l.seatId).toUpperCase() === String(seatId).toUpperCase() || l.lockKey === lockKey);
-    const memLock = seatLocks.get(lockKey);
-    const lock = storeLock || memLock;
+    const lock = currentStore
+      ? activeLocks.find((l) => String(l.seatId).toUpperCase() === String(seatId).toUpperCase() || l.lockKey === lockKey)
+      : seatLocks.get(lockKey);
     if (lock) {
       if (lock.expiresAt > now) {
         return currentUserId && String(lock.userId) === String(currentUserId) ? 'Mine' : 'Held';
       }
-      seatLocks.delete(lockKey);
+      if (!currentStore) seatLocks.delete(lockKey);
     }
     return baseStatus === 'Temporarily Locked' ? 'Held' : (baseStatus || 'Available');
   };
@@ -400,13 +382,6 @@ const controller = {
     invalidateCacheFor(storeInstance);
     currentStore = storeInstance;
     seatLocks.clear();
-    if (storeInstance && storeInstance.findUserByEmail) {
-      storeInstance.findUserByEmail(demoUser.email).then((existing) => {
-        if (!existing && storeInstance.createUser) {
-          storeInstance.createUser(demoUser).catch(() => {});
-        }
-      }).catch(() => {});
-    }
   },
 
   // GET /api/realtime/config (public anon config only; never returns DB credentials or service role keys)
@@ -677,7 +652,7 @@ const controller = {
     const comp = matchCompanyForRecord(schedule, companies);
     const explicitLayout = await resolveSeatLayoutForSchedule(schedule, bus);
 
-    const authUser = getAuthUser(ctx);
+    const authUser = await resolveAuthUser(ctx);
     const map = await buildSeatMap(schedule, authUser ? authUser.id : null, travelDate, bus, explicitLayout);
     return {
       ...map,
@@ -701,7 +676,7 @@ const controller = {
 
   // POST /api/trips/:scheduleId/seats/:seatId/lock
   async lockSeat(ctx) {
-    const authUser = getAuthUser(ctx);
+    const authUser = await resolveAuthUser(ctx);
     if (!authUser) {
       throw unauthorized('Please sign in to select seats');
     }
@@ -709,17 +684,10 @@ const controller = {
     const cleanSeatId = String(seatId || '').trim().toUpperCase();
     const lockKey = `${scheduleId}|${cleanSeatId}`;
     const now = Date.now();
-    const existing = seatLocks.get(lockKey);
-
-    if (existing && existing.expiresAt > now && existing.userId !== authUser.id) {
-      throw conflict('This seat is currently held by another passenger. Please choose another seat.');
-    }
-
     const travelDateRaw = (ctx.query && ctx.query.date) || (ctx.body && ctx.body.date) || '';
     const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(String(travelDateRaw).trim()) ? String(travelDateRaw).trim() : todayPk();
     const slotKey = `bus_${scheduleId}_${dateKey}`;
 
-    // Check configured seat status (Unavailable/Maintenance/Reserved)
     if (currentStore && typeof currentStore.getSchedule === 'function') {
       const sch = await currentStore.getSchedule(scheduleId);
       if (sch) {
@@ -734,19 +702,15 @@ const controller = {
       }
     }
 
-    if (currentStore && currentStore.takenSeats) {
-      try {
+    const expiresAt = now + 10 * 60 * 1000; // 10 minutes
+    if (currentStore) {
+      if (typeof currentStore.takenSeats === 'function') {
         const booked = (await currentStore.takenSeats(slotKey)).map((s) => String(s).trim().toUpperCase());
         if (booked.includes(cleanSeatId)) {
           throw conflict('This seat has already been booked for this departure.');
         }
-      } catch (err) {
-        if (err instanceof HttpError) throw err;
       }
-    }
-
-    if (currentStore && currentStore.getSeatLocks) {
-      try {
+      if (typeof currentStore.getSeatLocks === 'function') {
         const storeLocks = await currentStore.getSeatLocks(scheduleId);
         const clash = storeLocks.find(
           (l) => String(l.seatId).toUpperCase() === cleanSeatId && l.expiresAt > now && String(l.userId) !== String(authUser.id),
@@ -754,20 +718,26 @@ const controller = {
         if (clash) {
           throw conflict('This seat is currently held by another passenger. Please choose another seat.');
         }
-      } catch (err) {
-        if (err instanceof HttpError) throw err;
       }
-    }
-
-    const expiresAt = now + 10 * 60 * 1000; // 10 minutes
-    seatLocks.set(lockKey, { userId: authUser.id, expiresAt });
-
-    if (currentStore && currentStore.lockSeat) {
-      const ok = await currentStore.lockSeat({ lockKey, scheduleId, seatId: cleanSeatId, userId: authUser.id, expiresAt });
-      if (!ok) {
-        seatLocks.delete(lockKey);
+      if (typeof currentStore.lockSeat === 'function') {
+        const ok = await currentStore.lockSeat({
+          lockKey,
+          scheduleId,
+          seatId: cleanSeatId,
+          userId: authUser.id,
+          expiresAt,
+          slotKey,
+        });
+        if (!ok) {
+          throw conflict('This seat is currently held by another passenger. Please choose another seat.');
+        }
+      }
+    } else {
+      const existing = seatLocks.get(lockKey);
+      if (existing && existing.expiresAt > now && String(existing.userId) !== String(authUser.id)) {
         throw conflict('This seat is currently held by another passenger. Please choose another seat.');
       }
+      seatLocks.set(lockKey, { userId: authUser.id, expiresAt });
     }
 
     return {
@@ -780,23 +750,20 @@ const controller = {
 
   // DELETE /api/trips/:scheduleId/seats/:seatId/lock
   async unlockSeat(ctx) {
-    const authUser = getAuthUser(ctx);
+    const authUser = await resolveAuthUser(ctx);
     if (!authUser) {
       throw unauthorized('Authentication required');
     }
     const { scheduleId, seatId } = ctx.params;
     const cleanSeatId = String(seatId || '').trim().toUpperCase();
     const lockKey = `${scheduleId}|${cleanSeatId}`;
-    const existing = seatLocks.get(lockKey);
-    if (existing && existing.userId === authUser.id) {
-      seatLocks.delete(lockKey);
-    }
 
-    if (currentStore && currentStore.unlockSeat) {
-      try {
-        await currentStore.unlockSeat(lockKey, authUser.id);
-      } catch {
-        // ignore
+    if (currentStore && typeof currentStore.unlockSeat === 'function') {
+      await currentStore.unlockSeat(lockKey, authUser.id);
+    } else {
+      const existing = seatLocks.get(lockKey);
+      if (existing && existing.userId === authUser.id) {
+        seatLocks.delete(lockKey);
       }
     }
 
@@ -812,11 +779,7 @@ const controller = {
 
     let schedule = null;
     if (currentStore && typeof currentStore.getSchedule === 'function') {
-      try {
-        schedule = await currentStore.getSchedule(scheduleId);
-      } catch {
-        schedule = null;
-      }
+      schedule = await currentStore.getSchedule(scheduleId);
     }
     if (!schedule) {
       schedule = SCHEDULES.find((s) => s.schedule_id === scheduleId) || null;
@@ -832,10 +795,10 @@ const controller = {
     let bus = null;
     if (currentStore) {
       if (schedule.companyId && typeof currentStore.getCompany === 'function') {
-        company = await currentStore.getCompany(schedule.companyId).catch(() => null);
+        company = await currentStore.getCompany(schedule.companyId);
       }
       if (schedule.busId && typeof currentStore.getBus === 'function') {
-        bus = await currentStore.getBus(schedule.busId).catch(() => null);
+        bus = await currentStore.getBus(schedule.busId);
       }
     }
     if (company && (company.status || 'Active') !== 'Active') {
@@ -983,14 +946,16 @@ const controller = {
 
     const nowMs = Date.now();
     const requesterId = authUser ? String(authUser.id) : null;
-    const heldByOther = normalizedPassengers
-      .map((p) => p.seatId)
-      .filter((seatId) => {
-        const lock = seatLocks.get(`${schedule.schedule_id}|${seatId}`);
-        return lock && lock.expiresAt > nowMs && (!requesterId || String(lock.userId) !== requesterId);
-      });
-    if (heldByOther.length) {
-      throw conflict('One or more selected seats are currently held by another passenger', { unavailable: heldByOther });
+    if (!currentStore) {
+      const heldByOther = normalizedPassengers
+        .map((p) => p.seatId)
+        .filter((seatId) => {
+          const lock = seatLocks.get(`${schedule.schedule_id}|${seatId}`);
+          return lock && lock.expiresAt > nowMs && (!requesterId || String(lock.userId) !== requesterId);
+        });
+      if (heldByOther.length) {
+        throw conflict('One or more selected seats are currently held by another passenger', { unavailable: heldByOther });
+      }
     }
 
     const seatPrices = normalizedPassengers.map((p) => computeSeatFare(p.seatObj, schedule));
@@ -1116,18 +1081,20 @@ const controller = {
         table: err && err.table ? err.table : null,
         column: err && err.column ? err.column : null,
       });
-      if (err instanceof HttpError) throw err;
+      if (err instanceof DuplicateKeyError) {
+        throw conflict('Some seats were just booked or transaction ID is already used');
+      }
+      if (err instanceof HttpError || err instanceof DatabaseUnavailableError || err instanceof DatabaseSchemaError) {
+        throw err;
+      }
       throw new HttpError(500, 'Unable to save bus booking right now. Please try again shortly.');
     }
 
-    // Release locks for this user now that seats are committed
-    normalizedSeats.forEach((seatId) => {
-      const lockKey = `${schedule.schedule_id}|${seatId}`;
-      seatLocks.delete(lockKey);
-      if (currentStore && currentStore.unlockSeat) {
-        currentStore.unlockSeat(lockKey, authUser ? authUser.id : null).catch(() => {});
-      }
-    });
+    if (!currentStore) {
+      normalizedSeats.forEach((seatId) => {
+        seatLocks.delete(`${schedule.schedule_id}|${seatId}`);
+      });
+    }
 
     const finalRef = savedBooking.id || savedBooking.booking_ref;
     const finalTicketNumber = savedBooking.ticketNumber || savedBooking.ticket_number || finalRef;
@@ -1169,12 +1136,8 @@ const controller = {
     const slotKey = `car_${car.car_id}_${isSukkur ? 'sukkur' : 'khuzdar'}_${travelDate}`;
 
     let bookedSeats = [];
-    if (currentStore && currentStore.takenSeats) {
-      try {
-        bookedSeats = (await currentStore.takenSeats(slotKey)).map(Number);
-      } catch {
-        bookedSeats = [];
-      }
+    if (currentStore && typeof currentStore.takenSeats === 'function') {
+      bookedSeats = (await currentStore.takenSeats(slotKey)).map(Number);
     } else {
       for (const b of portalBookings) {
         const bRoute = String(b.route || b.to || '').toLowerCase();
@@ -1245,11 +1208,15 @@ const controller = {
 
     const slotKey = `car_${car.car_id}_${isSukkur ? 'sukkur' : 'khuzdar'}_${date}`;
     let taken = [];
-    if (currentStore && currentStore.takenSeats) {
-      try {
-        taken = (await currentStore.takenSeats(slotKey)).map(Number);
-      } catch {
-        taken = [];
+    if (currentStore && typeof currentStore.takenSeats === 'function') {
+      taken = (await currentStore.takenSeats(slotKey)).map(Number);
+    } else if (!currentStore) {
+      for (const b of portalBookings) {
+        const bRoute = String(b.route || b.to || '').toLowerCase();
+        const routeMatches = isSukkur ? bRoute.includes('sukkur') : !bRoute.includes('sukkur');
+        if (b.type === 'car' && b.status !== 'Cancelled' && b.status !== 'Rejected' && routeMatches && b.travel_date === date && (b.carId === car.car_id || (b.classLabel && b.classLabel.includes(car.model)))) {
+          (b.seats || []).forEach((s) => taken.push(Number(s)));
+        }
       }
     }
     const clash = seatList.filter((s) => taken.includes(s));
@@ -1395,14 +1362,9 @@ const controller = {
 
     const authUser = await resolveAuthUser(ctx);
 
-    let all = portalBookings;
-    if (currentStore && currentStore.listBookings) {
-      try {
-        all = await currentStore.listBookings(500);
-      } catch {
-        all = portalBookings;
-      }
-    }
+    const all = currentStore && typeof currentStore.listBookings === 'function'
+      ? await currentStore.listBookings(500)
+      : portalBookings;
 
     const matches = all.filter((b) => {
       const bRef = String(b.booking_ref || b.id || '').toUpperCase();
@@ -1428,14 +1390,9 @@ const controller = {
       throw unauthorized('Please sign in to view your bookings');
     }
 
-    let all = portalBookings;
-    if (currentStore && currentStore.listBookings) {
-      try {
-        all = await currentStore.listBookings(500);
-      } catch {
-        all = portalBookings;
-      }
-    }
+    const all = currentStore && typeof currentStore.listBookings === 'function'
+      ? await currentStore.listBookings(500)
+      : portalBookings;
 
     return all
       .filter((b) => isCustomerOwner(b, authUser))
@@ -1456,10 +1413,12 @@ const controller = {
     const { ticketNumber, reason } = ctx.body || {};
     if (!ticketNumber) throw badRequest('ticketNumber is required');
 
-    let booking = portalBookings.find((b) => (b.ticket_number === ticketNumber || b.booking_ref === ticketNumber || b.id === ticketNumber));
-    if (!booking && currentStore && currentStore.listBookings) {
-      const all = await currentStore.listBookings();
-      booking = all.find((b) => b.ticket_number === ticketNumber || b.booking_ref === ticketNumber || b.id === ticketNumber);
+    let booking = null;
+    if (currentStore && typeof currentStore.listBookings === 'function') {
+      const all = await currentStore.listBookings(500);
+      booking = all.find((b) => b.ticket_number === ticketNumber || b.ticketNumber === ticketNumber || b.booking_ref === ticketNumber || b.id === ticketNumber);
+    } else {
+      booking = portalBookings.find((b) => b.ticket_number === ticketNumber || b.ticketNumber === ticketNumber || b.booking_ref === ticketNumber || b.id === ticketNumber);
     }
 
     if (!booking) throw notFound('Booking not found');
@@ -1485,23 +1444,22 @@ const controller = {
     const cancellation_fee = Math.round(original_amount * 0.10);
     const refund_amount = original_amount - cancellation_fee;
 
-    booking.ticket_status = 'Cancelled';
-    booking.booking_status = 'Cancelled';
-    booking.status = 'Cancelled';
-    booking.cancellation_reason = reason || 'Customer requested';
-    booking.cancellation_fee = cancellation_fee;
-    booking.refund_amount = refund_amount;
-
-    if (currentStore && currentStore.cancelBooking) {
-      try {
-        await currentStore.cancelBooking(booking.id, new Date().toISOString());
-      } catch {
-        // ignore
+    if (currentStore && typeof currentStore.cancelBooking === 'function') {
+      const cancelled = await currentStore.cancelBooking(booking.id, new Date().toISOString());
+      if (!cancelled) {
+        throw badRequest('This ticket has already been cancelled');
       }
+    } else {
+      booking.ticket_status = 'Cancelled';
+      booking.booking_status = 'Cancelled';
+      booking.status = 'Cancelled';
+      booking.cancellation_reason = reason || 'Customer requested';
+      booking.cancellation_fee = cancellation_fee;
+      booking.refund_amount = refund_amount;
     }
 
     return {
-      ticket_number: booking.ticket_number || booking.id,
+      ticket_number: booking.ticket_number || booking.ticketNumber || booking.id,
       original_amount,
       cancellation_fee,
       refund_amount,
@@ -1512,66 +1470,80 @@ const controller = {
   // POST /api/auth/register
   async register(ctx) {
     const { name, email, password, phone, cnic, currentAddress } = ctx.body || {};
-    if (!name || name.trim().length < 2) throw badRequest('Name must be at least 2 characters');
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) throw badRequest('Valid email is required');
-    if (!password || password.length < 8) throw badRequest('Password must be at least 8 characters');
-    if (!phone || phone.trim().length < 7) throw badRequest('Phone number is required');
+    if (!name || String(name).trim().length < 2) throw badRequest('Name must be at least 2 characters');
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())) throw badRequest('Valid email is required');
+    if (!password || String(password).length < 8) throw badRequest('Password must be at least 8 characters');
+    const cleanPhone = String(phone || '').trim();
+    if (!cleanPhone || !isValidPkPhone(cleanPhone)) {
+      throw badRequest('Please enter a valid Pakistani mobile number (e.g. 0300-1234567)');
+    }
 
     const cnicRegex = /^[0-9]{5}-[0-9]{7}-[0-9]$/;
-    if (!cnic || !cnicRegex.test(cnic.trim())) {
+    if (!cnic || !cnicRegex.test(String(cnic).trim())) {
       throw badRequest('Invalid CNIC format. Required: 12345-1234567-1');
     }
 
-    const emailClean = email.trim().toLowerCase();
-    const cnicClean = cnic.trim();
+    const emailClean = String(email).trim().toLowerCase();
+    const cnicClean = String(cnic).trim();
+    const pk = phoneKey(cleanPhone);
 
-    if (users.some((u) => u.email.toLowerCase() === emailClean)) {
-      throw conflict('An account with this email already exists. Please log in.');
-    }
-
-    if (currentStore && currentStore.findUserByEmail) {
-      try {
-        const existing = await currentStore.findUserByEmail(emailClean);
-        if (existing) throw conflict('An account with this email already exists. Please log in.');
-      } catch (err) {
-        if (err.status === 409) throw err;
+    if (currentStore) {
+      if (typeof currentStore.findUserByEmail === 'function') {
+        const existingEmail = await currentStore.findUserByEmail(emailClean);
+        if (existingEmail) throw conflict('An account with this email already exists. Please log in.');
+      }
+      if (typeof currentStore.findUserByPhone === 'function') {
+        const existingPhone = await currentStore.findUserByPhone(cleanPhone);
+        if (existingPhone) throw conflict('An account with this phone number already exists. Please log in.');
+      }
+    } else {
+      if (users.some((u) => u.email.toLowerCase() === emailClean)) {
+        throw conflict('An account with this email already exists. Please log in.');
+      }
+      if (users.some((u) => (pk && phoneKey(u.phone) === pk) || String(u.phone || '').trim() === cleanPhone)) {
+        throw conflict('An account with this phone number already exists. Please log in.');
       }
     }
 
     const salt = crypto.randomBytes(16).toString('hex');
-    const hash = `${salt}:${crypto.scryptSync(password, salt, 64).toString('hex')}`;
+    const hash = `${salt}:${crypto.scryptSync(String(password), salt, 64).toString('hex')}`;
     const user = {
       id: `usr-${crypto.randomBytes(12).toString('hex')}`,
-      name: name.trim(),
+      name: String(name).trim(),
       email: emailClean,
       passwordHash: hash,
-      phone: phone.trim(),
+      phone: cleanPhone,
       cnic: cnicClean,
-      currentAddress: (currentAddress || '').trim(),
+      currentAddress: String(currentAddress || '').trim(),
       createdAt: new Date().toISOString(),
     };
 
-    if (currentStore && currentStore.createUser) {
+    let createdUser = user;
+    if (currentStore && typeof currentStore.createUser === 'function') {
       try {
-        await currentStore.createUser(user);
-      } catch {
-        // ignore
+        createdUser = await currentStore.createUser(user);
+      } catch (err) {
+        if (err instanceof DuplicateKeyError) {
+          throw conflict('An account with this email or phone number already exists. Please log in.');
+        }
+        throw err;
       }
+    } else {
+      users.push(user);
     }
 
-    users.push(user);
-    const token = issueCustomerToken(user);
+    const token = issueCustomerToken(createdUser);
     return {
       status: 201,
       body: {
         token,
         user: {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          phone: user.phone,
-          cnic: user.cnic,
-          currentAddress: user.currentAddress,
+          id: createdUser.id,
+          name: createdUser.name,
+          email: createdUser.email,
+          phone: createdUser.phone,
+          cnic: createdUser.cnic,
+          currentAddress: createdUser.currentAddress || '',
         },
       },
     };
@@ -1582,17 +1554,10 @@ const controller = {
     const { email, password } = ctx.body || {};
     if (!email || !password) throw badRequest('Email and password are required');
 
-    const emailClean = email.trim().toLowerCase();
-    let user = users.find((u) => u.email.toLowerCase() === emailClean);
-
-    if (!user && currentStore && currentStore.findUserByEmail) {
-      try {
-        user = await currentStore.findUserByEmail(emailClean);
-        if (user) users.push(user);
-      } catch {
-        // ignore
-      }
-    }
+    const emailClean = String(email).trim().toLowerCase();
+    const user = currentStore && typeof currentStore.findUserByEmail === 'function'
+      ? await currentStore.findUserByEmail(emailClean)
+      : users.find((u) => u.email.toLowerCase() === emailClean);
 
     if (!user) {
       if (currentTicketAccess) {
@@ -1606,10 +1571,10 @@ const controller = {
       throw unauthorized('Incorrect email or password');
     }
 
-    const [salt, hash] = user.passwordHash.split(':');
-    const candidate = crypto.scryptSync(password, salt, 64);
-    const expected = Buffer.from(hash, 'hex');
-    if (candidate.length !== expected.length || !crypto.timingSafeEqual(candidate, expected)) {
+    const [salt, hash] = String(user.passwordHash || '').split(':');
+    const candidate = salt ? crypto.scryptSync(String(password), salt, 64) : Buffer.alloc(0);
+    const expected = hash ? Buffer.from(hash, 'hex') : Buffer.alloc(0);
+    if (!salt || !hash || candidate.length !== expected.length || !crypto.timingSafeEqual(candidate, expected)) {
       if (currentTicketAccess) {
         await currentTicketAccess.recordAudit({
           eventType: 'AUTH_LOGIN_FAILED',
@@ -1639,7 +1604,7 @@ const controller = {
         email: user.email,
         phone: user.phone,
         cnic: user.cnic,
-        currentAddress: user.currentAddress,
+        currentAddress: user.currentAddress || '',
       },
     };
   },

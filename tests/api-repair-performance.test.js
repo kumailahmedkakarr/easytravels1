@@ -157,8 +157,10 @@ describe('API Repair, Schema Diagnostics, Cache Invalidation, RBAC & Concurrency
       api('GET', '/api/admin/seat-layouts', token),
     ]);
     for (const r of warmBurst) assert.equal(r.status, 200);
-    const extraQueries = recorder.queries.length - beforeQueries;
-    assert.ok(extraQueries <= 2, `Expected warm catalog endpoints to hit cache (extraQueries=${extraQueries})`);
+    const catalogQueries = recorder.queries
+      .slice(beforeQueries)
+      .filter((q) => /FROM\s+(companies|bus_types|routes|route_stops|bus_seat_layouts|bus_seats|schedules)\b/i.test(q.sql));
+    assert.equal(catalogQueries.length, 0, `Expected warm catalog endpoints to hit cache (catalogQueries=${catalogQueries.length})`);
   });
 
   test('cache immediately invalidates on admin mutations & sub-admin RBAC scoping never leaks across cache hits', async (t) => {
@@ -190,10 +192,10 @@ describe('API Repair, Schema Diagnostics, Cache Invalidation, RBAC & Concurrency
 
     // Sub-Admin 1 (Al Munir) & Sub-Admin 2 (Shandar)
     const sub1Login = await api('POST', '/api/admin/login', {
-      body: { email: 'almunir@easetraveling.pk', password: config.subAdminDefaultPassword },
+      body: { email: 'almunir.quetta@easetraveling.pk', password: 'Terminal@123' },
     });
     const sub2Login = await api('POST', '/api/admin/login', {
-      body: { email: 'shandar@easetraveling.pk', password: config.subAdminDefaultPassword },
+      body: { email: 'shandar.karachi@easetraveling.pk', password: 'Terminal@123' },
     });
     assert.equal(sub1Login.status, 200);
     assert.equal(sub2Login.status, 200);
@@ -268,6 +270,7 @@ describe('API Repair, Schema Diagnostics, Cache Invalidation, RBAC & Concurrency
       async listBuses() { return []; },
       async listAdmins() { return []; },
       async findAdminByEmail() { return null; },
+      async createAdmin() { return null; },
       async upsertAdmin() { return null; },
     };
 

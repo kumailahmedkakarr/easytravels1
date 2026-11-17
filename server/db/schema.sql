@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(120) NOT NULL UNIQUE,
   password_hash VARCHAR(200) NOT NULL,
   phone VARCHAR(25) NOT NULL,
+  phone_key VARCHAR(25) NULL,
   cnic VARCHAR(20) NOT NULL UNIQUE,
   current_address TEXT NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'Active',
@@ -351,6 +352,7 @@ CREATE TABLE IF NOT EXISTS booking_seats (
   booking_id VARCHAR(20) NOT NULL,
   is_active INT NOT NULL DEFAULT 1,
   released_at VARCHAR(30) NULL,
+  active_slot_seat VARCHAR(180) NULL UNIQUE,
   PRIMARY KEY (slot_key, seat, booking_id),
   FOREIGN KEY (booking_id) REFERENCES bookings(id) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

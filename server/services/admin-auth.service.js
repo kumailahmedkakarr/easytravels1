@@ -43,6 +43,60 @@ function readToken(token) {
   } catch { return null; }
 }
 
+const ADMIN_COOKIE_NAME = 'et_admin_session';
+
+function parseCookies(cookieHeader) {
+  const out = {};
+  if (!cookieHeader) return out;
+  for (const part of String(cookieHeader).split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+function isSecureRequest(req) {
+  const proto = String((req && req.headers && req.headers['x-forwarded-proto']) || '').split(',')[0].trim().toLowerCase();
+  if (proto === 'https') return true;
+  if (req && req.socket && req.socket.encrypted) return true;
+  const host = String((req && req.headers && req.headers.host) || '').toLowerCase();
+  if (config.isProduction && host && !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) return true;
+  return false;
+}
+
+function buildAdminCookie(token, req, maxAgeSeconds = Math.max(60, Math.floor(config.tokenTtlMs / 1000))) {
+  const parts = [
+    `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${maxAgeSeconds}`,
+  ];
+  if (isSecureRequest(req)) parts.push('Secure');
+  return parts.join('; ');
+}
+
+function buildClearAdminCookie(req) {
+  const parts = [
+    `${ADMIN_COOKIE_NAME}=`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=0',
+    'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+  ];
+  if (isSecureRequest(req)) parts.push('Secure');
+  return parts.join('; ');
+}
+
 let dummyHashCache = null;
 function getDummyHash() {
   if (!dummyHashCache) dummyHashCache = hashPassword('not-a-real-password');
@@ -115,6 +169,7 @@ function createAdminAuthService(store) {
       ensurePromise = (async () => {
         const defaultSubAdmins = [
           {
+            id: 'adm-sub-almunir',
             name: 'Bilal Khan (Al Munir Quetta Terminal Manager)',
             email: 'almunir.quetta@easetraveling.pk',
             password: 'Terminal@123',
@@ -125,6 +180,7 @@ function createAdminAuthService(store) {
             phone: '0300-1234567',
           },
           {
+            id: 'adm-sub-shandar',
             name: 'Tariq Mahmood (Shandar Daiwoo Karachi Terminal Manager)',
             email: 'shandar.karachi@easetraveling.pk',
             password: 'Terminal@123',
@@ -144,7 +200,7 @@ function createAdminAuthService(store) {
         if (!row) {
           try {
             await store.createAdmin({
-              id: uid(),
+              id: 'adm-super-1',
               name: 'Super Admin',
               email,
               passwordHash: hashPassword(password),
@@ -172,7 +228,7 @@ function createAdminAuthService(store) {
           const sub = defaultSubAdmins[i];
           try {
             await store.createAdmin({
-              id: uid(),
+              id: sub.id,
               name: sub.name,
               email: sub.email,
               passwordHash: hashPassword(sub.password),
@@ -372,4 +428,12 @@ function createAdminAuthService(store) {
   };
 }
 
-module.exports = { createAdminAuthService, readToken, hashPassword };
+module.exports = {
+  createAdminAuthService,
+  readToken,
+  hashPassword,
+  ADMIN_COOKIE_NAME,
+  parseCookies,
+  buildAdminCookie,
+  buildClearAdminCookie,
+};

@@ -7,8 +7,10 @@
  */
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { conflict } = require('../utils/errors');
 const { bookingRef, uid } = require('../utils/ids');
+const { phoneKey } = require('../utils/phone');
 const {
   DEFAULT_BUS_TYPES,
   DEFAULT_COMPANIES,
@@ -191,6 +193,8 @@ function createMemoryStore({ file = null } = {}) {
   };
 
   return {
+    driver: 'memory',
+    persistent: Boolean(file),
     async init() {
       if (file && fs.existsSync(file)) {
         try {
@@ -336,9 +340,19 @@ function createMemoryStore({ file = null } = {}) {
     },
 
     // ---------- users (customers) ----------
-    async listUsers() {
+    async listUsers(limit = 500) {
       if (!data.users) data.users = [];
-      return clone(data.users.map(({ passwordHash: _omit, ...rest }) => rest));
+      return [...data.users]
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+        .slice(0, Number(limit) || 500)
+        .map(({ passwordHash: _omit, ...rest }) => clone({
+          currentAddress: '',
+          status: 'Active',
+          ...rest,
+        }));
+    },
+    async countUsers() {
+      return Array.isArray(data.users) ? data.users.length : 0;
     },
     async findUserById(id) {
       if (!data.users) data.users = [];
@@ -346,23 +360,54 @@ function createMemoryStore({ file = null } = {}) {
     },
     async findUserByEmail(email) {
       if (!data.users) data.users = [];
-      return clone(data.users.find((u) => u.email.toLowerCase() === email.toLowerCase())) || null;
+      const clean = String(email || '').trim().toLowerCase();
+      return clone(data.users.find((u) => String(u.email || '').trim().toLowerCase() === clean)) || null;
     },
     async findUserByCnic(cnic) {
       if (!data.users) data.users = [];
-      return clone(data.users.find((u) => u.cnic === cnic)) || null;
+      const clean = String(cnic || '').trim();
+      return clone(data.users.find((u) => String(u.cnic || '').trim() === clean)) || null;
+    },
+    async findUserByPhone(phone) {
+      if (!data.users) data.users = [];
+      const raw = String(phone || '').trim();
+      const pk = phoneKey(raw);
+      if (!raw && !pk) return null;
+      return clone(data.users.find((u) => (pk && phoneKey(u.phone) === pk) || String(u.phone || '').trim() === raw)) || null;
     },
     async createUser(user) {
       if (!data.users) data.users = [];
-      data.users.push(clone(user));
+      const cleanEmail = String(user.email || '').trim().toLowerCase();
+      const pk = phoneKey(user.phone);
+      const rawPhone = String(user.phone || '').trim();
+      if (data.users.some((u) => String(u.email || '').trim().toLowerCase() === cleanEmail)) {
+        throw conflict('An account with this email already exists. Please log in.');
+      }
+      if (data.users.some((u) => (pk && phoneKey(u.phone) === pk) || String(u.phone || '').trim() === rawPhone)) {
+        throw conflict('An account with this phone number already exists. Please log in.');
+      }
+      const copy = {
+        ...clone(user),
+        email: cleanEmail,
+        phoneKey: pk,
+        status: user.status || 'Active',
+        createdAt: user.createdAt || new Date().toISOString(),
+      };
+      data.users.push(copy);
       save();
-      const { passwordHash: _omit, ...rest } = user;
+      const { passwordHash: _omit, ...rest } = copy;
       return clone(rest);
     },
 
     // ---------- seat locks ----------
-    async lockSeat({ lockKey, scheduleId, seatId, userId, expiresAt }) {
+    async lockSeat({ lockKey, scheduleId, seatId, userId, expiresAt, slotKey = null }) {
       if (!data.seatLocks) data.seatLocks = {};
+      if (slotKey && data.slots[slotKey]) {
+        const booked = Object.keys(data.slots[slotKey]).map((s) => String(s).trim().toUpperCase());
+        if (booked.includes(String(seatId || '').trim().toUpperCase())) {
+          throw conflict('This seat has already been booked for this departure.');
+        }
+      }
       const now = Date.now();
       const existing = data.seatLocks[lockKey];
       if (existing && existing.expiresAt > now && String(existing.userId) !== String(userId)) {
@@ -506,6 +551,15 @@ function createMemoryStore({ file = null } = {}) {
         createdAt: nowIso,
         updatedAt: nowIso,
       });
+
+      if (scheduleId && data.seatLocks) {
+        for (const s of booking.seats) {
+          const lk = `${scheduleId}|${String(s).trim().toUpperCase()}`;
+          if (data.seatLocks[lk] && (!requesterUserId || String(data.seatLocks[lk].userId) === String(requesterUserId))) {
+            delete data.seatLocks[lk];
+          }
+        }
+      }
 
       save();
       const { slotKey: _omit, ...out } = clone(saved);
@@ -1056,6 +1110,36 @@ function createMemoryStore({ file = null } = {}) {
       data.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}), ...clone(patch) };
       save();
       return clone(data.settings);
+    },
+
+    async verifyDatabaseHealth() {
+      ensureCatalogSeeded();
+      const started = Date.now();
+      const probeKey = `_health_probe_${crypto.randomBytes(6).toString('hex')}`;
+      data.settings[probeKey] = { probe: true };
+      const readOk = Boolean(data.settings[probeKey]);
+      delete data.settings[probeKey];
+      return {
+        connected: true,
+        driver: 'memory',
+        databaseName: file ? path.basename(file) : 'in-memory',
+        requiredTables: ['admins', 'users', 'companies', 'buses', 'routes', 'schedules', 'bookings', 'booking_seats', 'payments'],
+        missingTables: [],
+        tableCounts: {
+          admins: (data.admins || []).length,
+          users: (data.users || []).length,
+          companies: (data.companies || []).length,
+          buses: (data.buses || []).length,
+          routes: (data.routes || []).length,
+          schedules: (data.schedules || []).length,
+          bookings: (data.bookings || []).length,
+          payments: (data.payments || []).length,
+        },
+        readOk: true,
+        writeOk: readOk,
+        latencyMs: Date.now() - started,
+        checkedAt: new Date().toISOString(),
+      };
     },
   };
 }

@@ -1,7 +1,25 @@
 'use strict';
 
+const { buildAdminCookie, buildClearAdminCookie } = require('../services/admin-auth.service');
+
 module.exports = (adminAuth) => ({
-  login: (ctx) => adminAuth.login(ctx.body),
+  login: async (ctx) => {
+    const result = await adminAuth.login(ctx.body);
+    if (ctx.res && typeof ctx.res.setHeader === 'function') {
+      ctx.res.setHeader('Set-Cookie', buildAdminCookie(result.token, ctx.req));
+    }
+    return {
+      admin: result.admin,
+      authenticated: true,
+      token: result.token,
+    };
+  },
+  logout: async (ctx) => {
+    if (ctx.res && typeof ctx.res.setHeader === 'function') {
+      ctx.res.setHeader('Set-Cookie', buildClearAdminCookie(ctx.req));
+    }
+    return { success: true };
+  },
   me: (ctx) => ({
     admin: {
       id: ctx.admin.id,

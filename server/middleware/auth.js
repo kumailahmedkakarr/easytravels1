@@ -1,21 +1,30 @@
 'use strict';
 
-const { readToken } = require('../services/admin-auth.service');
+const { readToken, ADMIN_COOKIE_NAME, parseCookies } = require('../services/admin-auth.service');
 const { unauthorized, forbidden } = require('../utils/errors');
 const { hasPermission, isSuperAdmin } = require('../utils/permissions');
 
 /**
- * Authenticates admin Bearer tokens, hydrates company scopes & fine-grained RBAC permissions,
- * and exposes reusable middleware guards (`requireAdmin`, `requirePermission`, `requireSuperAdmin`).
+ * Authenticates admin tokens via HttpOnly cookie or Bearer header, hydrates company scopes
+ * and fine-grained RBAC permissions, and exposes reusable middleware guards.
  */
 function createAuthMiddleware(adminAuth) {
   const requireAdmin = async (ctx) => {
-    const header = ctx.req.headers.authorization || '';
-    const payload = header.startsWith('Bearer ') ? readToken(header.slice(7)) : null;
-    const admin = payload && (payload.role === 'admin' || payload.adminRole)
-      ? await adminAuth.findById(payload.sub)
-      : null;
-    if (!admin) throw unauthorized();
+    const header = (ctx.req && ctx.req.headers && ctx.req.headers.authorization) || '';
+    const bearerToken = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+    const cookies = parseCookies(ctx.req && ctx.req.headers && ctx.req.headers.cookie);
+    const cookieToken = cookies[ADMIN_COOKIE_NAME] || '';
+    const rawToken = bearerToken || cookieToken;
+    const payload = rawToken ? readToken(rawToken) : null;
+    if (!payload || (payload.role !== 'admin' && !payload.adminRole)) {
+      throw unauthorized('Please sign in again');
+    }
+
+    const admin = await adminAuth.findById(payload.sub);
+    if (!admin) throw unauthorized('Session is invalid or expired');
+    if (String(admin.status || 'Active').toLowerCase() === 'archived') {
+      throw unauthorized('Administrator account is no longer active');
+    }
     if (String(admin.status || 'Active').toLowerCase() === 'suspended') {
       throw forbidden('Your administrator account is suspended');
     }

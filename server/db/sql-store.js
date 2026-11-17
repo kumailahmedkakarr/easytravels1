@@ -11,6 +11,7 @@ const {
   SerializationFailureError,
   DatabaseConstraintError,
   DatabaseUnavailableError,
+  DatabaseSchemaError,
 } = require('./errors');
 const { HttpError, conflict, badRequest } = require('../utils/errors');
 const { bookingRef, uid, shortUid } = require('../utils/ids');
@@ -511,6 +512,9 @@ function createSqlStore(db) {
         catalogSeedDone = true;
       } catch (err) {
         safeLogDbError('ensureCatalogSeeded', err);
+        if (err instanceof DatabaseSchemaError || err instanceof DatabaseUnavailableError) {
+          throw err;
+        }
       } finally {
         catalogSeedPromise = null;
       }
@@ -591,7 +595,11 @@ function createSqlStore(db) {
     const perSeatFare = Math.round(totalAmount / Math.max(1, seatsList.length));
     for (let i = 0; i < seatsList.length; i++) {
       const seatStr = clamp(seatsList[i], 20);
-      await q.execute('INSERT INTO booking_seats (slot_key, seat, booking_id, is_active) VALUES (?, ?, ?, 1)', [clamp(slotKey, 150), seatStr, clamp(b.id, 20)]);
+      const activeSlotSeat = `${clamp(slotKey, 150)}|${seatStr}`;
+      await q.execute(
+        'INSERT INTO booking_seats (slot_key, seat, booking_id, is_active, active_slot_seat) VALUES (?, ?, ?, 1, ?)',
+        [clamp(slotKey, 150), seatStr, clamp(b.id, 20), activeSlotSeat],
+      );
 
       const p = passengersList[i] || lead;
       const pPhone = clamp((p && p.phone) || leadPhone, 25) || leadPhone;
@@ -658,9 +666,11 @@ function createSqlStore(db) {
   }
 
   const store = {
+    driver: db.driver || 'mysql',
+    persistent: true,
     async init() {
       await db.init();
-      if (db.driver === 'postgres') return;
+      if (db.driver === 'postgres' || db.driver === 'mysql') return;
       const alters = [
         'ALTER TABLE bookings ADD COLUMN company_id VARCHAR(36) NULL',
         'ALTER TABLE bookings ADD COLUMN bus_id VARCHAR(36) NULL',
@@ -674,6 +684,8 @@ function createSqlStore(db) {
         'ALTER TABLE bookings ADD COLUMN archived_at VARCHAR(30) NULL',
         'ALTER TABLE booking_seats ADD COLUMN is_active INT NOT NULL DEFAULT 1',
         'ALTER TABLE booking_seats ADD COLUMN released_at VARCHAR(30) NULL',
+        'ALTER TABLE booking_seats ADD COLUMN active_slot_seat VARCHAR(180) NULL',
+        'ALTER TABLE users ADD COLUMN phone_key VARCHAR(25) NULL',
         "ALTER TABLE admins ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'Active'",
         'ALTER TABLE admins ADD COLUMN updated_at VARCHAR(30) NULL',
         'ALTER TABLE payments ADD COLUMN company_id VARCHAR(36) NULL',
@@ -754,7 +766,7 @@ function createSqlStore(db) {
         });
       } catch (err) {
         safeLogDbError('listAdmins', err);
-        return [];
+        throw err;
       }
     },
     async findAdminById(id) {
@@ -803,7 +815,14 @@ function createSqlStore(db) {
       if (!admin) return { companyIds: [], companyNames: [], permissions: {} };
       try {
         await runCatalogSeed();
-        const companyIds = admin.role === 'super_admin' ? [] : await resolveCompanyIdsForAdmin(admin.id, admin.company);
+        if (String(admin.role || '').toLowerCase() === 'super_admin') {
+          return {
+            companyIds: [],
+            companyNames: [],
+            permissions: normalizePermissionsMap('super_admin', []),
+          };
+        }
+        const companyIds = await resolveCompanyIdsForAdmin(admin.id, admin.company);
         const companies = companyIds.length ? await db.query('SELECT id, name FROM companies') : [];
         const byId = new Map(companies.map((c) => [c.id, c.name]));
         const companyNames = companyIds.map((cid) => byId.get(cid)).filter(Boolean);
@@ -816,7 +835,11 @@ function createSqlStore(db) {
           companyNames,
           permissions: normalizePermissionsMap(admin.role, storedPerms),
         };
-      } catch {
+      } catch (err) {
+        safeLogDbError('getAdminAccessProfile', err);
+        if (err instanceof DatabaseSchemaError || err instanceof DatabaseUnavailableError) {
+          throw err;
+        }
         return {
           companyIds: [],
           companyNames: admin.company && admin.company !== 'All' ? [admin.company] : [],
@@ -861,48 +884,99 @@ function createSqlStore(db) {
     },
 
     // ---------- users (customers) ----------
-    async listUsers() {
-      try {
-        return await db.query('SELECT id, name, email, phone, cnic, current_address, created_at FROM users');
-      } catch { return []; }
+    async listUsers(limit = 500) {
+      const rows = await db.query(
+        `SELECT id, name, email, phone, cnic, current_address, status, created_at FROM users ORDER BY created_at DESC LIMIT ${Number(limit) || 500}`,
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        email: r.email,
+        phone: r.phone,
+        cnic: r.cnic,
+        currentAddress: r.current_address || '',
+        status: r.status || 'Active',
+        createdAt: r.created_at,
+      }));
     },
+    countUsers: () => count('SELECT COUNT(*) AS n FROM users'),
     async findUserById(id) {
-      try {
-        const r = (await db.query('SELECT * FROM users WHERE id = ?', [id]))[0];
-        return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, phone: r.phone, cnic: r.cnic, currentAddress: r.current_address, createdAt: r.created_at };
-      } catch { return null; }
+      const r = (await db.query('SELECT * FROM users WHERE id = ? LIMIT 1', [id]))[0];
+      return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, phone: r.phone, cnic: r.cnic, currentAddress: r.current_address || '', status: r.status || 'Active', createdAt: r.created_at };
     },
     async findUserByEmail(email) {
-      try {
-        const r = (await db.query('SELECT * FROM users WHERE LOWER(email) = ?', [email.toLowerCase()]))[0];
-        return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, phone: r.phone, cnic: r.cnic, currentAddress: r.current_address, createdAt: r.created_at };
-      } catch { return null; }
+      const r = (await db.query('SELECT * FROM users WHERE LOWER(email) = ? LIMIT 1', [String(email || '').trim().toLowerCase()]))[0];
+      return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, phone: r.phone, cnic: r.cnic, currentAddress: r.current_address || '', status: r.status || 'Active', createdAt: r.created_at };
     },
     async findUserByCnic(cnic) {
-      try {
-        const r = (await db.query('SELECT * FROM users WHERE cnic = ?', [cnic]))[0];
-        return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, phone: r.phone, cnic: r.cnic, currentAddress: r.current_address, createdAt: r.created_at };
-      } catch { return null; }
+      const r = (await db.query('SELECT * FROM users WHERE cnic = ? LIMIT 1', [String(cnic || '').trim()]))[0];
+      return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, phone: r.phone, cnic: r.cnic, currentAddress: r.current_address || '', status: r.status || 'Active', createdAt: r.created_at };
+    },
+    async findUserByPhone(phone) {
+      const raw = String(phone || '').trim();
+      const pk = phoneKey(raw);
+      if (!raw && !pk) return null;
+      const rows = await db.query('SELECT * FROM users WHERE phone_key = ? OR phone = ? LIMIT 1', [pk || raw, raw]);
+      let r = rows[0] || null;
+      if (!r && pk) {
+        const all = await db.query('SELECT id, name, email, password_hash, phone, cnic, current_address, status, created_at FROM users LIMIT 1000');
+        r = all.find((u) => phoneKey(u.phone) === pk) || null;
+      }
+      return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, phone: r.phone, cnic: r.cnic, currentAddress: r.current_address || '', status: r.status || 'Active', createdAt: r.created_at };
     },
     async createUser(u) {
+      const nowIso = clamp(u.createdAt || new Date().toISOString(), 30);
+      const pk = clamp(phoneKey(u.phone), 25) || clamp(u.phone, 25);
+      const cleanEmail = clamp(String(u.email || '').trim().toLowerCase(), 120);
+      const cleanCnic = clamp(u.cnic, 20);
+      const cleanPhone = clamp(u.phone, 25);
+      const cleanId = clamp(u.id, 64);
+
       try {
-        await db.execute(
-          'INSERT INTO users (id, name, email, password_hash, phone, cnic, current_address, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-          [clamp(u.id, 64), clamp(u.name, 100), clamp(u.email, 120), u.passwordHash, clamp(u.phone, 25), clamp(u.cnic, 20), u.currentAddress || null, u.createdAt],
-        );
-        const { passwordHash: _omit, ...rest } = u;
-        return rest;
+        await db.transaction(async (tx) => {
+          const dupEmail = await tx.query('SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1', [cleanEmail]);
+          if (dupEmail.length) throw conflict('An account with this email already exists. Please log in.');
+
+          const dupPhone = await tx.query('SELECT id FROM users WHERE phone_key = ? OR phone = ? LIMIT 1', [pk, cleanPhone]);
+          if (dupPhone.length) throw conflict('An account with this phone number already exists. Please log in.');
+
+          await tx.execute(
+            'INSERT INTO users (id, name, email, password_hash, phone, phone_key, cnic, current_address, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [cleanId, clamp(u.name, 100), cleanEmail, u.passwordHash, cleanPhone, pk, cleanCnic, u.currentAddress || null, u.status || 'Active', nowIso],
+          );
+
+          const profId = clamp(`prof-${cleanId}`, 64);
+          await tx.execute(
+            'INSERT INTO customer_profiles (id, user_id, full_name, email, phone, phone_key, cnic, current_address, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [profId, cleanId, clamp(u.name, 100), cleanEmail, cleanPhone, clamp(pk, 20), cleanCnic, u.currentAddress || null, 'Active', nowIso, nowIso],
+          );
+        });
       } catch (err) {
+        if (err instanceof HttpError) throw err;
+        if (err instanceof DuplicateKeyError) {
+          throw conflict('An account with this email or phone number already exists. Please log in.');
+        }
         safeLogDbError('createUser', err);
-        return u;
+        throw err;
       }
+      const { passwordHash: _omit, ...rest } = u;
+      return { ...rest, email: cleanEmail, status: u.status || 'Active', createdAt: nowIso };
     },
 
     // ---------- seat locks ----------
-    async lockSeat({ lockKey, scheduleId, seatId, userId, expiresAt }) {
+    async lockSeat({ lockKey, scheduleId, seatId, userId, expiresAt, slotKey = null }) {
       try {
         return await db.transaction(async (tx) => {
           const now = Date.now();
+          if (slotKey) {
+            const booked = await tx.query(
+              'SELECT seat FROM booking_seats WHERE slot_key = ? AND UPPER(seat) = UPPER(?) AND is_active = 1 LIMIT 1',
+              [slotKey, seatId],
+            );
+            if (booked.length) {
+              throw conflict('This seat has already been booked for this departure.');
+            }
+          }
           const existing = (await tx.query('SELECT user_id, expires_at FROM seat_locks WHERE lock_key = ?', [lockKey]))[0];
           if (existing && Number(existing.expires_at) > now && String(existing.user_id) !== String(userId)) {
             return false;
@@ -915,32 +989,26 @@ function createSqlStore(db) {
           return true;
         });
       } catch (err) {
+        if (err instanceof HttpError) throw err;
+        if (err instanceof DuplicateKeyError || err instanceof SerializationFailureError) {
+          return false;
+        }
         safeLogDbError('lockSeat', err);
-        return false;
+        throw err;
       }
     },
     async unlockSeat(lockKey, userId) {
-      try {
-        if (userId) await db.execute('DELETE FROM seat_locks WHERE lock_key = ? AND user_id = ?', [lockKey, userId]);
-        else await db.execute('DELETE FROM seat_locks WHERE lock_key = ?', [lockKey]);
-        return true;
-      } catch (err) {
-        safeLogDbError('unlockSeat', err);
-        return false;
-      }
+      if (userId) await db.execute('DELETE FROM seat_locks WHERE lock_key = ? AND user_id = ?', [lockKey, userId]);
+      else await db.execute('DELETE FROM seat_locks WHERE lock_key = ?', [lockKey]);
+      return true;
     },
     async getSeatLocks(scheduleId) {
-      try {
-        const now = Date.now();
-        await db.execute('DELETE FROM seat_locks WHERE expires_at <= ?', [now]);
-        const rows = scheduleId
-          ? await db.query('SELECT * FROM seat_locks WHERE schedule_id = ?', [scheduleId])
-          : await db.query('SELECT * FROM seat_locks');
-        return rows.map((r) => ({ lockKey: r.lock_key, scheduleId: r.schedule_id, seatId: r.seat_id, userId: r.user_id, expiresAt: Number(r.expires_at) }));
-      } catch (err) {
-        safeLogDbError('getSeatLocks', err);
-        return [];
-      }
+      const now = Date.now();
+      await db.execute('DELETE FROM seat_locks WHERE expires_at <= ?', [now]);
+      const rows = scheduleId
+        ? await db.query('SELECT * FROM seat_locks WHERE schedule_id = ?', [scheduleId])
+        : await db.query('SELECT * FROM seat_locks');
+      return rows.map((r) => ({ lockKey: r.lock_key, scheduleId: r.schedule_id, seatId: r.seat_id, userId: r.user_id, expiresAt: Number(r.expires_at) }));
     },
 
     // ---------- Companies ----------
@@ -1532,18 +1600,14 @@ function createSqlStore(db) {
             // Reject seats marked Unavailable, Maintenance, or Admin-Reserved on the configured bus seat layout
             const layoutId = booking.seatLayoutId || null;
             if (layoutId && requestedSeats.length) {
-              try {
-                const blockedRows = await tx.query(
-                  "SELECT seat_number, status FROM bus_seats WHERE layout_id = ? AND status IN ('Unavailable', 'Maintenance', 'Reserved', 'Booked')",
-                  [layoutId],
-                );
-                const blockedSet = new Set(blockedRows.map((r) => String(r.seat_number).toUpperCase()));
-                const blockedHit = requestedSeats.filter((s) => blockedSet.has(String(s).toUpperCase()));
-                if (blockedHit.length) {
-                  throw conflict('One or more selected seats are currently blocked or unavailable', { unavailable: blockedHit });
-                }
-              } catch (e) {
-                if (e instanceof HttpError) throw e;
+              const blockedRows = await tx.query(
+                "SELECT seat_number, status FROM bus_seats WHERE layout_id = ? AND status IN ('Unavailable', 'Maintenance', 'Reserved', 'Booked')",
+                [layoutId],
+              );
+              const blockedSet = new Set(blockedRows.map((r) => String(r.seat_number).toUpperCase()));
+              const blockedHit = requestedSeats.filter((s) => blockedSet.has(String(s).toUpperCase()));
+              if (blockedHit.length) {
+                throw conflict('One or more selected seats are currently blocked or unavailable', { unavailable: blockedHit });
               }
             }
 
@@ -1582,6 +1646,16 @@ function createSqlStore(db) {
               idempotencyKey: cleanIdempKey,
             };
             await insertBooking(tx, saved, slotKey);
+            if (scheduleId && requestedSeats.length) {
+              for (const seat of requestedSeats) {
+                const lk = `${scheduleId}|${String(seat).trim().toUpperCase()}`;
+                if (requesterUserId) {
+                  await tx.execute('DELETE FROM seat_locks WHERE lock_key = ? AND user_id = ?', [lk, requesterUserId]);
+                } else {
+                  await tx.execute('DELETE FROM seat_locks WHERE lock_key = ?', [lk]);
+                }
+              }
+            }
             return saved;
           });
         } catch (err) {
@@ -1644,7 +1718,7 @@ function createSqlStore(db) {
         );
         if (!changed.affectedRows) return null;
         await tx.execute(
-          'UPDATE booking_seats SET is_active = 0, released_at = COALESCE(released_at, ?) WHERE booking_id = ? AND is_active = 1',
+          'UPDATE booking_seats SET is_active = 0, active_slot_seat = NULL, released_at = COALESCE(released_at, ?) WHERE booking_id = ? AND is_active = 1',
           [whenIso, id],
         );
         await tx.execute(
@@ -1673,7 +1747,7 @@ function createSqlStore(db) {
             await tx.execute("UPDATE payments SET status = ?, updated_at = ? WHERE booking_id = ? AND status NOT IN ('Verified', 'Refunded')", [status, nowIso, id]);
           }
           await tx.execute(
-            'UPDATE booking_seats SET is_active = 0, released_at = COALESCE(released_at, ?) WHERE booking_id = ? AND is_active = 1',
+            'UPDATE booking_seats SET is_active = 0, active_slot_seat = NULL, released_at = COALESCE(released_at, ?) WHERE booking_id = ? AND is_active = 1',
             [nowIso, id],
           );
         }
@@ -1741,7 +1815,7 @@ function createSqlStore(db) {
             [nextBookingStatus, nowIso, bookingId],
           );
           await tx.execute(
-            'UPDATE booking_seats SET is_active = 0, released_at = COALESCE(released_at, ?) WHERE booking_id = ? AND is_active = 1',
+            'UPDATE booking_seats SET is_active = 0, active_slot_seat = NULL, released_at = COALESCE(released_at, ?) WHERE booking_id = ? AND is_active = 1',
             [nowIso, bookingId],
           );
         } else {
@@ -1787,7 +1861,7 @@ function createSqlStore(db) {
       const nowIso = new Date().toISOString();
       return db.transaction(async (tx) => {
         await tx.execute(
-          'UPDATE booking_seats SET is_active = 0, released_at = COALESCE(released_at, ?) WHERE booking_id = ? AND is_active = 1',
+          'UPDATE booking_seats SET is_active = 0, active_slot_seat = NULL, released_at = COALESCE(released_at, ?) WHERE booking_id = ? AND is_active = 1',
           [nowIso, id],
         );
         const res = await tx.execute(
@@ -1978,6 +2052,99 @@ function createSqlStore(db) {
       }
       invalidateCacheFor(store);
       return merged;
+    },
+
+    // ---------- Database Verification Health Check (Admin-Only) ----------
+    async verifyDatabaseHealth() {
+      const started = Date.now();
+      const driver = db.driver || 'mysql';
+      const requiredTables = [
+        'admins',
+        'users',
+        'customer_profiles',
+        'companies',
+        'company_admins',
+        'admin_permissions',
+        'terminals',
+        'routes',
+        'route_stops',
+        'bus_types',
+        'bus_seat_layouts',
+        'bus_seats',
+        'buses',
+        'schedules',
+        'cars',
+        'bookings',
+        'passengers',
+        'booking_seats',
+        'seat_locks',
+        'payments',
+        'tickets',
+        'ticket_otps',
+        'security_audit_logs',
+        'messages',
+        'settings',
+      ];
+
+      let databaseName = db.databaseName || null;
+      try {
+        if (driver === 'mysql') {
+          const r = (await db.query('SELECT DATABASE() AS db_name'))[0];
+          if (r && (r.db_name || r.DATABASE)) databaseName = r.db_name || r.DATABASE;
+        } else if (driver === 'postgres') {
+          const r = (await db.query('SELECT current_database() AS db_name'))[0];
+          if (r && r.db_name) databaseName = r.db_name;
+        } else {
+          databaseName = databaseName || 'sqlite';
+        }
+      } catch {
+        // ignore name probe error, check tables below
+      }
+
+      const tableCounts = {};
+      const missingTables = [];
+      let readOk = false;
+
+      for (const tbl of requiredTables) {
+        try {
+          const r = (await db.query(`SELECT COUNT(*) AS n FROM ${tbl}`))[0];
+          tableCounts[tbl] = num(r && r.n);
+          readOk = true;
+        } catch {
+          missingTables.push(tbl);
+        }
+      }
+
+      let writeOk = false;
+      const probeKey = `_health_probe_${crypto.randomBytes(6).toString('hex')}`;
+      const nowIso = new Date().toISOString();
+      try {
+        await db.transaction(async (tx) => {
+          await tx.execute(
+            'INSERT INTO settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)',
+            [probeKey, JSON.stringify({ probe: true, at: nowIso }), nowIso],
+          );
+          const check = await tx.query('SELECT setting_key FROM settings WHERE setting_key = ?', [probeKey]);
+          writeOk = Boolean(check.length === 1);
+          await tx.execute('DELETE FROM settings WHERE setting_key = ?', [probeKey]);
+        });
+      } catch (err) {
+        safeLogDbError('verifyDatabaseHealth.writeProbe', err);
+        writeOk = false;
+      }
+
+      return {
+        connected: readOk && missingTables.length === 0,
+        driver,
+        databaseName,
+        requiredTables,
+        missingTables,
+        tableCounts,
+        readOk,
+        writeOk,
+        latencyMs: Date.now() - started,
+        checkedAt: new Date().toISOString(),
+      };
     },
   };
   return store;

@@ -37,6 +37,13 @@ module.exports = (adminService, bookingService, adminAuth, ticketAccess = null, 
 
   return {
     stats: async (ctx) => ({ stats: await adminService.stats(ctx ? ctx.admin : null) }),
+    listUsers: async (ctx) => ({
+      users: await adminService.listUsers({
+        limit: (ctx && ctx.query && ctx.query.limit) || 500,
+        q: (ctx && ctx.query && ctx.query.q) || '',
+      }, ctx ? ctx.admin : null),
+    }),
+    verifyDatabase: async () => ({ health: await adminService.verifyDatabase() }),
 
     bookings: async (ctx) => {
       const filters = {

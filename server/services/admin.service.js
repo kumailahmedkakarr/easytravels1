@@ -111,7 +111,7 @@ function createAdminService(store) {
       const bookingsLoader = typeof store.listBookingsStatsProjection === 'function'
         ? store.listBookingsStatsProjection(2000)
         : store.listBookings(2000);
-      const [allCompanies, allBuses, allRoutes, allSchedules, allBookings, layoutSummaries, baseStats] = await Promise.all([
+      const [allCompanies, allBuses, allRoutes, allSchedules, allBookings, layoutSummaries, baseStats, totalUsers] = await Promise.all([
         rawCompanies(),
         rawBuses(),
         rawRoutes(),
@@ -119,6 +119,7 @@ function createAdminService(store) {
         bookingsLoader,
         rawLayoutSummaries(),
         store.stats({ todayUtc, todayPk: todayP, days }),
+        typeof store.countUsers === 'function' ? store.countUsers() : Promise.resolve(0),
       ]);
 
       const scopedCompanies = allCompanies.filter((c) => matchesCompanyScope(c, admin));
@@ -198,8 +199,10 @@ function createAdminService(store) {
         completedTrips: confirmed.filter((b) => b.date && b.date < todayP).length,
         cancelledBookings: cancelled.length,
         pendingVerification: pending.length,
+        pendingBookings: pending.length,
         confirmedBookings: confirmed.length,
         totalBookings: scopedBookings.length,
+        totalUsers: Number(totalUsers) || 0,
         totalCompanies: scopedCompanies.length,
         activeCompanies: scopedCompanies.filter((c) => c.status === 'Active').length,
         totalBuses: scopedBuses.length,
@@ -211,6 +214,43 @@ function createAdminService(store) {
         fleetSize: scopedBuses.length + scopedSchedules.length,
         companyPerformance,
         daily,
+      };
+    },
+
+    // ---------- Registered Users & Database Verification ----------
+    async listUsers(filters = {}, admin = null) {
+      if (typeof store.listUsers !== 'function') return [];
+      const limit = Math.min(1000, Math.max(10, Number(filters.limit) || 500));
+      let list = await store.listUsers(limit);
+      if (admin && !isSuperAdmin(admin)) {
+        const scopedBookings = (await store.listBookings(2000)).filter((b) => matchesCompanyScope(b, admin));
+        const allowedUserIds = new Set(scopedBookings.map((b) => b.userId).filter(Boolean));
+        const allowedEmails = new Set(scopedBookings.map((b) => String(b.email || '').toLowerCase()).filter(Boolean));
+        list = list.filter((u) => allowedUserIds.has(u.id) || allowedEmails.has(String(u.email || '').toLowerCase()));
+      }
+      if (filters.q) {
+        const q = String(filters.q).trim().toLowerCase();
+        list = list.filter((u) => [u.id, u.name, u.email, u.phone, u.cnic, u.currentAddress].join(' ').toLowerCase().includes(q));
+      }
+      return list;
+    },
+
+    async verifyDatabase() {
+      if (typeof store.verifyDatabaseHealth === 'function') {
+        return await store.verifyDatabaseHealth();
+      }
+      const ping = typeof store.ping === 'function' ? await store.ping() : { driver: 'unknown', connected: false };
+      return {
+        connected: Boolean(ping && ping.connected),
+        driver: ping.driver || 'unknown',
+        databaseName: null,
+        requiredTables: [],
+        missingTables: [],
+        tableCounts: {},
+        readOk: Boolean(ping && ping.connected),
+        writeOk: false,
+        latencyMs: 0,
+        checkedAt: new Date().toISOString(),
       };
     },
 

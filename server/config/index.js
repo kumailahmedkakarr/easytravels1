@@ -68,13 +68,33 @@ function parseDbUrl(link, envName = 'DATABASE_URL') {
   }
 }
 
+function parseSslFlag(raw) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return null;
+  const normalized = String(raw).trim().toLowerCase();
+  if (['true', '1', 'require', 'required', 'yes', 'on'].includes(normalized)) return true;
+  if (['false', '0', 'disable', 'disabled', 'no', 'off'].includes(normalized)) return false;
+  return null;
+}
+
 const fromUrl = parseDbUrl(process.env.DATABASE_URL, 'DATABASE_URL');
 const directFromUrl = parseDbUrl(process.env.DIRECT_URL, 'DIRECT_URL');
 const primaryDb = fromUrl || directFromUrl;
-const dbName = (primaryDb && primaryDb.name) || process.env.DB_NAME || process.env.DB_DATABASE || 'easetraveling';
-if (!/^[A-Za-z0-9_]+$/.test(dbName)) throw new Error('The database name may only contain letters, digits and _');
+const dbName = ((primaryDb && primaryDb.name) || process.env.DB_DATABASE || process.env.DB_NAME || 'easetraveling').trim();
+if (!/^[A-Za-z0-9_-]+$/.test(dbName)) throw new Error('The database name may only contain letters, digits, _ and -');
 const serverless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
-const inferredDriver = (process.env.DB_DRIVER || (primaryDb && primaryDb.driver) || (process.env.DB_HOST ? 'mysql' : 'memory')).toLowerCase();
+const hasExplicitMysqlVars = Boolean(
+  (process.env.DB_HOST && process.env.DB_HOST.trim())
+  || (process.env.DB_DATABASE && process.env.DB_DATABASE.trim())
+  || (process.env.DB_NAME && process.env.DB_NAME.trim())
+  || (process.env.DB_USERNAME && process.env.DB_USERNAME.trim())
+  || (process.env.DB_USER && process.env.DB_USER.trim()),
+);
+const rawDriver = (process.env.DB_DRIVER || '').trim().toLowerCase();
+const inferredDriver = rawDriver === 'mariadb'
+  ? 'mysql'
+  : (rawDriver || (primaryDb && primaryDb.driver) || (hasExplicitMysqlVars ? 'mysql' : 'memory'));
+const explicitSsl = parseSslFlag(process.env.DB_SSL);
+const resolvedSsl = explicitSsl !== null ? explicitSsl : Boolean(primaryDb && primaryDb.ssl);
 
 module.exports = Object.freeze({
   env,
@@ -100,12 +120,14 @@ module.exports = Object.freeze({
     bankAccount: process.env.PAY_BANK_ACCOUNT || '00601004849348',
   },
   db: {
-    host: (primaryDb && primaryDb.host) || process.env.DB_HOST || '127.0.0.1',
+    host: ((primaryDb && primaryDb.host) || process.env.DB_HOST || '127.0.0.1').trim(),
     port: (primaryDb && primaryDb.port) || Number(process.env.DB_PORT) || (inferredDriver.includes('post') ? 5432 : 3306),
-    user: (primaryDb && primaryDb.user) || process.env.DB_USER || process.env.DB_USERNAME || 'root',
-    password: (primaryDb && primaryDb.password) || process.env.DB_PASSWORD || '',
+    user: ((primaryDb && primaryDb.user) || process.env.DB_USERNAME || process.env.DB_USER || 'root').trim(),
+    password: primaryDb && primaryDb.password !== undefined && primaryDb.password !== ''
+      ? primaryDb.password
+      : (process.env.DB_PASSWORD || ''),
     name: dbName,
-    ssl: (primaryDb && primaryDb.ssl) || process.env.DB_SSL === 'true',
+    ssl: resolvedSsl,
     pgbouncer: Boolean(primaryDb && primaryDb.pgbouncer),
   },
   directDb: directFromUrl ? {

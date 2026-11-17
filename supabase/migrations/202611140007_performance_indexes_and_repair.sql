@@ -2,7 +2,7 @@
 -- EasyTravel Supabase PostgreSQL Migration 0007
 -- Non-Destructive Schema Repair, Missing Column Alignment & Performance Indexes
 -- Idempotent across fresh and existing Supabase deployments.
--- Never truncates or deletes existing bookings, payments, customers, or seats.
+-- Non-destructive: preserves all existing bookings, payments, customers, and seats.
 -- ============================================================================
 
 -- 1. Ensure Migration 0006 multi-company tables exist cleanly

@@ -90,8 +90,11 @@ function buildApiRouter({ adminAuth, bookingService, adminService, store, auth, 
 
   // Admin panel API (authenticated & permission-enforced)
   api.post('/admin/login', loginLimit, adminAuthCtl.login);
+  api.post('/admin/logout', adminAuthCtl.logout);
   api.get('/admin/me', requireAdmin, adminAuthCtl.me);
   api.get('/admin/stats', requireAdmin, adminCtl.stats);
+  api.get('/admin/users', requireAnyPermission(['view_bookings', 'manage_staff']), adminCtl.listUsers);
+  api.get('/admin/db-verify', requireAdmin, adminCtl.verifyDatabase);
 
   // Bookings & Manifest
   api.get('/admin/bookings', requirePermission('view_bookings'), adminCtl.bookings);

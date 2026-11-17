@@ -20,6 +20,9 @@ function createStore() {
     const { createSqlStore } = require('./sql-store');
     return createSqlStore(createMysql(config.db));
   }
+  if (config.dbDriver !== 'memory') {
+    throw new Error(`Unsupported DB_DRIVER "${config.dbDriver}". Expected "mysql", "postgres", or "memory".`);
+  }
   const { createMemoryStore } = require('./memory-store');
   logger.warn('Running WITHOUT a database (DB_DRIVER=memory). Data is saved in a local file for testing only.');
   return createMemoryStore({ file: config.dataFile });
