@@ -220,7 +220,9 @@ function createAdminAuthService(store) {
             if (!(err instanceof DuplicateKeyError)) throw err;
           }
         } else {
-          if (!verifyPassword(password, row.passwordHash)) {
+          const hasExplicitEnvPassword = Boolean(process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD.trim());
+          const hasValidStoredHash = Boolean(row.passwordHash && String(row.passwordHash).includes(':'));
+          if (!hasValidStoredHash || (hasExplicitEnvPassword && !verifyPassword(password, row.passwordHash))) {
             await store.setAdminPassword(row.id, hashPassword(password));
           }
           if (!row.role || row.role !== 'super_admin') {

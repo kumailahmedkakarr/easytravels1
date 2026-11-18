@@ -142,6 +142,157 @@ describe('Schema Parity Self-Heal, Customer Cookie Auth & Admin Password Preserv
     await pg.close();
   });
 
+  test('serverless cold start with healthy schema (including bus_seat_layouts.config_json and schedules.schedule_id) executes 0 DDL and 0 port-5432 connections', async (t) => {
+    const origVercel = process.env.VERCEL;
+    process.env.VERCEL = '1';
+    t.after(() => {
+      if (origVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = origVercel;
+    });
+
+    const healthySchemaRows = [
+      ['users', ['id', 'email', 'phone_key', 'status', 'session_version']],
+      ['admins', ['id', 'email', 'role', 'status', 'updated_at']],
+      ['customer_profiles', ['id', 'user_id', 'city', 'avatar_url']],
+      ['companies', ['id', 'logo_url']],
+      ['company_admins', ['id', 'admin_id', 'company_id']],
+      ['admin_permissions', ['id', 'admin_id', 'permission_key']],
+      ['terminals', ['id', 'company_id']],
+      ['routes', ['id', 'company_id', 'estimated_duration']],
+      ['route_stops', ['id', 'route_id']],
+      ['bus_types', ['id', 'name']],
+      ['bus_seat_layouts', ['id', 'config_json']],
+      ['bus_seats', ['id', 'layout_id']],
+      ['buses', ['id', 'seat_layout_id', 'maintenance_status']],
+      ['schedules', ['schedule_id', 'seat_layout_id', 'category_fares']],
+      ['cars', ['car_id', 'fares', 'status']],
+      ['bookings', ['id', 'idempotency_key', 'company_id', 'phone_key']],
+      ['booking_seats', ['slot_key', 'active_slot_seat', 'is_active']],
+    ].flatMap(([table_name, cols]) => cols.map((column_name) => ({ table_name, column_name })));
+
+    const poolsOpened = [];
+    const executed = [];
+    class HealthyMockPool {
+      constructor(opts) {
+        this.port = opts.port;
+        poolsOpened.push(opts.port);
+      }
+      on() {}
+      async connect() {
+        const port = this.port;
+        return {
+          async query(sql) {
+            const clean = String(sql).trim();
+            executed.push({ port, sql: clean });
+            if (/FROM\s+information_schema\.columns/i.test(clean)) {
+              return { rows: healthySchemaRows, rowCount: healthySchemaRows.length };
+            }
+            return { rows: [{ ok: 1 }], rowCount: 1 };
+          },
+          release() {},
+        };
+      }
+      async end() {}
+    }
+
+    const pg = createPostgres({
+      host: 'aws-0-ap-south-1.pooler.supabase.com',
+      port: 6543,
+      user: 'postgres.proj',
+      password: 'pw',
+      name: 'postgres',
+      ssl: true,
+      pgbouncer: true,
+      direct: {
+        host: 'db.proj.supabase.co',
+        port: 5432,
+        user: 'postgres',
+        password: 'pw',
+        name: 'postgres',
+        ssl: true,
+      },
+    }, { PoolClass: HealthyMockPool });
+
+    await pg.init();
+    assert.deepEqual(poolsOpened, [6543], 'Healthy schema must not open DIRECT_URL (5432) on cold start');
+    const ddlQueries = executed.filter((q) => /^(CREATE|ALTER)\s+/i.test(q.sql));
+    assert.equal(ddlQueries.length, 0, 'Healthy schema must execute zero DDL queries on cold start');
+    await pg.close();
+  });
+
+  test('serverless cold start falls back cleanly to runtime pool (6543) if DIRECT_URL (5432) fails with ENETUNREACH during parity repair', async (t) => {
+    const origVercel = process.env.VERCEL;
+    process.env.VERCEL = '1';
+    t.after(() => {
+      if (origVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = origVercel;
+    });
+
+    const executed = [];
+    class Ipv6BlockedDirectPool {
+      constructor(opts) {
+        this.port = opts.port;
+      }
+      on() {}
+      async connect() {
+        if (this.port === 5432) {
+          const err = new Error('connect ENETUNREACH 2406:da1a:1:1::1:5432');
+          err.code = 'ENETUNREACH';
+          throw err;
+        }
+        const port = this.port;
+        return {
+          async query(sql) {
+            const clean = String(sql).trim();
+            executed.push({ port, sql: clean });
+            if (/FROM\s+information_schema\.columns/i.test(clean)) {
+              return {
+                rows: [
+                  { table_name: 'users', column_name: 'id' },
+                  { table_name: 'users', column_name: 'email' },
+                  { table_name: 'users', column_name: 'status' },
+                  { table_name: 'users', column_name: 'session_version' },
+                  { table_name: 'admins', column_name: 'id' },
+                  { table_name: 'admins', column_name: 'email' },
+                  { table_name: 'admins', column_name: 'role' },
+                  { table_name: 'admins', column_name: 'status' },
+                  { table_name: 'admins', column_name: 'updated_at' },
+                ],
+                rowCount: 9,
+              };
+            }
+            return { rows: [{ ok: 1 }], rowCount: 1 };
+          },
+          release() {},
+        };
+      }
+      async end() {}
+    }
+
+    const pg = createPostgres({
+      host: 'aws-0-ap-south-1.pooler.supabase.com',
+      port: 6543,
+      user: 'postgres.proj',
+      password: 'pw',
+      name: 'postgres',
+      ssl: true,
+      pgbouncer: true,
+      direct: {
+        host: 'db.proj.supabase.co',
+        port: 5432,
+        user: 'postgres',
+        password: 'pw',
+        name: 'postgres',
+        ssl: true,
+      },
+    }, { PoolClass: Ipv6BlockedDirectPool });
+
+    await pg.init();
+    const healedOnRuntime = executed.filter((q) => q.port === 6543 && /ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_key/i.test(q.sql));
+    assert.equal(healedOnRuntime.length, 1, 'Expected surgical fallback to repair missing users.phone_key over runtime pool (6543)');
+    await pg.close();
+  });
+
   test('customer auth sets HttpOnly session cookie, persists across /api/auth/me and /api/bookings/mine, rejects suspended users, and clears on logout', async (t) => {
     let hasSqlite = true;
     try { require('node:sqlite'); } catch { hasSqlite = false; }

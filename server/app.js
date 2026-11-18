@@ -91,11 +91,11 @@ async function createApp({
     dbInitPromise = (async () => {
       const started = Date.now();
       const tStore = Date.now();
-      await withInitTimeout(activeStore.init(), 8000, 'Database initialization');
+      await withInitTimeout(activeStore.init(), 12000, 'Database initialization');
       const storeMs = Date.now() - tStore;
 
       const tAdmin = Date.now();
-      await withInitTimeout(adminAuth.ensureAdmin(config.adminEmail, config.adminPassword), 5000, 'Admin initialization');
+      await withInitTimeout(adminAuth.ensureAdmin(config.adminEmail, config.adminPassword), 6000, 'Admin initialization');
       const adminMs = Date.now() - tAdmin;
 
       if (config.seedDemo) {
@@ -180,6 +180,9 @@ async function createApp({
               driver: config.dbDriver,
               connected: false,
               persistent: config.dbDriver !== 'memory',
+              port: (config.db && config.db.port) || null,
+              ssl: Boolean(config.db && config.db.ssl),
+              pgbouncer: Boolean(config.db && config.db.pgbouncer),
               errorCode: (err && err.code) || 'DB_UNAVAILABLE',
             },
           });

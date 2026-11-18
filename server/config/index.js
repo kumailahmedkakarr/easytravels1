@@ -79,11 +79,15 @@ function parseSslFlag(raw) {
   return null;
 }
 
-const rawRuntimeDbUrl = process.env.DATABASE_URL
-  || process.env.POSTGRES_URL
-  || process.env.POSTGRES_PRISMA_URL
-  || process.env.SUPABASE_DB_URL;
-const rawDirectDbUrl = process.env.DIRECT_URL || process.env.POSTGRES_URL_NON_POOLING;
+const firstNonEmptyEnv = (...names) => {
+  for (const name of names) {
+    const val = String(process.env[name] || '').trim();
+    if (val) return val;
+  }
+  return '';
+};
+const rawRuntimeDbUrl = firstNonEmptyEnv('DATABASE_URL', 'POSTGRES_URL', 'POSTGRES_PRISMA_URL', 'SUPABASE_DB_URL');
+const rawDirectDbUrl = firstNonEmptyEnv('DIRECT_URL', 'POSTGRES_URL_NON_POOLING');
 const fromUrl = parseDbUrl(rawRuntimeDbUrl, 'DATABASE_URL');
 const directFromUrl = parseDbUrl(rawDirectDbUrl, 'DIRECT_URL');
 const primaryDb = fromUrl || directFromUrl;
@@ -117,7 +121,10 @@ function inferDriverFromDbVars() {
 
 const rawDriver = normalizeDriverName((process.env.DB_DRIVER || '').trim().toLowerCase());
 const inferredDriver = rawDriver || (primaryDb && primaryDb.driver) || (hasExplicitDbVars ? inferDriverFromDbVars() : 'memory');
-const resolvedSsl = explicitSsl !== null ? explicitSsl : Boolean(primaryDb && primaryDb.ssl);
+const isLocalDbHost = ['localhost', '127.0.0.1', '::1', ''].includes(dbHost.toLowerCase());
+const resolvedSsl = explicitSsl !== null
+  ? explicitSsl
+  : Boolean((primaryDb && primaryDb.ssl) || (inferredDriver === 'postgres' && !isLocalDbHost));
 const defaultDbName = inferredDriver === 'postgres' ? 'postgres' : 'easetraveling';
 const dbName = ((primaryDb && primaryDb.name) || process.env.DB_DATABASE || process.env.DB_NAME || defaultDbName).trim();
 if (!/^[A-Za-z0-9_-]+$/.test(dbName)) throw new Error('The database name may only contain letters, digits, _ and -');

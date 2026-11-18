@@ -62,8 +62,8 @@ function wrap(err) {
   }
   if (
     /^08/.test(code) ||
-    ['28P01', '28000', '3D000', 'XX000', '57P01', '57P02', '57P03', '57014', 'ECONNRESET', 'ECONNREFUSED', 'ECONNABORTED', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'EPIPE'].includes(code) ||
-    /timeout|connection terminated|read timeout|connect ETIMEDOUT|tenant or user not found|password authentication failed/i.test(msg)
+    ['28P01', '28000', '3D000', 'XX000', '57P01', '57P02', '57P03', '57014', 'ECONNRESET', 'ECONNREFUSED', 'ECONNABORTED', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'EPIPE', 'ENETUNREACH', 'EHOSTUNREACH'].includes(code) ||
+    /timeout|connection terminated|read timeout|connect ETIMEDOUT|tenant or user not found|password authentication failed|ENETUNREACH|EHOSTUNREACH/i.test(msg)
   ) {
     return new DatabaseUnavailableError(err.message, meta);
   }
@@ -110,8 +110,8 @@ function toPgSql(sql) {
 
 function buildPgPoolConfig(connCfg, { isDirect = false } = {}) {
   const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
-  const queryTimeoutMs = Math.max(2000, Number(process.env.PG_QUERY_TIMEOUT_MS) || 8000);
-  const connectTimeoutMs = isDirect ? 8000 : (isServerless ? 5000 : 8000);
+  const queryTimeoutMs = Math.max(2000, Math.min(8000, Number(process.env.PG_QUERY_TIMEOUT_MS) || 8000));
+  const connectTimeoutMs = isDirect ? 5000 : (isServerless ? 6000 : 8000);
   const serverlessMax = Math.min(10, Math.max(4, Number(process.env.PG_POOL_MAX) || 5));
   return {
     host: connCfg.host,
@@ -126,6 +126,46 @@ function buildPgPoolConfig(connCfg, { isDirect = false } = {}) {
     allowExitOnIdle: isDirect || isServerless,
     ssl: connCfg.ssl ? { rejectUnauthorized: false } : false,
   };
+}
+
+function buildSurgicalParityStatements(missingTables, missingCols) {
+  const statements = [];
+  const createTableByName = new Map();
+  for (const stmt of schemaStatements({ forPostgres: true, includeIndexes: false })) {
+    const m = stmt.match(/^CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([A-Za-z0-9_]+)/i);
+    if (m) createTableByName.set(m[1].toLowerCase(), stmt);
+  }
+  for (const tbl of missingTables) {
+    const createSql = createTableByName.get(tbl);
+    if (createSql) statements.push(createSql);
+  }
+
+  const alterByTableCol = new Map();
+  for (const alterSql of postgresAlterStatements()) {
+    const m = alterSql.match(/^ALTER\s+TABLE\s+([A-Za-z0-9_]+)\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+([A-Za-z0-9_]+)/i);
+    if (m) {
+      alterByTableCol.set(`${m[1].toLowerCase()}.${m[2].toLowerCase()}`, alterSql);
+    }
+  }
+  const seen = new Set();
+  for (const { table, column } of missingCols) {
+    const key = `${table}.${column}`;
+    const sql = alterByTableCol.get(key);
+    if (sql && !seen.has(sql)) {
+      seen.add(sql);
+      statements.push(sql);
+    }
+  }
+
+  if (missingTables.includes('booking_seats') || missingCols.some((c) => c.table === 'booking_seats')) {
+    const idx = partialUniqueIndexes().find((s) => /uq_booking_seats_active_slot_seat/i.test(s));
+    if (idx) statements.push(idx);
+  }
+  if (missingTables.includes('users') || missingCols.some((c) => c.table === 'users' && c.column === 'phone_key')) {
+    const idx = partialUniqueIndexes().find((s) => /idx_users_phone_key/i.test(s));
+    if (idx) statements.push(idx);
+  }
+  return statements;
 }
 
 function createPostgres(cfg, { PoolClass = null, autoMigrate = null } = {}) {
@@ -179,7 +219,7 @@ function createPostgres(cfg, { PoolClass = null, autoMigrate = null } = {}) {
 
     /**
      * Initializes the pooled runtime connection (DATABASE_URL / port 6543).
-     * Automatic DDL migrations are skipped on serverless/production cold starts to prevent request timeouts;
+     * Automatic full DDL migrations are skipped on serverless/production cold starts to prevent request timeouts;
      * run migrations explicitly via `RUN_DB_MIGRATIONS=true` or SQL migration files.
      */
     async init() {
@@ -264,13 +304,33 @@ function createPostgres(cfg, { PoolClass = null, autoMigrate = null } = {}) {
 
         // Verify runtime pooled connectivity (e.g. port 6543 Transaction pooler) with strict bounded timeout
         if (!shouldMigrate || cfg.direct) {
-          const runtimeClient = await withTimeout(pool.connect(), 6000, 'PostgreSQL runtime connect');
+          const runtimeClient = await withTimeout(pool.connect(), 7000, 'PostgreSQL runtime connect');
           try {
             await withTimeout(runtimeClient.query('SELECT 1 AS ok'), 5000, 'PostgreSQL runtime ping');
 
             // When autoMigrate was left automatic (null) on serverless/prod cold starts, perform a fast
-            // 1-query schema parity check so missing columns/tables (e.g. users.phone_key) self-heal instead of causing 500s.
+            // 1-query schema parity check so missing columns/tables (e.g. users.phone_key) self-heal cleanly.
             if (autoMigrate === null && !shouldMigrate) {
+              const requiredCols = {
+                users: ['id', 'email', 'phone_key', 'status', 'session_version'],
+                admins: ['id', 'email', 'role', 'status', 'updated_at'],
+                customer_profiles: ['id', 'user_id', 'city', 'avatar_url'],
+                companies: ['id', 'logo_url'],
+                company_admins: ['id', 'admin_id', 'company_id'],
+                admin_permissions: ['id', 'admin_id', 'permission_key'],
+                terminals: ['id', 'company_id'],
+                routes: ['id', 'company_id', 'estimated_duration'],
+                route_stops: ['id', 'route_id'],
+                bus_types: ['id', 'name'],
+                bus_seat_layouts: ['id', 'config_json'],
+                bus_seats: ['id', 'layout_id'],
+                buses: ['id', 'seat_layout_id', 'maintenance_status'],
+                schedules: ['schedule_id', 'seat_layout_id', 'category_fares'],
+                cars: ['car_id', 'fares', 'status'],
+                bookings: ['id', 'idempotency_key', 'company_id', 'phone_key'],
+                booking_seats: ['slot_key', 'active_slot_seat', 'is_active'],
+              };
+              const tableListSql = Object.keys(requiredCols).map((t) => `'${t}'`).join(', ');
               let schemaRows = null;
               try {
                 const probeRes = await withTimeout(
@@ -278,7 +338,7 @@ function createPostgres(cfg, { PoolClass = null, autoMigrate = null } = {}) {
                     `SELECT table_name, column_name
                      FROM information_schema.columns
                      WHERE table_schema = 'public'
-                       AND table_name IN ('users', 'admins', 'bus_types', 'bus_seat_layouts', 'bus_seats', 'route_stops', 'booking_seats', 'companies', 'buses', 'schedules', 'bookings')`,
+                       AND table_name IN (${tableListSql})`,
                   ),
                   4000,
                   'PostgreSQL schema parity probe',
@@ -296,44 +356,66 @@ function createPostgres(cfg, { PoolClass = null, autoMigrate = null } = {}) {
                   if (!colMap.has(t)) colMap.set(t, new Set());
                   colMap.get(t).add(c);
                 }
-                const requiredCols = {
-                  users: ['phone_key', 'status'],
-                  admins: ['role', 'status'],
-                  bus_types: ['id', 'name'],
-                  bus_seat_layouts: ['id', 'seats_json'],
-                  bus_seats: ['id', 'layout_id'],
-                  route_stops: ['id', 'route_id'],
-                  booking_seats: ['slot_key', 'active_slot_seat'],
-                  companies: ['id', 'logo_url'],
-                  buses: ['id', 'maintenance_status'],
-                  schedules: ['id', 'seat_layout_id'],
-                  bookings: ['id', 'idempotency_key'],
-                };
-                let missingParity = false;
+                const missingTables = [];
+                const missingCols = [];
                 for (const [tbl, cols] of Object.entries(requiredCols)) {
                   const present = colMap.get(tbl);
-                  if (!present || cols.some((col) => !present.has(col))) {
-                    missingParity = true;
-                    break;
+                  if (!present) {
+                    missingTables.push(tbl);
+                    continue;
+                  }
+                  for (const col of cols) {
+                    if (!present.has(col)) missingCols.push({ table: tbl, column: col });
                   }
                 }
-                if (missingParity) {
-                  let healPool = pool;
-                  if (cfg.direct) {
-                    healPool = new PgPool(buildPgPoolConfig(cfg.direct, { isDirect: true }));
-                    attachErrorHandler(healPool, 'schema-heal');
-                  }
-                  const healClient = healPool === pool
-                    ? runtimeClient
-                    : await withTimeout(healPool.connect(), 8000, 'PostgreSQL schema-heal connect');
-                  try {
-                    await runNonDestructiveSchemaSync(healClient);
-                    autoHealed = true;
-                    logger.warn('PostgreSQL schema parity mismatch detected on cold start and automatically repaired.');
-                  } finally {
-                    if (healClient !== runtimeClient) healClient.release();
-                    if (healPool !== pool && typeof healPool.end === 'function') {
-                      await healPool.end().catch(() => {});
+                if (missingTables.length > 0 || missingCols.length > 0) {
+                  const healStatements = buildSurgicalParityStatements(missingTables, missingCols);
+                  if (healStatements.length > 0) {
+                    let healPool = pool;
+                    let healClient = runtimeClient;
+                    if (cfg.direct) {
+                      const candidatePool = new PgPool(buildPgPoolConfig(cfg.direct, { isDirect: true }));
+                      attachErrorHandler(candidatePool, 'schema-heal');
+                      try {
+                        healClient = await withTimeout(candidatePool.connect(), 3500, 'PostgreSQL schema-heal connect');
+                        healPool = candidatePool;
+                      } catch (directErr) {
+                        logger.warn('DIRECT_URL unavailable during parity repair; falling back to runtime pool', {
+                          code: directErr && directErr.code ? directErr.code : null,
+                          message: directErr && directErr.message ? String(directErr.message).slice(0, 120) : null,
+                        });
+                        if (typeof candidatePool.end === 'function') {
+                          await candidatePool.end().catch(() => {});
+                        }
+                        healPool = pool;
+                        healClient = runtimeClient;
+                      }
+                    }
+                    try {
+                      for (const sql of healStatements) {
+                        try {
+                          await withTimeout(healClient.query(sql), 4000, 'PostgreSQL parity repair step');
+                        } catch (healStepErr) {
+                          const code = String((healStepErr && healStepErr.code) || '');
+                          if (code === '0A000' || code === '42701' || code === '42P07') {
+                            logger.warn(`Skipped optional parity repair (${code}): ${sql.slice(0, 80)}`);
+                          } else {
+                            throw healStepErr;
+                          }
+                        }
+                      }
+                      autoHealed = true;
+                      logger.warn('PostgreSQL schema parity mismatch detected on cold start and repaired.', {
+                        missingTables,
+                        missingColumns: missingCols.map((c) => `${c.table}.${c.column}`),
+                        statementsRun: healStatements.length,
+                        viaDirect: healPool !== pool,
+                      });
+                    } finally {
+                      if (healClient !== runtimeClient) healClient.release();
+                      if (healPool !== pool && typeof healPool.end === 'function') {
+                        await healPool.end().catch(() => {});
+                      }
                     }
                   }
                 }
