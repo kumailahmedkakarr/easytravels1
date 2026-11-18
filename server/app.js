@@ -205,6 +205,11 @@ async function createApp({
       }
       if (result && result.__handled) return;
       if (result === undefined) { res.statusCode = 204; return res.end(); }
+      if (result && result.headers && typeof result.headers === 'object') {
+        for (const [k, v] of Object.entries(result.headers)) {
+          if (v !== undefined) res.setHeader(k, v);
+        }
+      }
       if (result && result.status && result.body !== undefined) return sendJson(res, result.status, result.body, req);
       return sendJson(res, 200, result, req);
     } catch (err) {

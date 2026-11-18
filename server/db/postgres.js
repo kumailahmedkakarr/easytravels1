@@ -214,32 +214,46 @@ function createPostgres(cfg, { PoolClass = null, autoMigrate = null } = {}) {
         if (migrationPool !== pool) attachErrorHandler(migrationPool, 'migration');
       }
 
+      let autoHealed = false;
       try {
+        const runNonDestructiveSchemaSync = async (client) => {
+          const statements = schemaStatements({ forPostgres: true, includeIndexes: false });
+          for (const statement of statements) {
+            if (statement.trim()) {
+              await client.query(statement);
+            }
+          }
+          for (const alterSql of postgresAlterStatements()) {
+            try {
+              await client.query(alterSql);
+            } catch (alterErr) {
+              const code = String((alterErr && alterErr.code) || '');
+              if (code === '0A000' || code === '42701') {
+                logger.warn(`Skipped optional schema alter (${code}): ${alterSql}`);
+              } else {
+                throw alterErr;
+              }
+            }
+          }
+          for (const indexSql of partialUniqueIndexes()) {
+            try {
+              await client.query(indexSql);
+            } catch (idxErr) {
+              const code = String((idxErr && idxErr.code) || '');
+              if (code === '0A000' || code === '42701' || code === '42P07') {
+                logger.warn(`Skipped optional index (${code}): ${indexSql}`);
+              } else {
+                throw idxErr;
+              }
+            }
+          }
+        };
+
         if (shouldMigrate && migrationPool) {
           const migrationClient = await withTimeout(migrationPool.connect(), 8500, 'PostgreSQL migration connect');
           try {
             await withTimeout(migrationClient.query('SELECT 1 AS ok'), 5000, 'PostgreSQL migration health check');
-            const statements = schemaStatements({ forPostgres: true, includeIndexes: false });
-            for (const statement of statements) {
-              if (statement.trim()) {
-                await migrationClient.query(statement);
-              }
-            }
-            for (const alterSql of postgresAlterStatements()) {
-              try {
-                await migrationClient.query(alterSql);
-              } catch (alterErr) {
-                const code = String((alterErr && alterErr.code) || '');
-                if (code === '0A000' || code === '42701') {
-                  logger.warn(`Skipped optional schema alter (${code}): ${alterSql}`);
-                } else {
-                  throw alterErr;
-                }
-              }
-            }
-            for (const indexSql of partialUniqueIndexes()) {
-              await migrationClient.query(indexSql);
-            }
+            await runNonDestructiveSchemaSync(migrationClient);
           } finally {
             migrationClient.release();
             if (cfg.direct && migrationPool !== pool && typeof migrationPool.end === 'function') {
@@ -253,6 +267,78 @@ function createPostgres(cfg, { PoolClass = null, autoMigrate = null } = {}) {
           const runtimeClient = await withTimeout(pool.connect(), 6000, 'PostgreSQL runtime connect');
           try {
             await withTimeout(runtimeClient.query('SELECT 1 AS ok'), 5000, 'PostgreSQL runtime ping');
+
+            // When autoMigrate was left automatic (null) on serverless/prod cold starts, perform a fast
+            // 1-query schema parity check so missing columns/tables (e.g. users.phone_key) self-heal instead of causing 500s.
+            if (autoMigrate === null && !shouldMigrate) {
+              let schemaRows = null;
+              try {
+                const probeRes = await withTimeout(
+                  runtimeClient.query(
+                    `SELECT table_name, column_name
+                     FROM information_schema.columns
+                     WHERE table_schema = 'public'
+                       AND table_name IN ('users', 'admins', 'bus_types', 'bus_seat_layouts', 'bus_seats', 'route_stops', 'booking_seats', 'companies', 'buses', 'schedules', 'bookings')`,
+                  ),
+                  4000,
+                  'PostgreSQL schema parity probe',
+                );
+                schemaRows = Array.isArray(probeRes && probeRes.rows) ? probeRes.rows : null;
+              } catch {
+                schemaRows = null; // Mock pools or restricted metadata schemas skip probe cleanly
+              }
+
+              if (schemaRows) {
+                const colMap = new Map();
+                for (const r of schemaRows) {
+                  const t = String(r.table_name || '').toLowerCase();
+                  const c = String(r.column_name || '').toLowerCase();
+                  if (!colMap.has(t)) colMap.set(t, new Set());
+                  colMap.get(t).add(c);
+                }
+                const requiredCols = {
+                  users: ['phone_key', 'status'],
+                  admins: ['role', 'status'],
+                  bus_types: ['id', 'name'],
+                  bus_seat_layouts: ['id', 'seats_json'],
+                  bus_seats: ['id', 'layout_id'],
+                  route_stops: ['id', 'route_id'],
+                  booking_seats: ['slot_key', 'active_slot_seat'],
+                  companies: ['id', 'logo_url'],
+                  buses: ['id', 'maintenance_status'],
+                  schedules: ['id', 'seat_layout_id'],
+                  bookings: ['id', 'idempotency_key'],
+                };
+                let missingParity = false;
+                for (const [tbl, cols] of Object.entries(requiredCols)) {
+                  const present = colMap.get(tbl);
+                  if (!present || cols.some((col) => !present.has(col))) {
+                    missingParity = true;
+                    break;
+                  }
+                }
+                if (missingParity) {
+                  let healPool = pool;
+                  if (cfg.direct) {
+                    healPool = new PgPool(buildPgPoolConfig(cfg.direct, { isDirect: true }));
+                    attachErrorHandler(healPool, 'schema-heal');
+                  }
+                  const healClient = healPool === pool
+                    ? runtimeClient
+                    : await withTimeout(healPool.connect(), 8000, 'PostgreSQL schema-heal connect');
+                  try {
+                    await runNonDestructiveSchemaSync(healClient);
+                    autoHealed = true;
+                    logger.warn('PostgreSQL schema parity mismatch detected on cold start and automatically repaired.');
+                  } finally {
+                    if (healClient !== runtimeClient) healClient.release();
+                    if (healPool !== pool && typeof healPool.end === 'function') {
+                      await healPool.end().catch(() => {});
+                    }
+                  }
+                }
+              }
+            }
           } finally {
             runtimeClient.release();
           }
@@ -277,8 +363,8 @@ function createPostgres(cfg, { PoolClass = null, autoMigrate = null } = {}) {
         throw wrapped;
       }
 
-      const directSummary = shouldMigrate && cfg.direct ? `, migrations ${cfg.direct.host}:${cfg.direct.port}/${cfg.direct.name || cfg.name}` : '';
-      logger.info(`PostgreSQL connected (runtime ${cfg.host}:${cfg.port || 5432}/${cfg.name}${directSummary}, autoMigrate=${shouldMigrate}, ${Date.now() - started}ms)`);
+      const directSummary = (shouldMigrate || autoHealed) && cfg.direct ? `, migrations ${cfg.direct.host}:${cfg.direct.port}/${cfg.direct.name || cfg.name}` : '';
+      logger.info(`PostgreSQL connected (runtime ${cfg.host}:${cfg.port || 5432}/${cfg.name}${directSummary}, autoMigrate=${shouldMigrate}, autoHealed=${autoHealed}, ${Date.now() - started}ms)`);
     },
 
     async transaction(fn) {

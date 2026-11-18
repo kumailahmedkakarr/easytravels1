@@ -79,8 +79,13 @@ function parseSslFlag(raw) {
   return null;
 }
 
-const fromUrl = parseDbUrl(process.env.DATABASE_URL, 'DATABASE_URL');
-const directFromUrl = parseDbUrl(process.env.DIRECT_URL, 'DIRECT_URL');
+const rawRuntimeDbUrl = process.env.DATABASE_URL
+  || process.env.POSTGRES_URL
+  || process.env.POSTGRES_PRISMA_URL
+  || process.env.SUPABASE_DB_URL;
+const rawDirectDbUrl = process.env.DIRECT_URL || process.env.POSTGRES_URL_NON_POOLING;
+const fromUrl = parseDbUrl(rawRuntimeDbUrl, 'DATABASE_URL');
+const directFromUrl = parseDbUrl(rawDirectDbUrl, 'DIRECT_URL');
 const primaryDb = fromUrl || directFromUrl;
 const dbHost = (process.env.DB_HOST || '').trim();
 const dbPortRaw = (process.env.DB_PORT || '').trim();
