@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#071B3A">
+<meta name="theme-color" content="#0B1F3A">
 <title>Operations Console · EasyTravel Multi-Company Platform</title>
 <link rel="icon" type="image/svg+xml" href="/assets/icons/easytravel-favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png">
@@ -15,87 +15,59 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </noscript>
-<style>
-  body{font-family:'Plus Jakarta Sans',sans-serif;background:#F3F5F8;color:#071B3A;-webkit-font-smoothing:antialiased}
-  .hidden{display:none!important}
-  .tabular-nums{font-variant-numeric:tabular-nums}
-  .in{width:100%;border:1px solid #C7CDD5;border-radius:.65rem;padding:.55rem .8rem;font-size:.82rem;background:#F8FAFC;color:#071B3A;outline:none;transition:border-color .15s,box-shadow .15s}
-  .in:focus{border-color:#123B70;box-shadow:0 0 0 3px rgba(18,59,112,.14);background:#fff}
-  .btn{background:#071B3A;color:#fff;font-weight:700;font-size:.8rem;padding:.55rem 1rem;border-radius:.65rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.35rem;transition:background .15s}
-  .btn:hover{background:#123B70}
-  .btn-gold{background:#D6A638;color:#071B3A;font-weight:800;font-size:.8rem;padding:.55rem 1rem;border-radius:.65rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.35rem;transition:background .15s}
-  .btn-gold:hover{background:#C2922B}
-  .btn-approve{background:#059669;color:#fff;font-weight:700;font-size:.73rem;padding:.35rem .65rem;border-radius:.55rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.25rem;transition:background .15s}
-  .btn-approve:hover{background:#047857}
-  .btn-reject{background:#D97706;color:#fff;font-weight:700;font-size:.73rem;padding:.35rem .65rem;border-radius:.55rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.25rem;transition:background .15s}
-  .btn-reject:hover{background:#B45309}
-  .btn-danger{background:#E11D48;color:#fff;font-weight:700;font-size:.8rem;padding:.55rem .95rem;border-radius:.65rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.3rem;transition:background .15s}
-  .btn-danger:hover{background:#BE123C}
-  .btn-ghost{background:#fff;border:1px solid #CBD5E1;color:#071B3A;font-weight:700;font-size:.78rem;padding:.5rem .85rem;border-radius:.65rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.3rem;transition:border-color .15s,background .15s}
-  .btn-ghost:hover{border-color:#071B3A;background:#F8FAFC}
-  .card{background:#fff;border-radius:.95rem;box-shadow:0 6px 20px -14px rgba(7,27,58,.24);border:1px solid #E2E6EC}
-  th{white-space:nowrap}
-  .bar{background:linear-gradient(180deg,#D6A638,#123B70);border-radius:.35rem .35rem 0 0}
-  .logo-circle{width:40px;height:40px;border-radius:9999px;border:2px solid #D6A638;background:#071B3A;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
-  .logo-circle img{width:100%;height:100%;object-fit:cover;border-radius:9999px}
-  .seat-tile{min-width:54px;min-height:50px;border-radius:.6rem;border:1.5px solid #CBD5E1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:.72rem;font-weight:800;cursor:pointer;transition:transform .12s,box-shadow .12s;padding:.25rem}
-  .seat-tile:hover{transform:translateY(-1px);box-shadow:0 4px 10px -4px rgba(7,27,58,.3)}
-  .skel{background:linear-gradient(90deg,#e9eef5 25%,#f4f7fb 50%,#e9eef5 75%);background-size:200% 100%;animation:skel 1.3s ease-in-out infinite;border-radius:.5rem}
-  @keyframes skel{0%{background-position:200% 0}100%{background-position:-200% 0}}
-  @media print{
-    body *{visibility:hidden}
-    #print-area,#print-area *{visibility:visible}
-    #print-area{position:absolute;left:0;top:0;width:100%}
-    .no-print{display:none!important}
-  }
-</style>
+<link rel="stylesheet" href="admin.min.css">
 </head>
 <body>
 
 <!-- Login -->
-<div id="login" class="min-h-screen flex items-center justify-center p-4" style="background:linear-gradient(135deg,#071B3A,#123B70)">
-  <form id="login-form" class="bg-white rounded-3xl shadow-2xl p-7 w-full max-w-sm space-y-4 border border-slate-200">
-    <div class="text-center">
+<div id="login" class="adm-login-shell">
+  <form id="login-form" class="adm-login-card space-y-4">
+    <div class="text-center pb-2 border-b border-slate-100">
       <div class="logo-circle !w-16 !h-16 mx-auto shadow-md">
         <img src="/assets/images/logo/logo-circle.webp" alt="EasyTravel Logo" width="64" height="64" decoding="async">
       </div>
-      <h1 class="text-xl font-extrabold mt-3 text-[#071B3A]">Easy<span class="text-[#D6A638]">Travel</span> Console</h1>
-      <p class="text-xs text-slate-500">Admin sign in · Super Admin &amp; Company Managers</p>
+      <h1 class="text-xl font-extrabold mt-3 text-[#0B1F3A] tracking-tight">Easy<span class="text-[#D9A441]">Travel</span> Console</h1>
+      <p class="text-xs text-slate-500 mt-1">Admin sign in · Super Admin &amp; Company Managers</p>
     </div>
     <div>
-      <label class="block text-xs font-bold text-slate-600 mb-1" for="email">Email</label>
+      <label class="block text-xs font-bold text-[#172B45] mb-1.5" for="email">Administrator Email</label>
       <input id="email" type="email" autocomplete="username" required class="in" placeholder="admin@easetraveling.pk">
     </div>
     <div>
-      <label class="block text-xs font-bold text-slate-600 mb-1" for="password">Password</label>
-      <input id="password" type="password" autocomplete="current-password" required class="in" placeholder="Password">
+      <label class="block text-xs font-bold text-[#172B45] mb-1.5" for="password">Password</label>
+      <div class="adm-pw-wrap">
+        <input id="password" type="password" autocomplete="current-password" required class="in" placeholder="Enter password">
+        <button type="button" id="toggle-admin-pw" class="adm-pw-toggle" aria-label="Show password" aria-pressed="false">Show</button>
+      </div>
     </div>
-    <p id="login-error" class="hidden text-xs font-semibold text-rose-600"></p>
-    <button type="submit" class="btn w-full !py-3">Sign in</button>
+    <div id="login-error" class="hidden adm-login-alert" role="alert"></div>
+    <button type="submit" id="btn-admin-login" class="btn w-full !py-3 !text-sm">
+      <span>Sign In to Operations Console</span>
+    </button>
   </form>
 </div>
 
 <!-- Authenticated Multi-Company Operations Workspace -->
-<div id="panel" class="hidden min-h-screen bg-[#F3F5F8]">
+<div id="panel" class="hidden min-h-screen bg-[#F4F7FB]">
   <!-- Mobile Sidebar Backdrop -->
   <div id="sidebar-overlay" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs lg:hidden no-print"></div>
 
-  <!-- Sidebar (Fixed 250px on Desktop, Drawer on Mobile) -->
-  <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-[250px] bg-[#071B3A] text-white flex flex-col border-r border-[#123B70] transform -translate-x-full lg:translate-x-0 transition-transform duration-200 no-print">
+  <!-- Sidebar (Fixed 256px on Desktop, Drawer on Mobile) -->
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-[256px] bg-[#0B1F3A] text-white flex flex-col border-r border-[#12365B] transform -translate-x-full lg:translate-x-0 transition-transform duration-200 no-print">
     <div class="h-16 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
       <a href="/" target="_blank" rel="noopener noreferrer" title="Open Customer Portal" class="flex items-center gap-2.5 font-extrabold hover:opacity-90">
         <span class="logo-circle">
           <img src="/assets/images/logo/logo-circle.webp" alt="EasyTravel" width="40" height="40" decoding="async">
         </span>
-        <span class="text-base tracking-tight text-white">Easy<span class="text-[#D6A638]">Travel</span></span>
+        <span class="text-base tracking-tight text-white">Easy<span class="text-[#D9A441]">Travel</span></span>
       </a>
       <button id="sidebar-close" type="button" class="lg:hidden text-slate-300 hover:text-white p-1.5" aria-label="Close navigation">
         <i class="fa-solid fa-xmark text-base"></i>
       </button>
     </div>
 
-    <div class="px-4 py-3 border-b border-white/10 bg-[#0A234A]/60 shrink-0">
-      <div class="text-[10px] font-bold uppercase tracking-wider text-[#D6A638]" id="sidebar-role-tag">Operations</div>
+    <div class="px-4 py-3.5 border-b border-white/10 bg-[#12365B]/55 shrink-0">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-[#D9A441]" id="sidebar-role-tag">Operations</div>
       <div class="text-xs font-bold text-white truncate mt-0.5" id="sidebar-admin-name">Administrator</div>
       <div class="text-[11px] text-slate-300 truncate" id="sidebar-company-scope">All Companies</div>
     </div>
@@ -103,11 +75,11 @@
     <nav id="tabs" class="flex-1 overflow-y-auto px-3 py-3 space-y-1"></nav>
 
     <div class="p-3 border-t border-white/10 shrink-0">
-      <a href="/" target="_blank" rel="noopener noreferrer" class="w-full mb-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white flex items-center gap-2 transition">
-        <i class="fa-solid fa-arrow-up-right-from-square w-4 text-center text-[#D6A638]"></i>
+      <a href="/" target="_blank" rel="noopener noreferrer" class="w-full mb-2 px-3 py-2.5 rounded-lg text-xs font-semibold text-slate-200 hover:bg-white/10 hover:text-white flex items-center gap-2 transition">
+        <i class="fa-solid fa-arrow-up-right-from-square w-4 text-center text-[#D9A441]"></i>
         <span>Customer Portal</span>
       </a>
-      <button id="logout" type="button" class="w-full px-3 py-2 rounded-lg text-xs font-bold bg-white/10 hover:bg-rose-600 text-white flex items-center gap-2 transition">
+      <button id="logout" type="button" class="w-full px-3 py-2.5 rounded-lg text-xs font-bold bg-white/10 hover:bg-rose-600 text-white flex items-center gap-2 transition">
         <i class="fa-solid fa-right-from-bracket w-4 text-center"></i>
         <span>Sign Out</span>
       </button>
@@ -115,24 +87,24 @@
   </aside>
 
   <!-- Main Column -->
-  <div class="lg:pl-[250px] min-h-screen flex flex-col">
+  <div class="lg:pl-[256px] min-h-screen flex flex-col">
     <!-- Top Utility Header -->
     <header class="sticky top-0 z-30 h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between no-print">
       <div class="flex items-center gap-3 min-w-0">
-        <button id="sidebar-toggle" type="button" class="lg:hidden w-9 h-9 rounded-lg border border-slate-200 flex items-center justify-center text-[#071B3A] hover:bg-slate-50" aria-label="Open menu">
+        <button id="sidebar-toggle" type="button" class="lg:hidden w-10 h-10 rounded-lg border border-slate-200 flex items-center justify-center text-[#0B1F3A] hover:bg-slate-50" aria-label="Open menu">
           <i class="fa-solid fa-bars"></i>
         </button>
         <div class="min-w-0">
-          <h2 id="page-title" class="text-base font-extrabold text-[#071B3A] truncate">Dashboard</h2>
+          <h2 id="page-title" class="text-base font-extrabold text-[#0B1F3A] truncate">Dashboard</h2>
           <p id="role-banner-text" class="text-[11px] text-slate-500 truncate"></p>
         </div>
       </div>
       <div class="flex items-center gap-3 shrink-0">
         <div id="user-badge" class="hidden sm:flex flex-col text-right text-xs">
-          <span id="badge-name" class="font-bold text-[#071B3A]"></span>
+          <span id="badge-name" class="font-bold text-[#0B1F3A]"></span>
           <span id="badge-scope" class="text-[11px] text-slate-500"></span>
         </div>
-        <span class="text-[11px] font-bold uppercase tracking-wider bg-[#071B3A] text-[#D6A638] px-2.5 py-1 rounded-md border border-[#D6A638]/40" id="role-badge-tag">Admin</span>
+        <span class="text-[11px] font-bold uppercase tracking-wider bg-[#0B1F3A] text-[#D9A441] px-2.5 py-1 rounded-md border border-[#D9A441]/40" id="role-badge-tag">Admin</span>
       </div>
     </header>
 
@@ -149,15 +121,15 @@
 <div id="modal-container" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
   <div id="modal-box" class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200 my-8 transition-all">
     <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50">
-      <h3 id="modal-title" class="font-extrabold text-base text-[#071B3A]"></h3>
-      <button id="modal-close" type="button" class="text-slate-400 hover:text-slate-700 text-lg w-8 h-8 flex items-center justify-center rounded-lg">&times;</button>
+      <h3 id="modal-title" class="font-extrabold text-base text-[#0B1F3A]"></h3>
+      <button id="modal-close" type="button" class="text-slate-400 hover:text-slate-700 text-lg w-9 h-9 flex items-center justify-center rounded-lg">&times;</button>
     </div>
     <div id="modal-body" class="p-5 max-h-[82vh] overflow-y-auto"></div>
   </div>
 </div>
 
 <!-- Toast notifications -->
-<div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-[#071B3A] text-white text-xs font-bold px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 border border-[#D6A638]/50"></div>
+<div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-[#0B1F3A] text-white text-xs font-bold px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 border border-[#D9A441]/50"></div>
 
 <script type="module" src="admin.min.js"></script>
 </body>

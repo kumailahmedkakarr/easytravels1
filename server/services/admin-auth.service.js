@@ -2,9 +2,10 @@
 
 const crypto = require('crypto');
 const config = require('../config');
+const logger = require('../utils/logger');
 const { uid } = require('../utils/ids');
 const { unauthorized, forbidden, badRequest, notFound, conflict } = require('../utils/errors');
-const { DuplicateKeyError } = require('../db/errors');
+const { DuplicateKeyError, DatabaseUnavailableError } = require('../db/errors');
 const { isSuperAdmin, defaultPermissionsForRole, normalizePermissionsMap, PERMISSION_KEYS } = require('../utils/permissions');
 
 function hashPassword(password) {
@@ -248,7 +249,9 @@ function createAdminAuthService(store) {
               createdAt: new Date().toISOString(),
             });
           } catch (err) {
-            if (!(err instanceof DuplicateKeyError)) throw err;
+            if (err instanceof DuplicateKeyError) continue;
+            if (err instanceof DatabaseUnavailableError) throw err;
+            logger.warn(`[admin-auth] Skipped default sub-admin seed (${sub.email}): ${err && err.message ? err.message.slice(0, 120) : 'unknown error'}`);
           }
         }
         ensured = true;

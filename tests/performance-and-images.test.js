@@ -80,7 +80,9 @@ describe('Performance Optimization & Local Image Storage Migration', () => {
   test('minified frontend bundles exist, are smaller than sources, and are wired in HTML', () => {
     const pairs = [
       ['public/style.css', 'public/style.min.css'],
+      ['public/css/account.css', 'public/css/account.min.css'],
       ['public/app.js', 'public/app.min.js'],
+      ['admin/admin.css', 'admin/admin.min.css'],
       ['admin/admin.js', 'admin/admin.min.js'],
     ];
     for (const [srcRel, minRel] of pairs) {
@@ -91,10 +93,12 @@ describe('Performance Optimization & Local Image Storage Migration', () => {
 
     const publicHtml = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
     assert.match(publicHtml, /href="\/style\.min\.css"/);
+    assert.match(publicHtml, /href="\/css\/account\.min\.css"/);
     assert.match(publicHtml, /src="\/app\.min\.js" defer/);
     assert.match(publicHtml, /fetchpriority="high"/);
 
     const adminHtml = fs.readFileSync(path.join(ROOT, 'admin/index.html'), 'utf8');
+    assert.match(adminHtml, /href="admin\.min\.css"/);
     assert.match(adminHtml, /src="admin\.min\.js"/);
   });
 

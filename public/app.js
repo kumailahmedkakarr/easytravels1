@@ -339,6 +339,9 @@ const I18N = {
     'account.deleteSub': 'Permanently deactivate your customer profile and revoke all active sessions. Existing ticket records are preserved for accounting audits.',
     'account.deleteBtn': 'Delete Account',
     'account.deleteModalTitle': 'Confirm Account Deletion',
+    'account.logoutSectionTitle': 'Session & Sign Out',
+    'account.logoutSectionSub': 'Sign out from your EasyTravel customer account on this browser.',
+    'account.logoutBtn': 'Sign Out of Account',
     'ai.p3': 'How do EasyPaisa, Bank Alfalah payments and ticket verification work?',
     'ai.thinking': 'Checking live catalog...',
   },
@@ -669,6 +672,9 @@ const I18N = {
     'account.deleteSub': 'اپنا صارف اکاؤنٹ مستقل طور پر غیر فعال کریں اور تمام فعال سیشن ختم کریں۔',
     'account.deleteBtn': 'اکاؤنٹ حذف کریں',
     'account.deleteModalTitle': 'اکاؤنٹ حذف کرنے کی تصدیق',
+    'account.logoutSectionTitle': 'سیشن اور لاگ آؤٹ',
+    'account.logoutSectionSub': 'اس براؤزر پر اپنے ایزی ٹریول کسٹمر اکاؤنٹ سے سائن آؤٹ کریں۔',
+    'account.logoutBtn': 'اکاؤنٹ سے لاگ آؤٹ کریں',
   },
 };
 
@@ -3914,6 +3920,11 @@ function initAccountManagement() {
     } catch (err) {
       showAccountFeedback((err && err.message) || 'Could not remove picture.', 'error');
     }
+  });
+
+  // Dedicated Logout triggers inside Account Dashboard (sidebar + security card)
+  document.querySelectorAll('[data-account-action="logout"]').forEach((btn) => {
+    btn.addEventListener('click', handleLogout);
   });
 
   // Bookings search & filter inside profile

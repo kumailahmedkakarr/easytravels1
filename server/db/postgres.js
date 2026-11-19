@@ -313,7 +313,7 @@ function createPostgres(cfg, { PoolClass = null, autoMigrate = null } = {}) {
             if (autoMigrate === null && !shouldMigrate) {
               const requiredCols = {
                 users: ['id', 'email', 'phone_key', 'status', 'session_version'],
-                admins: ['id', 'email', 'role', 'status', 'updated_at'],
+                admins: ['id', 'email', 'role', 'company', 'terminal', 'phone', 'status', 'created_at', 'updated_at'],
                 customer_profiles: ['id', 'user_id', 'city', 'avatar_url'],
                 companies: ['id', 'logo_url'],
                 company_admins: ['id', 'admin_id', 'company_id'],

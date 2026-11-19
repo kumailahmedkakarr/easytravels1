@@ -257,23 +257,66 @@ function compressImageFile(file, maxDim = 360) {
   });
 }
 
+// Password Show/Hide Toggle on Admin Login
+$('toggle-admin-pw')?.addEventListener('click', () => {
+  const pwInput = $('password');
+  const toggleBtn = $('toggle-admin-pw');
+  if (!pwInput || !toggleBtn) return;
+  const showing = pwInput.type === 'text';
+  pwInput.type = showing ? 'password' : 'text';
+  toggleBtn.textContent = showing ? 'Show' : 'Hide';
+  toggleBtn.setAttribute('aria-pressed', showing ? 'false' : 'true');
+  toggleBtn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+});
+
 // Authentication (HttpOnly session cookie)
 $('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const err = $('login-error');
+  const submitBtn = $('btn-admin-login');
+  const defaultBtnHtml = submitBtn ? submitBtn.innerHTML : '';
   err.classList.add('hidden');
+  err.textContent = '';
+
+  const emailVal = String($('email').value || '').trim();
+  const pwVal = String($('password').value || '');
+  if (!emailVal || !pwVal) {
+    err.textContent = 'Please enter both your administrator email and password.';
+    err.classList.remove('hidden');
+    return;
+  }
+
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i><span>Signing in...</span>';
+  }
+
   try {
     const res = await call('POST', '/admin/login', {
-      email: $('email').value,
-      password: $('password').value,
+      email: emailVal,
+      password: pwVal,
     });
     currentAdmin = res.admin;
     setStoredAdmin(currentAdmin);
     $('password').value = '';
     await start();
   } catch (ex) {
-    err.textContent = ex.message;
+    const status = ex && ex.status;
+    let msg = (ex && ex.message) || 'Sign in failed. Please check your credentials and try again.';
+    if (status === 429) {
+      msg = 'Too many login attempts. Please wait a minute before trying again.';
+    } else if (status === 503) {
+      msg = 'Database service is temporarily unavailable. Please try again in a few seconds.';
+    } else if (!status && /failed to fetch|networkerror/i.test(msg)) {
+      msg = 'Network error. Please check your connection and try again.';
+    }
+    err.textContent = msg;
     err.classList.remove('hidden');
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = defaultBtnHtml;
+    }
   }
 });
 
@@ -288,9 +331,9 @@ function paintTabs() {
     const active = t.id === tab;
     return `<button data-tab="${esc(t.id)}" class="w-full px-3 py-2.5 rounded-lg text-xs font-semibold whitespace-nowrap transition flex items-center gap-2.5 text-left ${
       active
-        ? 'bg-[#D6A638] text-[#071B3A] font-extrabold shadow-xs'
+        ? 'bg-[#D9A441] text-[#0B1F3A] font-extrabold shadow-xs'
         : 'text-slate-300 hover:bg-white/10 hover:text-white'
-    }"><i class="fa-solid ${t.icon} w-4 text-center ${active ? 'text-[#071B3A]' : 'text-[#D6A638]'}"></i><span>${esc(t.label)}</span></button>`;
+    }"><i class="fa-solid ${t.icon} w-4 text-center ${active ? 'text-[#0B1F3A]' : 'text-[#D9A441]'}"></i><span>${esc(t.label)}</span></button>`;
   }).join('');
 }
 

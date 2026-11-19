@@ -18,10 +18,11 @@ loadEnvFile();
 
 const env = process.env.NODE_ENV || 'development';
 const isProduction = env === 'production';
-if (isProduction && !process.env.AUTH_SECRET) {
+const configuredAuthSecret = (process.env.AUTH_SECRET || process.env.ADMIN_SESSION_SECRET || '').trim();
+if (isProduction && !configuredAuthSecret) {
   console.warn('[config] AUTH_SECRET is not set in production; using built-in fallback session key. Set AUTH_SECRET in Vercel Environment Variables.');
 }
-const authSecret = process.env.AUTH_SECRET || (isProduction ? 'easetraveling-production-auth-secret-session-key-2026' : 'dev-only-secret-change-me');
+const authSecret = configuredAuthSecret || (isProduction ? 'easetraveling-production-auth-secret-session-key-2026' : 'dev-only-secret-change-me');
 
 // Graceful setting loader with safe fallbacks (never crashes the server if a setting is omitted on Vercel)
 function getSetting(name, fallbackDefault) {

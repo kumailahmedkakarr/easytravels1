@@ -302,7 +302,9 @@ function buildAsset({ input, output, type }) {
 function runBuild() {
   const targets = [
     { input: 'public/style.css', output: 'public/style.min.css', type: 'css' },
+    { input: 'public/css/account.css', output: 'public/css/account.min.css', type: 'css' },
     { input: 'public/app.js', output: 'public/app.min.js', type: 'js' },
+    { input: 'admin/admin.css', output: 'admin/admin.min.css', type: 'css' },
     { input: 'admin/admin.js', output: 'admin/admin.min.js', type: 'js' },
   ];
   const results = targets.map(buildAsset);

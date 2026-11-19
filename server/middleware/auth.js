@@ -14,9 +14,13 @@ function createAuthMiddleware(adminAuth) {
     const bearerToken = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
     const cookies = parseCookies(ctx.req && ctx.req.headers && ctx.req.headers.cookie);
     const cookieToken = cookies[ADMIN_COOKIE_NAME] || '';
-    const rawToken = bearerToken || cookieToken;
-    const payload = rawToken ? readToken(rawToken) : null;
-    if (!payload || (payload.role !== 'admin' && !payload.adminRole)) {
+    const isAdminPayload = (p) => Boolean(p && (p.role === 'admin' || p.adminRole));
+    const bearerPayload = bearerToken ? readToken(bearerToken) : null;
+    const cookiePayload = cookieToken ? readToken(cookieToken) : null;
+    const payload = isAdminPayload(bearerPayload)
+      ? bearerPayload
+      : (isAdminPayload(cookiePayload) ? cookiePayload : null);
+    if (!payload) {
       throw unauthorized('Please sign in again');
     }
 

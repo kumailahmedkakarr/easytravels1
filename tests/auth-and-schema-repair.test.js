@@ -152,7 +152,7 @@ describe('Schema Parity Self-Heal, Customer Cookie Auth & Admin Password Preserv
 
     const healthySchemaRows = [
       ['users', ['id', 'email', 'phone_key', 'status', 'session_version']],
-      ['admins', ['id', 'email', 'role', 'status', 'updated_at']],
+      ['admins', ['id', 'email', 'role', 'company', 'terminal', 'phone', 'status', 'created_at', 'updated_at']],
       ['customer_profiles', ['id', 'user_id', 'city', 'avatar_url']],
       ['companies', ['id', 'logo_url']],
       ['company_admins', ['id', 'admin_id', 'company_id']],
@@ -255,10 +255,14 @@ describe('Schema Parity Self-Heal, Customer Cookie Auth & Admin Password Preserv
                   { table_name: 'admins', column_name: 'id' },
                   { table_name: 'admins', column_name: 'email' },
                   { table_name: 'admins', column_name: 'role' },
+                  { table_name: 'admins', column_name: 'company' },
+                  { table_name: 'admins', column_name: 'terminal' },
+                  { table_name: 'admins', column_name: 'phone' },
                   { table_name: 'admins', column_name: 'status' },
+                  { table_name: 'admins', column_name: 'created_at' },
                   { table_name: 'admins', column_name: 'updated_at' },
                 ],
-                rowCount: 9,
+                rowCount: 13,
               };
             }
             return { rows: [{ ok: 1 }], rowCount: 1 };
@@ -397,5 +401,102 @@ describe('Schema Parity Self-Heal, Customer Cookie Auth & Admin Password Preserv
     // Custom DB password must still work!
     const customLogin = await adminAuth.login({ email: config.adminEmail, password: 'MyCustomSecret#2026' });
     assert.equal(customLogin.admin.email, config.adminEmail);
+  });
+
+  test('admin & customer auth fall back to valid HttpOnly session cookie even when a stale Bearer token is sent', async (t) => {
+    let hasSqlite = true;
+    try { require('node:sqlite'); } catch { hasSqlite = false; }
+    if (!hasSqlite) return t.skip('node:sqlite unavailable');
+
+    const db = createSqlite(':memory:');
+    const store = createSqlStore(db);
+    const { server } = await createApp({ store, lazyDb: false });
+    await new Promise((r) => server.listen(0, r));
+    t.after(async () => {
+      await new Promise((r) => server.close(r));
+      await db.close();
+    });
+
+    const api = makeHttpJsonClient(`http://127.0.0.1:${server.address().port}`);
+
+    // 1. Admin login -> HttpOnly cookie -> /api/admin/me and /api/admin/stats work even with invalid Bearer token
+    const adminLogin = await api('POST', '/api/admin/login', {
+      body: { email: config.adminEmail, password: config.adminPassword },
+    });
+    assert.equal(adminLogin.status, 200);
+    assert.equal(adminLogin.data.authenticated, true);
+    const adminCookieRaw = adminLogin.setCookies.find((c) => c.startsWith('et_admin_session='));
+    assert.ok(adminCookieRaw, 'Admin login must set et_admin_session HttpOnly cookie');
+    assert.match(adminCookieRaw, /HttpOnly/i);
+    const adminCookie = adminCookieRaw.split(';')[0];
+
+    const meWithStaleBearer = await api('GET', '/api/admin/me', {
+      cookie: adminCookie,
+      headers: { Authorization: 'Bearer expired.invalid.jwt' },
+    });
+    assert.equal(meWithStaleBearer.status, 200);
+    assert.equal(meWithStaleBearer.data.admin.email, config.adminEmail);
+
+    const statsWithCookie = await api('GET', '/api/admin/stats', { cookie: adminCookie });
+    assert.equal(statsWithCookie.status, 200);
+
+    // 2. Customer register -> HttpOnly cookie -> /api/auth/me works even with invalid Bearer token
+    const reg = await api('POST', '/api/auth/register', {
+      body: {
+        name: 'Hamza Khan',
+        email: 'hamza.cookie@easetraveling.pk',
+        password: 'Password@123',
+        phone: '0302-4455667',
+        cnic: '54400-2233445-1',
+        currentAddress: 'Jinnah Road, Quetta',
+      },
+    });
+    assert.equal(reg.status, 201);
+    const custCookie = reg.setCookies.find((c) => c.startsWith('et_customer_session=')).split(';')[0];
+
+    const custMeStaleBearer = await api('GET', '/api/auth/me', {
+      cookie: custCookie,
+      headers: { Authorization: 'Bearer invalid.stale.token' },
+    });
+    assert.equal(custMeStaleBearer.status, 200);
+    assert.equal(custMeStaleBearer.data.user.email, 'hamza.cookie@easetraveling.pk');
+  });
+
+  test('super_admin login & access profile never depend on catalog seed tables', async (t) => {
+    const mockAdmin = {
+      id: 'adm-isolated-1',
+      name: 'Super Admin',
+      email: 'admin@easetraveling.pk',
+      passwordHash: hashPassword('StrongPass#2026'),
+      role: 'super_admin',
+      company: 'All',
+      terminal: 'All',
+      phone: '',
+      status: 'Active',
+    };
+    const isolatedDb = {
+      async query(sql) {
+        if (/FROM\s+admins\b/i.test(sql)) {
+          return [{
+            id: mockAdmin.id,
+            name: mockAdmin.name,
+            email: mockAdmin.email,
+            password_hash: mockAdmin.passwordHash,
+            role: mockAdmin.role,
+            company: mockAdmin.company,
+            terminal: mockAdmin.terminal,
+            phone: mockAdmin.phone,
+            status: mockAdmin.status,
+          }];
+        }
+        throw new Error(`Unexpected non-admin query during super_admin login: ${sql}`);
+      },
+      async execute() { return { affectedRows: 1 }; },
+    };
+    const store = createSqlStore(isolatedDb);
+    const adminAuth = createAdminAuthService(store);
+    const result = await adminAuth.login({ email: mockAdmin.email, password: 'StrongPass#2026' });
+    assert.equal(result.admin.role, 'super_admin');
+    assert.ok(result.token);
   });
 });

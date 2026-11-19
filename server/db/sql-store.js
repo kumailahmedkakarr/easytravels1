@@ -792,17 +792,36 @@ function createSqlStore(db) {
       }
     },
     async findAdminById(id) {
-      const r = (await db.query(`SELECT ${ADMINS_COLS} FROM admins WHERE id = ? AND COALESCE(status, 'Active') <> 'Archived'`, [id]))[0];
-      return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, role: r.role || 'admin', company: r.company || 'All', terminal: r.terminal || 'All', phone: r.phone || '', status: r.status || 'Active' };
+      try {
+        const r = (await db.query(`SELECT ${ADMINS_COLS} FROM admins WHERE id = ? AND COALESCE(status, 'Active') <> 'Archived'`, [id]))[0];
+        return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, role: r.role || 'super_admin', company: r.company || 'All', terminal: r.terminal || 'All', phone: r.phone || '', status: r.status || 'Active' };
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError) {
+          const r = (await db.query('SELECT id, name, email, password_hash, role, status FROM admins WHERE id = ?', [id]))[0];
+          return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, role: r.role || 'super_admin', company: 'All', terminal: 'All', phone: '', status: r.status || 'Active' };
+        }
+        throw err;
+      }
     },
     async findAdminByEmail(email) {
-      const r = (await db.query(`SELECT ${ADMINS_COLS} FROM admins WHERE LOWER(email) = ? AND COALESCE(status, 'Active') <> 'Archived'`, [email.toLowerCase()]))[0];
-      return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, role: r.role || 'admin', company: r.company || 'All', terminal: r.terminal || 'All', phone: r.phone || '', status: r.status || 'Active' };
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!cleanEmail) return null;
+      try {
+        const r = (await db.query(`SELECT ${ADMINS_COLS} FROM admins WHERE LOWER(email) = ? AND COALESCE(status, 'Active') <> 'Archived'`, [cleanEmail]))[0];
+        return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, role: r.role || 'super_admin', company: r.company || 'All', terminal: r.terminal || 'All', phone: r.phone || '', status: r.status || 'Active' };
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError) {
+          const r = (await db.query('SELECT id, name, email, password_hash, role, status FROM admins WHERE LOWER(email) = ?', [cleanEmail]))[0];
+          return r && { id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, role: r.role || 'super_admin', company: 'All', terminal: 'All', phone: '', status: r.status || 'Active' };
+        }
+        throw err;
+      }
     },
     async createAdmin(a) {
+      const nowIso = a.createdAt || new Date().toISOString();
       await db.execute(
-        'INSERT INTO admins (id, name, email, password_hash, role, company, terminal, phone, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [a.id, a.name, a.email, a.passwordHash, a.role || 'super_admin', a.company || 'All', a.terminal || 'All', a.phone || null, a.status || 'Active', a.createdAt || new Date().toISOString()],
+        'INSERT INTO admins (id, name, email, password_hash, role, company, terminal, phone, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [a.id, a.name, a.email, a.passwordHash, a.role || 'super_admin', a.company || 'All', a.terminal || 'All', a.phone || null, a.status || 'Active', nowIso, a.updatedAt || nowIso],
       );
       if (Array.isArray(a.companyIds) && a.companyIds.length) {
         await this.setAdminCompanies(a.id, a.companyIds, a.role || 'sub_admin');
@@ -812,16 +831,20 @@ function createSqlStore(db) {
       }
       return a;
     },
-    async updateAdmin(id, updateData) {
-      if (updateData.name) await db.execute('UPDATE admins SET name = ? WHERE id = ?', [updateData.name, id]);
-      if (updateData.email) await db.execute('UPDATE admins SET email = ? WHERE id = ?', [updateData.email, id]);
-      if (updateData.passwordHash) await db.execute('UPDATE admins SET password_hash = ? WHERE id = ?', [updateData.passwordHash, id]);
-      if (updateData.role) await db.execute('UPDATE admins SET role = ? WHERE id = ?', [updateData.role, id]);
-      if (updateData.company) await db.execute('UPDATE admins SET company = ? WHERE id = ?', [updateData.company, id]);
-      if (updateData.terminal) await db.execute('UPDATE admins SET terminal = ? WHERE id = ?', [updateData.terminal, id]);
-      if (updateData.status) await db.execute('UPDATE admins SET status = ? WHERE id = ?', [updateData.status, id]);
-      if (updateData.phone !== undefined) await db.execute('UPDATE admins SET phone = ? WHERE id = ?', [updateData.phone || null, id]);
-      await db.execute('UPDATE admins SET updated_at = ? WHERE id = ?', [new Date().toISOString(), id]);
+    async updateAdmin(id, updateData = {}) {
+      const sets = [];
+      const params = [];
+      if (updateData.name) { sets.push('name = ?'); params.push(updateData.name); }
+      if (updateData.email) { sets.push('email = ?'); params.push(updateData.email); }
+      if (updateData.passwordHash) { sets.push('password_hash = ?'); params.push(updateData.passwordHash); }
+      if (updateData.role) { sets.push('role = ?'); params.push(updateData.role); }
+      if (updateData.company) { sets.push('company = ?'); params.push(updateData.company); }
+      if (updateData.terminal) { sets.push('terminal = ?'); params.push(updateData.terminal); }
+      if (updateData.status) { sets.push('status = ?'); params.push(updateData.status); }
+      if (updateData.phone !== undefined) { sets.push('phone = ?'); params.push(updateData.phone || null); }
+      sets.push('updated_at = ?');
+      params.push(new Date().toISOString(), id);
+      await db.execute(`UPDATE admins SET ${sets.join(', ')} WHERE id = ?`, params);
       return true;
     },
     async deleteAdmin(id) {
@@ -831,27 +854,32 @@ function createSqlStore(db) {
       );
       return Boolean(res.affectedRows);
     },
-    setAdminPassword: (id, hash) => db.execute('UPDATE admins SET password_hash = ? WHERE id = ?', [hash, id]),
+    setAdminPassword: (id, hash) => db.execute('UPDATE admins SET password_hash = ?, updated_at = ? WHERE id = ?', [hash, new Date().toISOString(), id]),
 
     async getAdminAccessProfile(admin) {
       if (!admin) return { companyIds: [], companyNames: [], permissions: {} };
+      if (String(admin.role || '').toLowerCase() === 'super_admin') {
+        return {
+          companyIds: [],
+          companyNames: [],
+          permissions: normalizePermissionsMap('super_admin', []),
+        };
+      }
       try {
-        await runCatalogSeed();
-        if (String(admin.role || '').toLowerCase() === 'super_admin') {
-          return {
-            companyIds: [],
-            companyNames: [],
-            permissions: normalizePermissionsMap('super_admin', []),
-          };
-        }
         const companyIds = await resolveCompanyIdsForAdmin(admin.id, admin.company);
         const companies = companyIds.length ? await db.query('SELECT id, name FROM companies') : [];
         const byId = new Map(companies.map((c) => [c.id, c.name]));
         const companyNames = companyIds.map((cid) => byId.get(cid)).filter(Boolean);
         if (!companyNames.length && admin.company && admin.company !== 'All') companyNames.push(admin.company);
 
-        const permRows = await db.query('SELECT permission_key, granted FROM admin_permissions WHERE admin_id = ?', [admin.id]);
-        const storedPerms = permRows.map((p) => ({ permissionKey: p.permission_key, granted: p.granted }));
+        let storedPerms = [];
+        try {
+          const permRows = await db.query('SELECT permission_key, granted FROM admin_permissions WHERE admin_id = ?', [admin.id]);
+          storedPerms = permRows.map((p) => ({ permissionKey: p.permission_key, granted: p.granted }));
+        } catch (permErr) {
+          if (permErr instanceof DatabaseUnavailableError) throw permErr;
+          safeLogDbError('getAdminAccessProfile.permissions', permErr);
+        }
         return {
           companyIds,
           companyNames,
@@ -859,7 +887,7 @@ function createSqlStore(db) {
         };
       } catch (err) {
         safeLogDbError('getAdminAccessProfile', err);
-        if (err instanceof DatabaseSchemaError || err instanceof DatabaseUnavailableError) {
+        if (err instanceof DatabaseUnavailableError) {
           throw err;
         }
         return {

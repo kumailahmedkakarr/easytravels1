@@ -120,9 +120,11 @@ async function resolveAuthUser(ctx) {
   const header = (ctx && ctx.req && ctx.req.headers && ctx.req.headers.authorization) || '';
   const bearerToken = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
   const cookies = parseCookies(ctx && ctx.req && ctx.req.headers && ctx.req.headers.cookie);
-  const rawToken = bearerToken || cookies[CUSTOMER_COOKIE_NAME] || '';
-  if (!rawToken) return null;
-  const payload = verifyCustomerToken(rawToken);
+  const cookieToken = cookies[CUSTOMER_COOKIE_NAME] || '';
+  if (!bearerToken && !cookieToken) return null;
+  const headerPayload = bearerToken ? verifyCustomerToken(bearerToken) : null;
+  const cookiePayload = cookieToken ? verifyCustomerToken(cookieToken) : null;
+  const payload = headerPayload || cookiePayload;
   if (!payload) return null;
 
   if (currentStore && typeof currentStore.findUserById === 'function') {
