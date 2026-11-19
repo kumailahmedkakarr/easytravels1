@@ -565,7 +565,8 @@ const controller = {
       if ((s.status || 'Active') !== 'Active') continue;
       if (s.companyId && !activeCompanyIds.has(s.companyId)) continue;
       const route = s.routeId ? routes.find((r) => r.id === s.routeId) : routes.find(
-        (r) => r.fromCity.toLowerCase() === String(s.from_city).toLowerCase() && r.toCity.toLowerCase() === String(s.to_city).toLowerCase(),
+        (r) => String(r.fromCity || '').toLowerCase() === String(s.from_city || '').toLowerCase()
+          && String(r.toCity || '').toLowerCase() === String(s.to_city || '').toLowerCase(),
       );
       cards.push({
         id: s.schedule_id,
@@ -614,7 +615,8 @@ const controller = {
       if (bus && ((bus.status || 'Active') !== 'Active' || bus.maintenanceStatus === 'Maintenance')) continue;
 
       const route = s.routeId ? routeById.get(s.routeId) : routes.find(
-        (r) => r.fromCity.toLowerCase() === String(s.from_city).toLowerCase() && r.toCity.toLowerCase() === String(s.to_city).toLowerCase(),
+        (r) => String(r.fromCity || '').toLowerCase() === String(s.from_city || '').toLowerCase()
+          && String(r.toCity || '').toLowerCase() === String(s.to_city || '').toLowerCase(),
       );
 
       if (!scheduleMatchesCities(s, from, to, route)) continue;

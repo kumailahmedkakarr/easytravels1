@@ -128,6 +128,28 @@ function buildPgPoolConfig(connCfg, { isDirect = false } = {}) {
   };
 }
 
+const REQUIRED_PARITY_COLS = Object.freeze({
+  users: ['id', 'name', 'email', 'password_hash', 'phone', 'phone_key', 'cnic', 'current_address', 'status', 'session_version', 'created_at', 'updated_at'],
+  admins: ['id', 'name', 'email', 'password_hash', 'role', 'company', 'terminal', 'phone', 'status', 'created_at', 'updated_at'],
+  customer_profiles: ['id', 'user_id', 'city', 'avatar_url', 'notify_booking_email', 'email_verified', 'deleted_at'],
+  companies: ['id', 'name', 'type', 'phone', 'email', 'city_headquarters', 'address', 'logo_url', 'status', 'description', 'created_at', 'updated_at'],
+  company_admins: ['id', 'admin_id', 'company_id', 'role', 'is_primary', 'created_at'],
+  admin_permissions: ['id', 'admin_id', 'permission_key', 'granted', 'updated_by', 'updated_at'],
+  terminals: ['id', 'company_id', 'company', 'city', 'name', 'address', 'phone', 'status'],
+  routes: ['id', 'company_id', 'mode', 'from_city', 'to_city', 'via', 'distance_km', 'estimated_duration', 'base_price', 'status', 'created_at'],
+  route_stops: ['id', 'route_id', 'stop_order', 'city_name', 'terminal_name', 'stopover_minutes', 'offset_minutes'],
+  bus_types: ['id', 'name', 'default_layout_type', 'default_rows', 'default_cols', 'description', 'is_system', 'status', 'created_at'],
+  bus_seat_layouts: ['id', 'company_id', 'bus_id', 'name', 'bus_type', 'arrangement', 'rows_count', 'cols_count', 'aisle_after_cols', 'driver_position', 'door_position', 'has_upper_deck', 'config_json', 'created_at', 'updated_at'],
+  bus_seats: ['id', 'layout_id', 'bus_id', 'seat_number', 'row_no', 'col_no', 'deck', 'category', 'position_type', 'fare_override', 'status', 'lock_reason', 'updated_by', 'updated_at'],
+  buses: ['id', 'company_id', 'operator', 'bus_name', 'registration_number', 'model', 'type', 'total_seats', 'seat_layout_id', 'from_city', 'to_city', 'via', 'times', 'classes', 'facilities', 'description', 'image', 'maintenance_status', 'status', 'created_at', 'updated_at'],
+  schedules: ['schedule_id', 'company_id', 'bus_id', 'seat_layout_id', 'route_id', 'vehicle_id', 'operator', 'bus_name', 'category', 'seat_layout', 'bus_type', 'from_city', 'to_city', 'via', 'from_terminal', 'to_terminal', 'departure_time', 'arrival_time', 'ticket_price', 'category_fares', 'schedule_date', 'seats_available', 'status', 'created_at', 'updated_at'],
+  cars: ['car_id', 'vehicle_id', 'model', 'type', 'seats', 'daily_rate', 'image_2d_url', 'features', 'fares', 'available', 'status'],
+  bookings: ['id', 'ticket_number', 'booking_type', 'status', 'company_id', 'bus_id', 'schedule_id', 'slot_key', 'idempotency_key', 'phone_key', 'user_id', 'user_email', 'payment_verified', 'verified_at', 'verified_by', 'is_archived', 'archived_at', 'created_at', 'cancelled_at'],
+  booking_seats: ['slot_key', 'seat', 'booking_id', 'active_slot_seat', 'is_active', 'released_at'],
+  payments: ['id', 'booking_id', 'company_id', 'customer_profile_id', 'method', 'transaction_ref', 'amount', 'currency', 'status', 'payment_status_note', 'verified_at', 'verified_by', 'created_at', 'updated_at'],
+  security_audit_logs: ['id', 'event_type', 'actor_type', 'actor_id', 'company_id', 'entity_type', 'entity_id', 'booking_id', 'created_at'],
+});
+
 function buildSurgicalParityStatements(missingTables, missingCols) {
   const statements = [];
   const createTableByName = new Map();
@@ -311,25 +333,7 @@ function createPostgres(cfg, { PoolClass = null, autoMigrate = null } = {}) {
             // When autoMigrate was left automatic (null) on serverless/prod cold starts, perform a fast
             // 1-query schema parity check so missing columns/tables (e.g. users.phone_key) self-heal cleanly.
             if (autoMigrate === null && !shouldMigrate) {
-              const requiredCols = {
-                users: ['id', 'email', 'phone_key', 'status', 'session_version'],
-                admins: ['id', 'email', 'role', 'company', 'terminal', 'phone', 'status', 'created_at', 'updated_at'],
-                customer_profiles: ['id', 'user_id', 'city', 'avatar_url'],
-                companies: ['id', 'logo_url'],
-                company_admins: ['id', 'admin_id', 'company_id'],
-                admin_permissions: ['id', 'admin_id', 'permission_key'],
-                terminals: ['id', 'company_id'],
-                routes: ['id', 'company_id', 'estimated_duration'],
-                route_stops: ['id', 'route_id'],
-                bus_types: ['id', 'name'],
-                bus_seat_layouts: ['id', 'config_json'],
-                bus_seats: ['id', 'layout_id'],
-                buses: ['id', 'seat_layout_id', 'maintenance_status'],
-                schedules: ['schedule_id', 'seat_layout_id', 'category_fares'],
-                cars: ['car_id', 'fares', 'status'],
-                bookings: ['id', 'idempotency_key', 'company_id', 'phone_key'],
-                booking_seats: ['slot_key', 'active_slot_seat', 'is_active'],
-              };
+              const requiredCols = REQUIRED_PARITY_COLS;
               const tableListSql = Object.keys(requiredCols).map((t) => `'${t}'`).join(', ');
               let schemaRows = null;
               try {
@@ -397,7 +401,7 @@ function createPostgres(cfg, { PoolClass = null, autoMigrate = null } = {}) {
                           await withTimeout(healClient.query(sql), 4000, 'PostgreSQL parity repair step');
                         } catch (healStepErr) {
                           const code = String((healStepErr && healStepErr.code) || '');
-                          if (code === '0A000' || code === '42701' || code === '42P07') {
+                          if (code === '0A000' || code === '42701' || code === '42P07' || code === '42501') {
                             logger.warn(`Skipped optional parity repair (${code}): ${sql.slice(0, 80)}`);
                           } else {
                             throw healStepErr;
@@ -480,4 +484,4 @@ function createPostgres(cfg, { PoolClass = null, autoMigrate = null } = {}) {
   };
 }
 
-module.exports = { createPostgres, buildPgPoolConfig, toPgSql, mapPgError: wrap };
+module.exports = { createPostgres, buildPgPoolConfig, toPgSql, mapPgError: wrap, REQUIRED_PARITY_COLS };

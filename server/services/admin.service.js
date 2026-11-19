@@ -111,6 +111,16 @@ function createAdminService(store) {
       const bookingsLoader = typeof store.listBookingsStatsProjection === 'function'
         ? store.listBookingsStatsProjection(2000)
         : store.listBookings(2000);
+      const safeStatsPromise = store.stats({ todayUtc, todayPk: todayP, days }).catch((err) => {
+        if (err && err.name === 'DatabaseUnavailableError') throw err;
+        return { revenueTotal: 0, revenue7d: days.map((date) => ({ date, revenue: 0, bookings: 0 })), recentBookingsCount: 0, totalBookings: 0, confirmedCount: 0, pendingCount: 0, cancelledCount: 0 };
+      });
+      const safeCountUsersPromise = typeof store.countUsers === 'function'
+        ? store.countUsers().catch((err) => {
+            if (err && err.name === 'DatabaseUnavailableError') throw err;
+            return 0;
+          })
+        : Promise.resolve(0);
       const [allCompanies, allBuses, allRoutes, allSchedules, allBookings, layoutSummaries, baseStats, totalUsers] = await Promise.all([
         rawCompanies(),
         rawBuses(),
@@ -118,8 +128,8 @@ function createAdminService(store) {
         rawSchedules(),
         bookingsLoader,
         rawLayoutSummaries(),
-        store.stats({ todayUtc, todayPk: todayP, days }),
-        typeof store.countUsers === 'function' ? store.countUsers() : Promise.resolve(0),
+        safeStatsPromise,
+        safeCountUsersPromise,
       ]);
 
       const scopedCompanies = allCompanies.filter((c) => matchesCompanyScope(c, admin));

@@ -333,6 +333,16 @@ function createSqlStore(db) {
     if (catalogSeedDone) return;
     if (catalogSeedPromise) return catalogSeedPromise;
 
+    const safeSeedQuery = async (tableName, sql) => {
+      try {
+        return await db.query(sql);
+      } catch (err) {
+        if (err instanceof DatabaseUnavailableError) throw err;
+        safeLogDbError(`runCatalogSeed.select.${tableName}`, err);
+        return null;
+      }
+    };
+
     const insertIgnoreDuplicate = async (sql, params) => {
       try {
         await db.execute(sql, params);
@@ -357,41 +367,55 @@ function createSqlStore(db) {
           schedRows,
           carRows,
         ] = await Promise.all([
-          db.query('SELECT id, name FROM bus_types'),
-          db.query('SELECT id, name FROM companies'),
-          db.query('SELECT id, company, city, name FROM terminals'),
-          db.query('SELECT id, mode, from_city, to_city FROM routes'),
-          db.query('SELECT id FROM bus_seat_layouts'),
-          db.query('SELECT id FROM buses'),
-          db.query('SELECT schedule_id FROM schedules'),
-          db.query('SELECT car_id FROM cars'),
+          safeSeedQuery('bus_types', 'SELECT id, name FROM bus_types'),
+          safeSeedQuery('companies', 'SELECT id, name FROM companies'),
+          safeSeedQuery('terminals', 'SELECT id, company, city, name FROM terminals'),
+          safeSeedQuery('routes', 'SELECT id, mode, from_city, to_city FROM routes'),
+          safeSeedQuery('bus_seat_layouts', 'SELECT id FROM bus_seat_layouts'),
+          safeSeedQuery('buses', 'SELECT id FROM buses'),
+          safeSeedQuery('schedules', 'SELECT schedule_id FROM schedules'),
+          safeSeedQuery('cars', 'SELECT car_id FROM cars'),
         ]);
 
-        const btIds = new Set(btRows.map((r) => r.id));
-        const btNames = new Set(btRows.map((r) => String(r.name || '').trim().toLowerCase()));
-        for (const bt of DEFAULT_BUS_TYPES) {
-          const k = bt.name.trim().toLowerCase();
-          if (btIds.has(bt.id) || btNames.has(k)) continue;
-          await insertIgnoreDuplicate(
-            'INSERT INTO bus_types (id, name, default_layout_type, default_rows, default_cols, description, is_system, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [bt.id, bt.name, bt.defaultLayoutType, bt.defaultRows, bt.defaultCols, bt.description, bt.isSystem ? 1 : 0, bt.status, nowIso],
-          );
-          btIds.add(bt.id);
-          btNames.add(k);
+        if (Array.isArray(btRows)) {
+          try {
+            const btIds = new Set(btRows.map((r) => r.id));
+            const btNames = new Set(btRows.map((r) => String(r.name || '').trim().toLowerCase()));
+            for (const bt of DEFAULT_BUS_TYPES) {
+              const k = bt.name.trim().toLowerCase();
+              if (btIds.has(bt.id) || btNames.has(k)) continue;
+              await insertIgnoreDuplicate(
+                'INSERT INTO bus_types (id, name, default_layout_type, default_rows, default_cols, description, is_system, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [bt.id, bt.name, bt.defaultLayoutType, bt.defaultRows, bt.defaultCols, bt.description, bt.isSystem ? 1 : 0, bt.status, nowIso],
+              );
+              btIds.add(bt.id);
+              btNames.add(k);
+            }
+          } catch (err) {
+            if (err instanceof DatabaseUnavailableError) throw err;
+            safeLogDbError('runCatalogSeed.bus_types', err);
+          }
         }
 
-        const compIds = new Set(compRows.map((r) => r.id));
-        const compIdByName = new Map(compRows.map((r) => [String(r.name || '').trim().toLowerCase(), r.id]));
-        for (const c of DEFAULT_COMPANIES) {
-          const k = c.name.trim().toLowerCase();
-          if (compIds.has(c.id) || compIdByName.has(k)) continue;
-          const ok = await insertIgnoreDuplicate(
-            'INSERT INTO companies (id, name, type, phone, email, city_headquarters, address, logo_url, status, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [c.id, c.name, c.type, c.phone || null, c.email || null, c.cityHeadquarters, c.address || null, c.logoUrl || null, c.status, c.description || null, nowIso, nowIso],
-          );
-          if (ok) {
-            compIds.add(c.id);
-            compIdByName.set(k, c.id);
+        const compIdByName = new Map((Array.isArray(compRows) ? compRows : []).map((r) => [String(r.name || '').trim().toLowerCase(), r.id]));
+        if (Array.isArray(compRows)) {
+          try {
+            const compIds = new Set(compRows.map((r) => r.id));
+            for (const c of DEFAULT_COMPANIES) {
+              const k = c.name.trim().toLowerCase();
+              if (compIds.has(c.id) || compIdByName.has(k)) continue;
+              const ok = await insertIgnoreDuplicate(
+                'INSERT INTO companies (id, name, type, phone, email, city_headquarters, address, logo_url, status, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [c.id, c.name, c.type, c.phone || null, c.email || null, c.cityHeadquarters, c.address || null, c.logoUrl || null, c.status, c.description || null, nowIso, nowIso],
+              );
+              if (ok) {
+                compIds.add(c.id);
+                compIdByName.set(k, c.id);
+              }
+            }
+          } catch (err) {
+            if (err instanceof DatabaseUnavailableError) throw err;
+            safeLogDbError('runCatalogSeed.companies', err);
           }
         }
         const resolveCompId = (defaultCompId, opName) => {
@@ -400,138 +424,182 @@ function createSqlStore(db) {
           return defaultCompId || null;
         };
 
-        const termIds = new Set(termRows.map((r) => r.id));
-        const termKeys = new Set(
-          termRows.map((r) => `${String(r.company || '').toLowerCase()}|${String(r.city || '').toLowerCase()}|${String(r.name || '').toLowerCase()}`),
-        );
-        for (const t of DEFAULT_TERMINALS) {
-          const tk = `${t.company.toLowerCase()}|${t.city.toLowerCase()}|${t.name.toLowerCase()}`;
-          if (termIds.has(t.id) || termKeys.has(tk)) continue;
-          await insertIgnoreDuplicate(
-            'INSERT INTO terminals (id, company_id, company, city, name, address, phone, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [t.id, resolveCompId(t.companyId, t.company), t.company, t.city, t.name, t.address || null, t.phone || null, t.status],
-          );
-          termIds.add(t.id);
-          termKeys.add(tk);
+        if (Array.isArray(termRows)) {
+          try {
+            const termIds = new Set(termRows.map((r) => r.id));
+            const termKeys = new Set(
+              termRows.map((r) => `${String(r.company || '').toLowerCase()}|${String(r.city || '').toLowerCase()}|${String(r.name || '').toLowerCase()}`),
+            );
+            for (const t of DEFAULT_TERMINALS) {
+              const tk = `${t.company.toLowerCase()}|${t.city.toLowerCase()}|${t.name.toLowerCase()}`;
+              if (termIds.has(t.id) || termKeys.has(tk)) continue;
+              await insertIgnoreDuplicate(
+                'INSERT INTO terminals (id, company_id, company, city, name, address, phone, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [t.id, resolveCompId(t.companyId, t.company), t.company, t.city, t.name, t.address || null, t.phone || null, t.status],
+              );
+              termIds.add(t.id);
+              termKeys.add(tk);
+            }
+          } catch (err) {
+            if (err instanceof DatabaseUnavailableError) throw err;
+            safeLogDbError('runCatalogSeed.terminals', err);
+          }
         }
 
-        const routeIds = new Set(routeRows.map((r) => r.id));
         const routeIdByCities = new Map(
-          routeRows.map((r) => [`${String(r.mode || 'bus').toLowerCase()}|${String(r.from_city || '').toLowerCase()}|${String(r.to_city || '').toLowerCase()}`, r.id]),
+          (Array.isArray(routeRows) ? routeRows : []).map((r) => [`${String(r.mode || 'bus').toLowerCase()}|${String(r.from_city || '').toLowerCase()}|${String(r.to_city || '').toLowerCase()}`, r.id]),
         );
-        const stopRowsToInsert = [];
-        for (const r of DEFAULT_ROUTES) {
-          const rk = `${String(r.mode || 'bus').toLowerCase()}|${r.fromCity.toLowerCase()}|${r.toCity.toLowerCase()}`;
-          if (routeIds.has(r.id) || routeIdByCities.has(rk)) continue;
-          const compMatch = DEFAULT_COMPANIES.find((c) => c.id === r.companyId);
-          const inserted = await insertIgnoreDuplicate(
-            'INSERT INTO routes (id, company_id, mode, from_city, to_city, via, distance_km, estimated_duration, base_price, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [r.id, resolveCompId(r.companyId, compMatch && compMatch.name), r.mode, r.fromCity, r.toCity, r.via || null, r.distanceKm || null, r.estimatedDuration || null, r.basePrice || 0, r.status, nowIso],
-          );
-          if (inserted) {
-            routeIds.add(r.id);
-            routeIdByCities.set(rk, r.id);
-            for (const st of r.stops || []) {
-              stopRowsToInsert.push([
-                st.id || shortUid('rs'), r.id, st.stopOrder, st.cityName, st.terminalName || null, st.stopoverMinutes || 0, st.offsetMinutes || 0,
-              ]);
+        if (Array.isArray(routeRows)) {
+          try {
+            const routeIds = new Set(routeRows.map((r) => r.id));
+            const stopRowsToInsert = [];
+            for (const r of DEFAULT_ROUTES) {
+              const rk = `${String(r.mode || 'bus').toLowerCase()}|${r.fromCity.toLowerCase()}|${r.toCity.toLowerCase()}`;
+              if (routeIds.has(r.id) || routeIdByCities.has(rk)) continue;
+              const compMatch = DEFAULT_COMPANIES.find((c) => c.id === r.companyId);
+              const inserted = await insertIgnoreDuplicate(
+                'INSERT INTO routes (id, company_id, mode, from_city, to_city, via, distance_km, estimated_duration, base_price, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [r.id, resolveCompId(r.companyId, compMatch && compMatch.name), r.mode, r.fromCity, r.toCity, r.via || null, r.distanceKm || null, r.estimatedDuration || null, r.basePrice || 0, r.status, nowIso],
+              );
+              if (inserted) {
+                routeIds.add(r.id);
+                routeIdByCities.set(rk, r.id);
+                for (const st of r.stops || []) {
+                  stopRowsToInsert.push([
+                    st.id || shortUid('rs'), r.id, st.stopOrder, st.cityName, st.terminalName || null, st.stopoverMinutes || 0, st.offsetMinutes || 0,
+                  ]);
+                }
+              }
             }
+            if (stopRowsToInsert.length) {
+              await insertBatchIgnoreDuplicates(
+                db,
+                'route_stops',
+                ['id', 'route_id', 'stop_order', 'city_name', 'terminal_name', 'stopover_minutes', 'offset_minutes'],
+                stopRowsToInsert,
+              );
+            }
+          } catch (err) {
+            if (err instanceof DatabaseUnavailableError) throw err;
+            safeLogDbError('runCatalogSeed.routes', err);
           }
         }
-        if (stopRowsToInsert.length) {
-          await insertBatchIgnoreDuplicates(
-            db,
-            'route_stops',
-            ['id', 'route_id', 'stop_order', 'city_name', 'terminal_name', 'stopover_minutes', 'offset_minutes'],
-            stopRowsToInsert,
-          );
-        }
 
-        const layoutIds = new Set(layoutRows.map((r) => r.id));
-        const seatRowsToInsert = [];
-        for (const l of DEFAULT_SEAT_LAYOUTS) {
-          if (layoutIds.has(l.id)) continue;
-          const compMatch = DEFAULT_COMPANIES.find((c) => c.id === l.companyId);
-          const inserted = await insertIgnoreDuplicate(
-            `INSERT INTO bus_seat_layouts (id, company_id, bus_id, name, bus_type, arrangement, rows_count, cols_count, aisle_after_cols, driver_position, door_position, has_upper_deck, config_json, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-              l.id, resolveCompId(l.companyId, compMatch && compMatch.name), l.busId || null, l.name, l.busType, l.arrangement,
-              l.rowsCount, l.colsCount, JSON.stringify(l.aisleAfterCols || [2]),
-              l.driverPosition || 'left', l.doorPosition || 'left', l.hasUpperDeck ? 1 : 0,
-              JSON.stringify(l.config || {}), nowIso, nowIso,
-            ],
-          );
-          if (inserted) {
-            layoutIds.add(l.id);
-            for (const s of l.seats || []) {
-              seatRowsToInsert.push([
-                s.id, l.id, l.busId || null, s.seatNumber, s.rowNo, s.colNo, s.deck || 'main',
-                s.category || 'Standard', s.positionType || 'window', s.fareOverride ?? null,
-                s.status || 'Available', s.lockReason || null, 'system', nowIso,
-              ]);
+        if (Array.isArray(layoutRows)) {
+          try {
+            const layoutIds = new Set(layoutRows.map((r) => r.id));
+            const seatRowsToInsert = [];
+            for (const l of DEFAULT_SEAT_LAYOUTS) {
+              if (layoutIds.has(l.id)) continue;
+              const compMatch = DEFAULT_COMPANIES.find((c) => c.id === l.companyId);
+              const inserted = await insertIgnoreDuplicate(
+                `INSERT INTO bus_seat_layouts (id, company_id, bus_id, name, bus_type, arrangement, rows_count, cols_count, aisle_after_cols, driver_position, door_position, has_upper_deck, config_json, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                  l.id, resolveCompId(l.companyId, compMatch && compMatch.name), l.busId || null, l.name, l.busType, l.arrangement,
+                  l.rowsCount, l.colsCount, JSON.stringify(l.aisleAfterCols || [2]),
+                  l.driverPosition || 'left', l.doorPosition || 'left', l.hasUpperDeck ? 1 : 0,
+                  JSON.stringify(l.config || {}), nowIso, nowIso,
+                ],
+              );
+              if (inserted) {
+                layoutIds.add(l.id);
+                for (const s of l.seats || []) {
+                  seatRowsToInsert.push([
+                    s.id, l.id, l.busId || null, s.seatNumber, s.rowNo, s.colNo, s.deck || 'main',
+                    s.category || 'Standard', s.positionType || 'window', s.fareOverride ?? null,
+                    s.status || 'Available', s.lockReason || null, 'system', nowIso,
+                  ]);
+                }
+              }
             }
+            if (seatRowsToInsert.length) {
+              await insertBatchIgnoreDuplicates(
+                db,
+                'bus_seats',
+                ['id', 'layout_id', 'bus_id', 'seat_number', 'row_no', 'col_no', 'deck', 'category', 'position_type', 'fare_override', 'status', 'lock_reason', 'updated_by', 'updated_at'],
+                seatRowsToInsert,
+              );
+            }
+          } catch (err) {
+            if (err instanceof DatabaseUnavailableError) throw err;
+            safeLogDbError('runCatalogSeed.seat_layouts', err);
           }
         }
-        if (seatRowsToInsert.length) {
-          await insertBatchIgnoreDuplicates(
-            db,
-            'bus_seats',
-            ['id', 'layout_id', 'bus_id', 'seat_number', 'row_no', 'col_no', 'deck', 'category', 'position_type', 'fare_override', 'status', 'lock_reason', 'updated_by', 'updated_at'],
-            seatRowsToInsert,
-          );
+
+        if (Array.isArray(busRows)) {
+          try {
+            const busIds = new Set(busRows.map((r) => r.id));
+            for (const b of DEFAULT_BUSES) {
+              if (busIds.has(b.id)) continue;
+              await insertIgnoreDuplicate(
+                `INSERT INTO buses (id, company_id, operator, bus_name, registration_number, model, type, total_seats, seat_layout_id, from_city, to_city, via, times, classes, facilities, description, image, maintenance_status, status, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                  b.id, resolveCompId(b.companyId, b.operator), b.operator, b.busName, b.registrationNumber, b.model, b.type,
+                  b.totalSeats, b.seatLayoutId, b.from, b.to, b.via || null, JSON.stringify(b.times || []),
+                  JSON.stringify(b.classes || []), JSON.stringify(b.facilities || []), b.description || null,
+                  b.image || null, b.maintenanceStatus || 'Operational', b.status || 'Active', nowIso, nowIso,
+                ],
+              );
+              busIds.add(b.id);
+            }
+          } catch (err) {
+            if (err instanceof DatabaseUnavailableError) throw err;
+            safeLogDbError('runCatalogSeed.buses', err);
+          }
         }
 
-        const busIds = new Set(busRows.map((r) => r.id));
-        for (const b of DEFAULT_BUSES) {
-          if (busIds.has(b.id)) continue;
-          await insertIgnoreDuplicate(
-            `INSERT INTO buses (id, company_id, operator, bus_name, registration_number, model, type, total_seats, seat_layout_id, from_city, to_city, via, times, classes, facilities, description, image, maintenance_status, status, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-              b.id, resolveCompId(b.companyId, b.operator), b.operator, b.busName, b.registrationNumber, b.model, b.type,
-              b.totalSeats, b.seatLayoutId, b.from, b.to, b.via || null, JSON.stringify(b.times || []),
-              JSON.stringify(b.classes || []), JSON.stringify(b.facilities || []), b.description || null,
-              b.image || null, b.maintenanceStatus || 'Operational', b.status || 'Active', nowIso, nowIso,
-            ],
-          );
-          busIds.add(b.id);
+        if (Array.isArray(schedRows)) {
+          try {
+            const scheduleIds = new Set(schedRows.map((r) => r.schedule_id));
+            for (const s of DEFAULT_SCHEDULES) {
+              if (scheduleIds.has(s.schedule_id)) continue;
+              const rk = `bus|${String(s.from_city || '').toLowerCase()}|${String(s.to_city || '').toLowerCase()}`;
+              await insertIgnoreDuplicate(
+                `INSERT INTO schedules (schedule_id, company_id, bus_id, seat_layout_id, route_id, vehicle_id, operator, bus_name, category, seat_layout, bus_type, from_city, to_city, via, from_terminal, to_terminal, departure_time, arrival_time, ticket_price, category_fares, schedule_date, seats_available, status, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                  s.schedule_id, resolveCompId(s.companyId, s.operator), s.busId || null, s.seatLayoutId || null,
+                  routeIdByCities.get(rk) || s.routeId || null, s.vehicleId || null,
+                  s.operator, s.bus_name, s.category, s.seat_layout, s.bus_type, s.from_city, s.to_city, s.via || null,
+                  s.from_terminal, s.to_terminal, s.departure_time, s.arrival_time, s.ticket_price,
+                  JSON.stringify(s.categoryFares || {}), s.scheduleDate || 'daily', s.seats_available, s.status || 'Active', nowIso, nowIso,
+                ],
+              );
+              scheduleIds.add(s.schedule_id);
+            }
+          } catch (err) {
+            if (err instanceof DatabaseUnavailableError) throw err;
+            safeLogDbError('runCatalogSeed.schedules', err);
+          }
         }
 
-        const scheduleIds = new Set(schedRows.map((r) => r.schedule_id));
-        for (const s of DEFAULT_SCHEDULES) {
-          if (scheduleIds.has(s.schedule_id)) continue;
-          const rk = `bus|${String(s.from_city || '').toLowerCase()}|${String(s.to_city || '').toLowerCase()}`;
-          await insertIgnoreDuplicate(
-            `INSERT INTO schedules (schedule_id, company_id, bus_id, seat_layout_id, route_id, vehicle_id, operator, bus_name, category, seat_layout, bus_type, from_city, to_city, via, from_terminal, to_terminal, departure_time, arrival_time, ticket_price, category_fares, schedule_date, seats_available, status, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-              s.schedule_id, resolveCompId(s.companyId, s.operator), s.busId || null, s.seatLayoutId || null,
-              routeIdByCities.get(rk) || s.routeId || null, s.busId || null,
-              s.operator, s.bus_name, s.category, s.seat_layout, s.bus_type, s.from_city, s.to_city, s.via || null,
-              s.from_terminal, s.to_terminal, s.departure_time, s.arrival_time, s.ticket_price,
-              JSON.stringify(s.categoryFares || {}), s.scheduleDate || 'daily', s.seats_available, s.status || 'Active', nowIso, nowIso,
-            ],
-          );
-          scheduleIds.add(s.schedule_id);
-        }
-
-        const carIds = new Set(carRows.map((r) => r.car_id));
-        for (const c of DEFAULT_CARS) {
-          if (carIds.has(c.car_id)) continue;
-          await insertIgnoreDuplicate(
-            'INSERT INTO cars (car_id, vehicle_id, model, type, seats, daily_rate, image_2d_url, features, fares, available, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [c.car_id, c.car_id, c.model, c.type, c.seats, c.daily_rate, c.image_2d_url || null, JSON.stringify(c.features || []), JSON.stringify(c.fares || null), c.available !== false ? 1 : 0, c.status || 'Active'],
-          );
-          carIds.add(c.car_id);
+        if (Array.isArray(carRows)) {
+          try {
+            const carIds = new Set(carRows.map((r) => r.car_id));
+            for (const c of DEFAULT_CARS) {
+              if (carIds.has(c.car_id)) continue;
+              await insertIgnoreDuplicate(
+                'INSERT INTO cars (car_id, vehicle_id, model, type, seats, daily_rate, image_2d_url, features, fares, available, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [c.car_id, c.vehicleId || null, c.model, c.type, c.seats, c.daily_rate, c.image_2d_url || null, JSON.stringify(c.features || []), JSON.stringify(c.fares || null), c.available !== false ? 1 : 0, c.status || 'Active'],
+              );
+              carIds.add(c.car_id);
+            }
+          } catch (err) {
+            if (err instanceof DatabaseUnavailableError) throw err;
+            safeLogDbError('runCatalogSeed.cars', err);
+          }
         }
 
         catalogSeedDone = true;
       } catch (err) {
         safeLogDbError('ensureCatalogSeeded', err);
-        if (err instanceof DatabaseSchemaError || err instanceof DatabaseUnavailableError) {
+        if (err instanceof DatabaseUnavailableError) {
           throw err;
         }
+        // Mark seeded for this worker lifetime so a restricted/legacy schema does not repeatedly crash reads
+        catalogSeedDone = true;
       } finally {
         catalogSeedPromise = null;
       }
@@ -949,7 +1017,15 @@ function createSqlStore(db) {
         createdAt: r.created_at,
       }));
     },
-    countUsers: () => count('SELECT COUNT(*) AS n FROM users'),
+    async countUsers() {
+      try {
+        return await count('SELECT COUNT(*) AS n FROM users');
+      } catch (err) {
+        if (err instanceof DatabaseUnavailableError || !(err instanceof DatabaseSchemaError)) throw err;
+        safeLogDbError('countUsers', err);
+        return 0;
+      }
+    },
     async findUserById(id) {
       const r = (await db.query(`SELECT ${USERS_COLS} FROM users WHERE id = ? LIMIT 1`, [id]))[0];
       if (!r) return null;
@@ -1314,11 +1390,29 @@ function createSqlStore(db) {
     // ---------- Companies ----------
     async listCompanies() {
       await runCatalogSeed();
-      return (await db.query(`SELECT ${COMPANIES_COLS} FROM companies WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY name ASC, id ASC`)).map(mapCompany);
+      try {
+        return (await db.query(`SELECT ${COMPANIES_COLS} FROM companies WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY name ASC, id ASC`)).map(mapCompany);
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError) {
+          safeLogDbError('listCompanies.fallback', err);
+          if (err.code === '42P01') return DEFAULT_COMPANIES.map((c) => ({ ...c, createdAt: null, updatedAt: null }));
+          const rows = await db.query("SELECT id, name, type, phone, email, city_headquarters, status, description FROM companies WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY name ASC, id ASC");
+          return rows.map(mapCompany);
+        }
+        throw err;
+      }
     },
     async getCompany(id) {
       await runCatalogSeed();
-      return mapCompany((await db.query(`SELECT ${COMPANIES_COLS} FROM companies WHERE id = ?`, [id]))[0]);
+      try {
+        return mapCompany((await db.query(`SELECT ${COMPANIES_COLS} FROM companies WHERE id = ?`, [id]))[0]);
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError && err.code !== '42P01') {
+          safeLogDbError('getCompany.fallback', err);
+          return mapCompany((await db.query('SELECT id, name, type, phone, email, city_headquarters, status, description FROM companies WHERE id = ?', [id]))[0]);
+        }
+        throw err;
+      }
     },
     async saveCompany(c) {
       await runCatalogSeed();
@@ -1366,11 +1460,28 @@ function createSqlStore(db) {
     // ---------- Terminals ----------
     async listTerminals() {
       await runCatalogSeed();
-      return (await db.query(`SELECT ${TERMINALS_COLS} FROM terminals WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY company ASC, city ASC`)).map(mapTerminal);
+      try {
+        return (await db.query(`SELECT ${TERMINALS_COLS} FROM terminals WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY company ASC, city ASC`)).map(mapTerminal);
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError) {
+          safeLogDbError('listTerminals.fallback', err);
+          if (err.code === '42P01') return DEFAULT_TERMINALS.map((t) => ({ ...t }));
+          return (await db.query('SELECT id, company, city, name, address, phone, status FROM terminals ORDER BY company ASC, city ASC')).map(mapTerminal);
+        }
+        throw err;
+      }
     },
     async getTerminal(id) {
       await runCatalogSeed();
-      return mapTerminal((await db.query(`SELECT ${TERMINALS_COLS} FROM terminals WHERE id = ?`, [id]))[0]);
+      try {
+        return mapTerminal((await db.query(`SELECT ${TERMINALS_COLS} FROM terminals WHERE id = ?`, [id]))[0]);
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError && err.code !== '42P01') {
+          safeLogDbError('getTerminal.fallback', err);
+          return mapTerminal((await db.query('SELECT id, company, city, name, address, phone, status FROM terminals WHERE id = ?', [id]))[0]);
+        }
+        throw err;
+      }
     },
     async saveTerminal(t) {
       await runCatalogSeed();
@@ -1407,7 +1518,20 @@ function createSqlStore(db) {
     // ---------- Bus Types ----------
     async listBusTypes() {
       await runCatalogSeed();
-      return (await db.query(`SELECT ${BUS_TYPES_COLS} FROM bus_types ORDER BY is_system DESC, name ASC`)).map(mapBusType);
+      try {
+        return (await db.query(`SELECT ${BUS_TYPES_COLS} FROM bus_types ORDER BY is_system DESC, name ASC`)).map(mapBusType);
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError) {
+          safeLogDbError('listBusTypes.fallback', err);
+          if (err.code === '42P01') return DEFAULT_BUS_TYPES.map((bt) => ({ ...bt, isSystem: Boolean(bt.isSystem), createdAt: null }));
+          try {
+            return (await db.query('SELECT id, name FROM bus_types ORDER BY name ASC')).map(mapBusType);
+          } catch {
+            return DEFAULT_BUS_TYPES.map((bt) => ({ ...bt, isSystem: Boolean(bt.isSystem), createdAt: null }));
+          }
+        }
+        throw err;
+      }
     },
     async saveBusType(bt) {
       await runCatalogSeed();
@@ -1438,10 +1562,29 @@ function createSqlStore(db) {
     // ---------- Routes & Route Stops ----------
     async listRoutes() {
       await runCatalogSeed();
-      const [routes, stops] = await Promise.all([
-        db.query(`SELECT ${ROUTES_COLS} FROM routes WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY from_city ASC, to_city ASC`),
-        db.query(`SELECT ${ROUTE_STOPS_COLS} FROM route_stops ORDER BY route_id ASC, stop_order ASC`),
-      ]);
+      let routes = [];
+      let stops = [];
+      try {
+        routes = await db.query(`SELECT ${ROUTES_COLS} FROM routes WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY from_city ASC, to_city ASC`);
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError) {
+          safeLogDbError('listRoutes.routesFallback', err);
+          if (err.code === '42P01') return DEFAULT_ROUTES.map((r) => ({ ...r, createdAt: null }));
+          routes = await db.query('SELECT id, mode, from_city, to_city, via, distance_km, base_price, status FROM routes ORDER BY from_city ASC, to_city ASC');
+        } else {
+          throw err;
+        }
+      }
+      try {
+        stops = await db.query(`SELECT ${ROUTE_STOPS_COLS} FROM route_stops ORDER BY route_id ASC, stop_order ASC`);
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError) {
+          safeLogDbError('listRoutes.stopsFallback', err);
+          stops = [];
+        } else {
+          throw err;
+        }
+      }
       const byRoute = new Map();
       for (const s of stops) {
         if (!byRoute.has(s.route_id)) byRoute.set(s.route_id, []);
@@ -1522,11 +1665,28 @@ function createSqlStore(db) {
     // ---------- Buses ----------
     async listBuses() {
       await runCatalogSeed();
-      return (await db.query(`SELECT ${BUSES_COLS} FROM buses WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY operator ASC, id ASC`)).map(mapBus);
+      try {
+        return (await db.query(`SELECT ${BUSES_COLS} FROM buses WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY operator ASC, id ASC`)).map(mapBus);
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError) {
+          safeLogDbError('listBuses.fallback', err);
+          if (err.code === '42P01') return DEFAULT_BUSES.map((b) => ({ ...b, createdAt: null, updatedAt: null }));
+          return (await db.query("SELECT id, operator, type, from_city, to_city, via, times, classes, image, status FROM buses WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY operator ASC, id ASC")).map(mapBus);
+        }
+        throw err;
+      }
     },
     async getBus(id) {
       await runCatalogSeed();
-      return mapBus((await db.query(`SELECT ${BUSES_COLS} FROM buses WHERE id = ?`, [id]))[0]);
+      try {
+        return mapBus((await db.query(`SELECT ${BUSES_COLS} FROM buses WHERE id = ?`, [id]))[0]);
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError && err.code !== '42P01') {
+          safeLogDbError('getBus.fallback', err);
+          return mapBus((await db.query('SELECT id, operator, type, from_city, to_city, via, times, classes, image, status FROM buses WHERE id = ?', [id]))[0]);
+        }
+        throw err;
+      }
     },
     async saveBus(b) {
       await runCatalogSeed();
@@ -1602,10 +1762,31 @@ function createSqlStore(db) {
     // ---------- Visual Seat Layouts & Per-Seat Config ----------
     async listSeatLayouts() {
       await runCatalogSeed();
-      const [layouts, seatRows] = await Promise.all([
-        db.query(`SELECT ${SEAT_LAYOUTS_COLS} FROM bus_seat_layouts ORDER BY created_at ASC, name ASC`),
-        db.query(`SELECT ${BUS_SEATS_COLS} FROM bus_seats ORDER BY layout_id ASC, deck ASC, row_no ASC, col_no ASC`),
-      ]);
+      let layouts = [];
+      let seatRows = [];
+      try {
+        [layouts, seatRows] = await Promise.all([
+          db.query(`SELECT ${SEAT_LAYOUTS_COLS} FROM bus_seat_layouts ORDER BY created_at ASC, name ASC`),
+          db.query(`SELECT ${BUS_SEATS_COLS} FROM bus_seats ORDER BY layout_id ASC, deck ASC, row_no ASC, col_no ASC`),
+        ]);
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError) {
+          safeLogDbError('listSeatLayouts.fallback', err);
+          if (err.code === '42P01') return DEFAULT_SEAT_LAYOUTS.map((l) => ({ ...l }));
+          try {
+            layouts = await db.query('SELECT id, company_id, bus_id, name, bus_type, arrangement, rows_count, cols_count, aisle_after_cols, has_upper_deck FROM bus_seat_layouts ORDER BY name ASC');
+          } catch {
+            return DEFAULT_SEAT_LAYOUTS.map((l) => ({ ...l }));
+          }
+          try {
+            seatRows = await db.query('SELECT id, layout_id, bus_id, seat_number, row_no, col_no, deck, category, position_type, fare_override, status FROM bus_seats ORDER BY layout_id ASC, deck ASC, row_no ASC, col_no ASC');
+          } catch {
+            seatRows = [];
+          }
+        } else {
+          throw err;
+        }
+      }
       const byLayout = new Map();
       for (const s of seatRows) {
         if (!byLayout.has(s.layout_id)) byLayout.set(s.layout_id, []);
@@ -1615,44 +1796,68 @@ function createSqlStore(db) {
     },
     async listSeatLayoutSummaries() {
       await runCatalogSeed();
-      const rows = await db.query(
-        `SELECT
-           l.id, l.company_id, l.bus_id,
-           COUNT(s.id) AS total_seats,
-           SUM(CASE WHEN s.status = 'Available' THEN 1 ELSE 0 END) AS available_seats,
-           SUM(CASE WHEN s.status IN ('Unavailable', 'Maintenance', 'Reserved', 'Booked') THEN 1 ELSE 0 END) AS blocked_seats
-         FROM bus_seat_layouts l
-         LEFT JOIN bus_seats s ON s.layout_id = l.id
-         GROUP BY l.id, l.company_id, l.bus_id`,
-      );
-      return rows.map((r) => ({
-        id: r.id,
-        companyId: r.company_id || null,
-        busId: r.bus_id || null,
-        totalSeats: num(r.total_seats),
-        availableSeats: num(r.available_seats),
-        blockedSeats: num(r.blocked_seats),
-      }));
+      try {
+        const rows = await db.query(
+          `SELECT
+             l.id, l.company_id, l.bus_id,
+             COUNT(s.id) AS total_seats,
+             SUM(CASE WHEN s.status = 'Available' THEN 1 ELSE 0 END) AS available_seats,
+             SUM(CASE WHEN s.status IN ('Unavailable', 'Maintenance', 'Reserved', 'Booked') THEN 1 ELSE 0 END) AS blocked_seats
+           FROM bus_seat_layouts l
+           LEFT JOIN bus_seats s ON s.layout_id = l.id
+           GROUP BY l.id, l.company_id, l.bus_id`,
+        );
+        return rows.map((r) => ({
+          id: r.id,
+          companyId: r.company_id || null,
+          busId: r.bus_id || null,
+          totalSeats: num(r.total_seats),
+          availableSeats: num(r.available_seats),
+          blockedSeats: num(r.blocked_seats),
+        }));
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError) {
+          safeLogDbError('listSeatLayoutSummaries.fallback', err);
+          return [];
+        }
+        throw err;
+      }
     },
     async getSeatLayout(id) {
       await runCatalogSeed();
-      const [layoutRows, seatRows] = await Promise.all([
-        db.query(`SELECT ${SEAT_LAYOUTS_COLS} FROM bus_seat_layouts WHERE id = ?`, [id]),
-        db.query(`SELECT ${BUS_SEATS_COLS} FROM bus_seats WHERE layout_id = ? ORDER BY deck ASC, row_no ASC, col_no ASC`, [id]),
-      ]);
-      if (!layoutRows[0]) return null;
-      return mapSeatLayout(layoutRows[0], seatRows.map(mapBusSeat));
+      try {
+        const [layoutRows, seatRows] = await Promise.all([
+          db.query(`SELECT ${SEAT_LAYOUTS_COLS} FROM bus_seat_layouts WHERE id = ?`, [id]),
+          db.query(`SELECT ${BUS_SEATS_COLS} FROM bus_seats WHERE layout_id = ? ORDER BY deck ASC, row_no ASC, col_no ASC`, [id]),
+        ]);
+        if (!layoutRows[0]) return null;
+        return mapSeatLayout(layoutRows[0], seatRows.map(mapBusSeat));
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError) {
+          safeLogDbError('getSeatLayout.fallback', err);
+          return DEFAULT_SEAT_LAYOUTS.find((l) => l.id === id) || null;
+        }
+        throw err;
+      }
     },
     async getSeatLayoutByBusId(busId) {
       await runCatalogSeed();
-      const bus = (await db.query('SELECT seat_layout_id FROM buses WHERE id = ?', [busId]))[0];
-      if (bus && bus.seat_layout_id) {
-        const byLink = await this.getSeatLayout(bus.seat_layout_id);
-        if (byLink) return byLink;
+      try {
+        const bus = (await db.query('SELECT seat_layout_id FROM buses WHERE id = ?', [busId]))[0];
+        if (bus && bus.seat_layout_id) {
+          const byLink = await this.getSeatLayout(bus.seat_layout_id);
+          if (byLink) return byLink;
+        }
+        const row = (await db.query('SELECT id FROM bus_seat_layouts WHERE bus_id = ? LIMIT 1', [busId]))[0];
+        if (!row) return null;
+        return this.getSeatLayout(row.id);
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError) {
+          safeLogDbError('getSeatLayoutByBusId.fallback', err);
+          return DEFAULT_SEAT_LAYOUTS.find((l) => l.busId === busId) || null;
+        }
+        throw err;
       }
-      const row = (await db.query('SELECT id FROM bus_seat_layouts WHERE bus_id = ? LIMIT 1', [busId]))[0];
-      if (!row) return null;
-      return this.getSeatLayout(row.id);
     },
     async countActiveSeatBookings({ busId = null, layoutId = null, seatNumbers = null } = {}) {
       let rows = [];
@@ -1788,11 +1993,33 @@ function createSqlStore(db) {
     // ---------- Schedules ----------
     async listSchedules() {
       await runCatalogSeed();
-      return (await db.query(`SELECT ${SCHEDULES_COLS} FROM schedules WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY departure_time ASC, schedule_id ASC`)).map(mapSchedule);
+      try {
+        return (await db.query(`SELECT ${SCHEDULES_COLS} FROM schedules WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY departure_time ASC, schedule_id ASC`)).map(mapSchedule);
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError) {
+          safeLogDbError('listSchedules.fallback', err);
+          if (err.code === '42P01') return DEFAULT_SCHEDULES.map((s) => ({ ...s, createdAt: null, updatedAt: null }));
+          return (await db.query(
+            "SELECT schedule_id, route_id, vehicle_id, operator, bus_name, category, seat_layout, bus_type, from_city, to_city, via, from_terminal, to_terminal, departure_time, arrival_time, ticket_price, seats_available, status FROM schedules WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY departure_time ASC, schedule_id ASC",
+          )).map(mapSchedule);
+        }
+        throw err;
+      }
     },
     async getSchedule(id) {
       await runCatalogSeed();
-      return mapSchedule((await db.query(`SELECT ${SCHEDULES_COLS} FROM schedules WHERE schedule_id = ?`, [id]))[0]);
+      try {
+        return mapSchedule((await db.query(`SELECT ${SCHEDULES_COLS} FROM schedules WHERE schedule_id = ?`, [id]))[0]);
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError && err.code !== '42P01') {
+          safeLogDbError('getSchedule.fallback', err);
+          return mapSchedule((await db.query(
+            'SELECT schedule_id, route_id, vehicle_id, operator, bus_name, category, seat_layout, bus_type, from_city, to_city, via, from_terminal, to_terminal, departure_time, arrival_time, ticket_price, seats_available, status FROM schedules WHERE schedule_id = ?',
+            [id],
+          ))[0]);
+        }
+        throw err;
+      }
     },
     async saveSchedule(s) {
       await runCatalogSeed();
@@ -1805,7 +2032,7 @@ function createSqlStore(db) {
             arrival_time = ?, ticket_price = ?, category_fares = ?, schedule_date = ?, seats_available = ?, status = ?, updated_at = ?
            WHERE schedule_id = ?`,
           [
-            s.companyId || null, s.busId || null, s.seatLayoutId || null, s.routeId || null, s.vehicleId || s.busId || null,
+            s.companyId || null, s.busId || null, s.seatLayoutId || null, s.routeId || null, s.vehicleId || null,
             s.operator, s.bus_name, s.category || 'Sleeper', s.seat_layout || '2x1', s.bus_type || s.category || 'Sleeper Bus',
             s.from_city, s.to_city, s.via || null, s.from_terminal, s.to_terminal, s.departure_time, s.arrival_time,
             Number(s.ticket_price) || 0, JSON.stringify(s.categoryFares || {}), s.scheduleDate || 'daily',
@@ -1817,7 +2044,7 @@ function createSqlStore(db) {
           `INSERT INTO schedules (schedule_id, company_id, bus_id, seat_layout_id, route_id, vehicle_id, operator, bus_name, category, seat_layout, bus_type, from_city, to_city, via, from_terminal, to_terminal, departure_time, arrival_time, ticket_price, category_fares, schedule_date, seats_available, status, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
-            s.schedule_id, s.companyId || null, s.busId || null, s.seatLayoutId || null, s.routeId || null, s.vehicleId || s.busId || null,
+            s.schedule_id, s.companyId || null, s.busId || null, s.seatLayoutId || null, s.routeId || null, s.vehicleId || null,
             s.operator, s.bus_name, s.category || 'Sleeper', s.seat_layout || '2x1', s.bus_type || s.category || 'Sleeper Bus',
             s.from_city, s.to_city, s.via || null, s.from_terminal, s.to_terminal, s.departure_time, s.arrival_time,
             Number(s.ticket_price) || 0, JSON.stringify(s.categoryFares || {}), s.scheduleDate || 'daily',
@@ -1846,11 +2073,28 @@ function createSqlStore(db) {
     // ---------- Cars ----------
     async listCars() {
       await runCatalogSeed();
-      return (await db.query(`SELECT ${CARS_COLS} FROM cars WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY car_id ASC`)).map(mapCar);
+      try {
+        return (await db.query(`SELECT ${CARS_COLS} FROM cars WHERE COALESCE(status, 'Active') <> 'Archived' ORDER BY car_id ASC`)).map(mapCar);
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError) {
+          safeLogDbError('listCars.fallback', err);
+          if (err.code === '42P01') return DEFAULT_CARS.map((c) => ({ ...c }));
+          return (await db.query('SELECT car_id, model, type, seats, daily_rate, image_2d_url, features, available FROM cars ORDER BY car_id ASC')).map(mapCar);
+        }
+        throw err;
+      }
     },
     async getCar(id) {
       await runCatalogSeed();
-      return mapCar((await db.query(`SELECT ${CARS_COLS} FROM cars WHERE car_id = ?`, [id]))[0]);
+      try {
+        return mapCar((await db.query(`SELECT ${CARS_COLS} FROM cars WHERE car_id = ?`, [id]))[0]);
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError && err.code !== '42P01') {
+          safeLogDbError('getCar.fallback', err);
+          return mapCar((await db.query('SELECT car_id, model, type, seats, daily_rate, image_2d_url, features, available FROM cars WHERE car_id = ?', [id]))[0]);
+        }
+        throw err;
+      }
     },
     async saveCar(c) {
       await runCatalogSeed();
@@ -2390,42 +2634,75 @@ function createSqlStore(db) {
     countBookings: () => count('SELECT COUNT(*) AS n FROM bookings WHERE is_archived = 0'),
 
     async listBookingsStatsProjection(limit = 2000) {
-      const rows = await db.query(
-        `SELECT id, status, operator_name, company_id, bus_id, travel_date, total_amount, seats, created_at
-         FROM bookings WHERE is_archived = 0 ORDER BY created_at DESC LIMIT ${Number(limit) || 2000}`,
-      );
+      let rows;
+      try {
+        rows = await db.query(
+          `SELECT id, status, operator_name, company_id, bus_id, travel_date, total_amount, seats, created_at
+           FROM bookings WHERE is_archived = 0 ORDER BY created_at DESC LIMIT ${Number(limit) || 2000}`,
+        );
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError) {
+          safeLogDbError('listBookingsStatsProjection.fallback', err);
+          rows = await db.query(
+            `SELECT id, status, operator_name, travel_date, total_amount, seats, created_at
+             FROM bookings ORDER BY created_at DESC LIMIT ${Number(limit) || 2000}`,
+          );
+        } else {
+          throw err;
+        }
+      }
       return rows.map((r) => ({
         id: r.id,
         status: r.status,
         operatorName: r.operator_name,
         companyId: r.company_id || null,
         busId: r.bus_id || null,
-        date: r.travel_date,
+        date: r.travel_date ? String(r.travel_date).slice(0, 10) : null,
         totalAmount: num(r.total_amount),
         amount: { total: num(r.total_amount) },
         seats: safeJsonParse(r.seats, []),
-        createdAt: r.created_at,
+        createdAt: r.created_at ? String(r.created_at) : null,
       }));
     },
 
     async stats({ todayUtc, todayPk, days }) {
-      const [aggRows, dailyRows] = await Promise.all([
-        db.query(
-          `SELECT
-             COALESCE(SUM(CASE WHEN status IN ('Confirmed', 'Completed') THEN total_amount ELSE 0 END), 0) AS total_revenue,
-             SUM(CASE WHEN SUBSTR(created_at, 1, 10) = ? THEN 1 ELSE 0 END) AS bookings_today,
-             SUM(CASE WHEN status IN ('Confirmed', 'Completed') AND travel_date < ? THEN 1 ELSE 0 END) AS completed_trips,
-             SUM(CASE WHEN status IN ('Cancelled', 'Rejected') THEN 1 ELSE 0 END) AS cancelled_bookings,
-             COUNT(*) AS total_bookings
-           FROM bookings
-           WHERE is_archived = 0`,
-          [todayUtc, todayPk],
-        ),
-        db.query(
-          "SELECT SUBSTR(created_at, 1, 10) AS d, COUNT(*) AS n, COALESCE(SUM(total_amount), 0) AS revenue FROM bookings WHERE status IN ('Confirmed', 'Completed') AND is_archived = 0 AND SUBSTR(created_at, 1, 10) >= ? GROUP BY SUBSTR(created_at, 1, 10)",
-          [days[0]],
-        ),
-      ]);
+      const textType = db.driver === 'mysql' ? 'CHAR' : 'TEXT';
+      const createdDayExpr = `SUBSTR(CAST(created_at AS ${textType}), 1, 10)`;
+      const travelDayExpr = `SUBSTR(CAST(travel_date AS ${textType}), 1, 10)`;
+      let aggRows;
+      let dailyRows;
+      try {
+        [aggRows, dailyRows] = await Promise.all([
+          db.query(
+            `SELECT
+               COALESCE(SUM(CASE WHEN status IN ('Confirmed', 'Completed') THEN total_amount ELSE 0 END), 0) AS total_revenue,
+               SUM(CASE WHEN ${createdDayExpr} = ? THEN 1 ELSE 0 END) AS bookings_today,
+               SUM(CASE WHEN status IN ('Confirmed', 'Completed') AND ${travelDayExpr} < ? THEN 1 ELSE 0 END) AS completed_trips,
+               SUM(CASE WHEN status IN ('Cancelled', 'Rejected') THEN 1 ELSE 0 END) AS cancelled_bookings,
+               COUNT(*) AS total_bookings
+             FROM bookings
+             WHERE is_archived = 0`,
+            [todayUtc, todayPk],
+          ),
+          db.query(
+            `SELECT ${createdDayExpr} AS d, COUNT(*) AS n, COALESCE(SUM(total_amount), 0) AS revenue FROM bookings WHERE status IN ('Confirmed', 'Completed') AND is_archived = 0 AND ${createdDayExpr} >= ? GROUP BY ${createdDayExpr}`,
+            [days[0]],
+          ),
+        ]);
+      } catch (err) {
+        if (err instanceof DatabaseSchemaError) {
+          safeLogDbError('stats.fallback', err);
+          return {
+            totalRevenue: 0,
+            bookingsToday: 0,
+            completedTrips: 0,
+            cancelledBookings: 0,
+            totalBookings: 0,
+            daily: days.map((d) => ({ date: d, bookings: 0, revenue: 0 })),
+          };
+        }
+        throw err;
+      }
       const agg = aggRows[0] || {};
       const byDay = new Map(dailyRows.map((r) => [r.d, r]));
       return {
