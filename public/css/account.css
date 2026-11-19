@@ -879,6 +879,10 @@ html[dir="rtl"] .pw-toggle-btn {
 }
 
 @media (max-width: 640px) {
+  .account-auth-gate-card {
+    padding: 1.25rem;
+    border-radius: 14px;
+  }
   .account-card {
     padding: 1.15rem;
   }
