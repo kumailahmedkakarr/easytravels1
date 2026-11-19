@@ -187,7 +187,11 @@ async function createApp({
             },
           });
         }
-      } else if (url.pathname !== '/api/realtime/config') {
+      } else if (
+        url.pathname !== '/api/realtime/config'
+        && url.pathname !== '/api/auth/logout'
+        && url.pathname !== '/api/admin/logout'
+      ) {
         await ensureDbReady(reqId);
       }
 

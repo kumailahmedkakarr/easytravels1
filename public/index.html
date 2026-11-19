@@ -46,6 +46,7 @@
         <a href="#rides" class="nav-link" data-nav="rides" data-i18n="nav.bus">Bus Booking</a>
         <a href="#cars" class="nav-link" data-nav="cars" data-i18n="nav.car">Car Booking</a>
         <a href="#my-bookings" class="nav-link" data-nav="my-bookings" data-i18n="nav.myBookings">My Bookings</a>
+        <a href="#account" class="nav-link" data-nav="account" data-i18n="nav.account">My Account</a>
         <a href="#about" class="nav-link" data-nav="about" data-i18n="nav.about">About</a>
         <a href="#contact" class="nav-link" data-nav="contact" data-i18n="nav.contact">Contact</a>
       </nav>
@@ -116,6 +117,7 @@
       <a href="#cars" class="mobile-nav-link" data-nav="cars" data-i18n="nav.car">Car Booking</a>
       <a href="#find-booking" class="mobile-nav-link" data-nav="find-booking" data-i18n="nav.findBooking">Find Booking</a>
       <a href="#my-bookings" class="mobile-nav-link" data-nav="my-bookings" data-i18n="nav.myBookings">My Bookings</a>
+      <a href="#account" class="mobile-nav-link" data-nav="account" data-i18n="nav.account">My Account</a>
       <a href="#about" class="mobile-nav-link" data-nav="about" data-i18n="nav.about">About</a>
       <a href="#contact" class="mobile-nav-link" data-nav="contact" data-i18n="nav.contact">Contact</a>
       <div id="mobile-auth-section" class="mobile-auth-box">
@@ -1091,13 +1093,71 @@
     <!-- 11. USER PROFILE & ACCOUNT SETTINGS VIEW -->
     <section id="view-account" class="spa-view" style="display: none;">
       <div class="container section">
-        <div id="account-auth-required" class="empty-state" style="display: none;">
-          <div class="empty-icon">
-            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <div id="account-auth-required" class="account-auth-gate-card" style="display: none;">
+          <div class="account-auth-gate-head">
+            <span class="kicker-label" data-i18n="account.kicker">Passenger Account</span>
+            <h2 data-i18n="account.signInTitle">Sign In or Create Your Account</h2>
+            <p data-i18n="account.signInDesc">Access your EasyTravel profile, update contact details, change your password, and manage your bookings.</p>
           </div>
-          <h3 data-i18n="account.signInTitle">Sign In to Manage Your Account</h3>
-          <p data-i18n="account.signInDesc">Access your EasyTravel profile, update contact details, change your password, and manage your bookings.</p>
-          <button type="button" onclick="openAuthModal('login')" class="btn btn-primary" style="margin-top: 0.9rem;" data-i18n="auth.signIn">Sign In</button>
+
+          <div class="tabs-nav">
+            <button type="button" class="tab-btn active" id="acct-tab-login" data-i18n="auth.signIn">Sign In</button>
+            <button type="button" class="tab-btn" id="acct-tab-register" data-i18n="auth.register">Register</button>
+          </div>
+
+          <form id="account-login-form">
+            <div class="form-group" style="margin-bottom: 1rem;">
+              <label for="account-login-email" class="form-label" data-i18n="auth.email">Email Address</label>
+              <input type="email" id="account-login-email" class="form-control" placeholder="name@example.com" required autocomplete="email">
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.25rem;">
+              <label for="account-login-password" class="form-label" data-i18n="auth.password">Password</label>
+              <div class="pw-input-wrap">
+                <input type="password" id="account-login-password" class="form-control" placeholder="••••••••" required autocomplete="current-password">
+                <button type="button" class="pw-toggle-btn" data-toggle-pw="account-login-password" aria-label="Show password">Show</button>
+              </div>
+            </div>
+
+            <button type="submit" id="btn-account-login-submit" class="btn btn-primary" style="width: 100%;" data-i18n="auth.signIn">Sign In</button>
+          </form>
+
+          <form id="account-register-form" style="display: none;">
+            <div class="form-group" style="margin-bottom: 0.75rem;">
+              <label for="account-reg-name" class="form-label" data-i18n="auth.fullName">Full Name</label>
+              <input type="text" id="account-reg-name" class="form-control" placeholder="Your full name" required minlength="2" autocomplete="name">
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0.75rem;">
+              <label for="account-reg-email" class="form-label" data-i18n="auth.email">Email Address</label>
+              <input type="email" id="account-reg-email" class="form-control" placeholder="name@example.com" required autocomplete="email">
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0.75rem;">
+              <label for="account-reg-password" class="form-label" data-i18n="auth.passwordMin">Password (Min. 8 chars)</label>
+              <div class="pw-input-wrap">
+                <input type="password" id="account-reg-password" class="form-control" placeholder="••••••••" required minlength="8" autocomplete="new-password">
+                <button type="button" class="pw-toggle-btn" data-toggle-pw="account-reg-password" aria-label="Show password">Show</button>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0.75rem;">
+              <label for="account-reg-phone" class="form-label" data-i18n="auth.phone">Mobile Phone</label>
+              <input type="tel" id="account-reg-phone" class="form-control" placeholder="0300-1234567" required autocomplete="tel">
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0.75rem;">
+              <label for="account-reg-cnic" class="form-label" data-i18n="auth.cnic">CNIC (13 digits)</label>
+              <input type="text" id="account-reg-cnic" class="form-control" placeholder="12345-1234567-1" required pattern="^[0-9]{5}-[0-9]{7}-[0-9]$">
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.15rem;">
+              <label for="account-reg-address" class="form-label" data-i18n="auth.address">Current Address</label>
+              <input type="text" id="account-reg-address" class="form-control" placeholder="City / street address" required autocomplete="street-address">
+            </div>
+
+            <button type="submit" id="btn-account-register-submit" class="btn btn-primary" style="width: 100%;" data-i18n="auth.createAccount">Create Account</button>
+          </form>
         </div>
 
         <div id="account-dashboard-shell" style="display: none;">
@@ -1110,6 +1170,7 @@
             <div class="account-head-actions">
               <button type="button" class="btn btn-secondary btn-sm" onclick="navigateTo('rides')" data-i18n="hero.ctaBus">Book Bus Seat</button>
               <button type="button" id="account-refresh-btn" class="btn btn-primary btn-sm" data-i18n="account.refreshBtn">Refresh Profile</button>
+              <button type="button" id="btn-account-header-logout" class="btn btn-danger btn-sm" data-account-action="logout" data-i18n="nav.logout">Logout</button>
             </div>
           </div>
 
@@ -1518,7 +1579,10 @@
 
           <div class="form-group" style="margin-bottom: 1.25rem;">
             <label for="login-password" class="form-label" data-i18n="auth.password">Password</label>
-            <input type="password" id="login-password" class="form-control" placeholder="••••••••" required>
+            <div class="pw-input-wrap">
+              <input type="password" id="login-password" class="form-control" placeholder="••••••••" required autocomplete="current-password">
+              <button type="button" class="pw-toggle-btn" data-toggle-pw="login-password" aria-label="Show password">Show</button>
+            </div>
           </div>
 
           <button type="submit" class="btn btn-primary" style="width: 100%;" data-i18n="auth.signIn">Sign In</button>
@@ -1537,7 +1601,10 @@
 
           <div class="form-group" style="margin-bottom: 0.75rem;">
             <label for="reg-password" class="form-label" data-i18n="auth.passwordMin">Password (Min. 8 chars)</label>
-            <input type="password" id="reg-password" class="form-control" placeholder="••••••••" required minlength="8">
+            <div class="pw-input-wrap">
+              <input type="password" id="reg-password" class="form-control" placeholder="••••••••" required minlength="8" autocomplete="new-password">
+              <button type="button" class="pw-toggle-btn" data-toggle-pw="reg-password" aria-label="Show password">Show</button>
+            </div>
           </div>
 
           <div class="form-group" style="margin-bottom: 0.75rem;">

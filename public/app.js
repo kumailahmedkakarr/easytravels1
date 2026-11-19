@@ -21,6 +21,7 @@ const I18N = {
     'nav.car': 'Car Booking',
     'nav.findBooking': 'Find Booking',
     'nav.myBookings': 'My Bookings',
+    'nav.account': 'My Account',
     'nav.about': 'About',
     'nav.contact': 'Contact',
     'nav.login': 'Login / Account',
@@ -282,7 +283,7 @@ const I18N = {
     'account.menuProfile': 'My Profile',
     'account.menuSettings': 'Account Settings',
     'account.menuSecurity': 'Security & Password',
-    'account.signInTitle': 'Sign In to Manage Your Account',
+    'account.signInTitle': 'Sign In or Create Your Account',
     'account.signInDesc': 'Access your EasyTravel profile, update contact details, change your password, and manage your bookings.',
     'account.kicker': 'Passenger Account',
     'account.pageTitle': 'Profile & Account Settings',
@@ -352,6 +353,7 @@ const I18N = {
     'nav.car': 'کار بکنگ',
     'nav.findBooking': 'بکنگ تلاش کریں',
     'nav.myBookings': 'میری بکنگز',
+    'nav.account': 'میرا اکاؤنٹ',
     'nav.about': 'ہمارے بارے میں',
     'nav.contact': 'رابطہ کریں',
     'nav.login': 'لاگ ان / اکاؤنٹ',
@@ -1189,9 +1191,13 @@ function updateAuthUI() {
   }
 }
 
+let authEpoch = 0;
+
 async function verifyCustomerSession() {
+  const myEpoch = authEpoch;
   try {
     const res = await apiCall('/api/auth/me', 'GET', null, false, true);
+    if (myEpoch !== authEpoch) return;
     if (res && res.authenticated && res.user) {
       state.authenticated = true;
       state.user = res.user;
@@ -1203,6 +1209,7 @@ async function verifyCustomerSession() {
       }
     }
   } catch (err) {
+    if (myEpoch !== authEpoch) return;
     if (err && err.status === 401) {
       clearClientAuthState();
       const route = (window.location.hash.slice(1) || '').split('/')[0];
@@ -1224,6 +1231,18 @@ function clearClientAuthState() {
   localStorage.removeItem('et_token');
   localStorage.removeItem('et_user');
   updateAuthUI();
+}
+
+function switchAccountAuthTab(tab = 'login') {
+  const isLogin = tab !== 'register';
+  const tabLogin = document.getElementById('acct-tab-login');
+  const tabReg = document.getElementById('acct-tab-register');
+  const formLogin = document.getElementById('account-login-form');
+  const formReg = document.getElementById('account-register-form');
+  if (tabLogin) tabLogin.classList.toggle('active', isLogin);
+  if (tabReg) tabReg.classList.toggle('active', !isLogin);
+  if (formLogin) formLogin.style.display = isLogin ? 'block' : 'none';
+  if (formReg) formReg.style.display = isLogin ? 'none' : 'block';
 }
 
 window.openAuthModal = function(tab = 'login') {
@@ -1255,13 +1274,27 @@ function closeAuthModal() {
 }
 
 async function handleLogout() {
+  authEpoch += 1;
+  closeAccountMenuDropdown();
+  document.getElementById('mobile-nav')?.classList.remove('open');
   try {
-    await fetch(`${API}/api/auth/logout`, { method: 'POST', credentials: 'include' });
+    const headers = {};
+    if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
+    await fetch(`${API}/api/auth/logout`, { method: 'POST', headers, credentials: 'include' });
   } catch {}
   clearClientAuthState();
+  ['login-password', 'reg-password', 'account-login-password', 'account-reg-password'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
   showToast(state.lang === 'ur' ? 'آپ لاگ آؤٹ ہو گئے ہیں۔' : 'You have been signed out.', 'success');
   const route = (window.location.hash.slice(1) || '').split('/')[0];
-  if (route === 'my-bookings' || route === 'account' || route === 'profile') navigateTo('home');
+  if (route === 'account' || route === 'profile') {
+    switchAccountAuthTab('login');
+    loadAccountDashboard('overview');
+  } else if (route === 'my-bookings') {
+    handleRoute();
+  }
 }
 
 // ============================================================================
@@ -3009,11 +3042,10 @@ window.promptCancelTicket = async function(ticketNumber) {
 // ============================================================================
 // 8. Auth & Contact Form Handlers
 // ============================================================================
-async function handleLoginSubmit(e) {
-  e.preventDefault();
-  const email = document.getElementById('login-email').value.trim();
-  const password = document.getElementById('login-password').value;
+async function performCustomerLogin(email, password, submitBtn = null) {
+  if (submitBtn) submitBtn.disabled = true;
   try {
+    authEpoch += 1;
     const res = await apiCall('/api/auth/login', 'POST', { email, password });
     state.token = res.token;
     state.authenticated = true;
@@ -3026,24 +3058,19 @@ async function handleLoginSubmit(e) {
     const route = (window.location.hash.slice(1) || '').split('/')[0];
     if (route === 'my-bookings') loadMyBookings();
     if (route === 'account' || route === 'profile') loadAccountDashboard(state.accountTab || 'overview');
-  } catch {}
+  } catch {} finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
 }
 
-async function handleRegisterSubmit(e) {
-  e.preventDefault();
-  const name = document.getElementById('reg-name').value.trim();
-  const email = document.getElementById('reg-email').value.trim();
-  const password = document.getElementById('reg-password').value;
-  const phone = document.getElementById('reg-phone').value.trim();
-  const cnic = document.getElementById('reg-cnic').value.trim();
-  const currentAddress = document.getElementById('reg-address').value.trim();
-
+async function performCustomerRegister({ name, email, password, phone, cnic, currentAddress }, submitBtn = null) {
   if (!/^[0-9]{5}-[0-9]{7}-[0-9]$/.test(cnic)) {
     showToast(state.lang === 'ur' ? 'شناختی کارڈ نمبر 12345-1234567-1 فارمیٹ میں لکھیں' : 'Invalid CNIC format (12345-1234567-1)', 'error');
     return;
   }
-
+  if (submitBtn) submitBtn.disabled = true;
   try {
+    authEpoch += 1;
     const res = await apiCall('/api/auth/register', 'POST', { name, email, password, phone, cnic, currentAddress });
     state.token = res.token;
     state.authenticated = true;
@@ -3054,8 +3081,49 @@ async function handleRegisterSubmit(e) {
     closeAuthModal();
     showToast(state.lang === 'ur' ? `اکاؤنٹ بن گیا! خوش آمدید ${res.user.name}` : `Account created! Welcome, ${res.user.name}.`, 'success');
     const route = (window.location.hash.slice(1) || '').split('/')[0];
+    if (route === 'my-bookings') loadMyBookings();
     if (route === 'account' || route === 'profile') loadAccountDashboard(state.accountTab || 'overview');
-  } catch {}
+  } catch {} finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+}
+
+async function handleLoginSubmit(e) {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  await performCustomerLogin(email, password, e.target.querySelector('button[type="submit"]'));
+}
+
+async function handleRegisterSubmit(e) {
+  e.preventDefault();
+  await performCustomerRegister({
+    name: document.getElementById('reg-name').value.trim(),
+    email: document.getElementById('reg-email').value.trim(),
+    password: document.getElementById('reg-password').value,
+    phone: document.getElementById('reg-phone').value.trim(),
+    cnic: document.getElementById('reg-cnic').value.trim(),
+    currentAddress: document.getElementById('reg-address').value.trim(),
+  }, e.target.querySelector('button[type="submit"]'));
+}
+
+async function handleAccountLoginSubmit(e) {
+  e.preventDefault();
+  const email = document.getElementById('account-login-email').value.trim();
+  const password = document.getElementById('account-login-password').value;
+  await performCustomerLogin(email, password, document.getElementById('btn-account-login-submit'));
+}
+
+async function handleAccountRegisterSubmit(e) {
+  e.preventDefault();
+  await performCustomerRegister({
+    name: document.getElementById('account-reg-name').value.trim(),
+    email: document.getElementById('account-reg-email').value.trim(),
+    password: document.getElementById('account-reg-password').value,
+    phone: document.getElementById('account-reg-phone').value.trim(),
+    cnic: document.getElementById('account-reg-cnic').value.trim(),
+    currentAddress: document.getElementById('account-reg-address').value.trim(),
+  }, document.getElementById('btn-account-register-submit'));
 }
 
 async function handleContactSubmit(e) {
@@ -3107,6 +3175,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // CNIC masks
   attachCNICMask(document.getElementById('reg-cnic'));
+  attachCNICMask(document.getElementById('account-reg-cnic'));
   attachCNICMask(document.getElementById('car-pass-cnic'));
 
   // Search & Navigation listeners
@@ -3183,7 +3252,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-resend-otp')?.addEventListener('click', requestPhoneOtpFlow);
   document.getElementById('otp-verify-form')?.addEventListener('submit', handleVerifyOtpSubmit);
 
-  // Auth modal & Account Dropdown listeners
+  // Auth modal, inline Account auth & Account Dropdown listeners
   document.getElementById('btn-open-login')?.addEventListener('click', () => openAuthModal('login'));
   document.getElementById('btn-logout')?.addEventListener('click', handleLogout);
   document.getElementById('btn-close-auth-modal')?.addEventListener('click', closeAuthModal);
@@ -3191,6 +3260,10 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('tab-register')?.addEventListener('click', () => openAuthModal('register'));
   document.getElementById('login-form')?.addEventListener('submit', handleLoginSubmit);
   document.getElementById('register-form')?.addEventListener('submit', handleRegisterSubmit);
+  document.getElementById('acct-tab-login')?.addEventListener('click', () => switchAccountAuthTab('login'));
+  document.getElementById('acct-tab-register')?.addEventListener('click', () => switchAccountAuthTab('register'));
+  document.getElementById('account-login-form')?.addEventListener('submit', handleAccountLoginSubmit);
+  document.getElementById('account-register-form')?.addEventListener('submit', handleAccountRegisterSubmit);
   document.getElementById('contact-form')?.addEventListener('submit', handleContactSubmit);
 
   initAccountManagement();
@@ -3526,7 +3599,7 @@ async function loadAccountDashboard(tab = 'overview') {
       clearClientAuthState();
       if (authReq) authReq.style.display = 'block';
       if (shell) shell.style.display = 'none';
-      openAuthModal('login');
+      switchAccountAuthTab('login');
     } else {
       showAccountFeedback((err && err.message) || 'Could not load account details.', 'error');
     }
